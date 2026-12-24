@@ -8,7 +8,8 @@ Updated: 2026-12-24, with W2
 
 STATE
 
-  0.0.2 on dev, local only. It adds src/workspace.c, the rules for which
+  0.0.2 on dev, public at github.com/greenermoose/tam-balm (dev only).
+  It adds src/workspace.c, the rules for which
   terminal each display shows (W2). The program does not use it yet, so
   it behaves as 0.0.1 did.
   One display, one shell, the keyboard and VT switching work in the test
