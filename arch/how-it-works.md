@@ -47,7 +47,8 @@ Display memory is slow to read, and blending text reads what is behind
 it, so each row is finished in a small strip and then copied out.
 
 The desk holds nine consoles and a view for each display. A terminal starts
-when a workspace that covers it is chosen, or when a display comes to
+when a workspace that covers it is chosen (an empty display says which
+keys do that), or when a display comes to
 show it through plugging. The keyboard follows its display, or goes left
 if that display is gone. It takes the columns and rows
 that fit every display showing it.

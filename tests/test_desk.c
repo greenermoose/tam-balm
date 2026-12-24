@@ -87,8 +87,21 @@ int main(void) {
     /* Closing leaves the display empty until its number is chosen. */
     reap(&d, 2);
     CHECK(shows(&d) == 120 && tb_desk_focused(&d) == NULL && opened == 6);
+    /* The empty display says how to go on. */
+    CHECK(strcmp(d.view[2].note[1], "Meta+1 opens one.") == 0);
+    CHECK(strstr(d.view[2].note[2], "Meta+period") != NULL);
+    CHECK(d.view[0].note[0][0] == '\0');
+    static uint32_t pixels[480 * 300];
+    tb_view_draw(&d.view[2], 0, pixels, 480 * sizeof(pixels[0]));
+    size_t ink = 0;
+    for (size_t i = 0; i < 480 * 300; i++) {
+        ink += pixels[i] != pixels[0];
+    }
+    CHECK(ink > 0 && !d.view[2].stale_all[0]);
     tb_desk_focus(&d, 1);
     CHECK(shows(&d) == 120 && opened == 6);
+    CHECK(strstr(d.view[2].note[2], "another display") != NULL &&
+        d.view[2].stale_all[0]);
     tb_desk_workspace(&d, 1);
     CHECK(shows(&d) == 123 && opened == 7);
 

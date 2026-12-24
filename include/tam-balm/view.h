@@ -13,6 +13,9 @@
 
 struct tb_console;
 
+#define TB_VIEW_NOTE_LINES 4
+#define TB_VIEW_NOTE_MAX 64
+
 struct tb_view_config {
     const char *font_path; /* NULL: the first usable monospace font */
     float font_pt;
@@ -28,6 +31,8 @@ struct tb_view {
     int strip_h;
     struct tb_console *console; /* NULL: an empty display */
     bool focused;
+    /* What an empty display says, one line each. */
+    char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX];
     uint64_t drawn[2];     /* the terminal's serial in each buffer */
     bool stale_all[2];
 };
@@ -39,6 +44,9 @@ void tb_view_close(struct tb_view *v);
 /* Show console, or nothing when NULL. */
 void tb_view_attach(struct tb_view *v, struct tb_console *console);
 void tb_view_focus(struct tb_view *v, bool focused);
+/* What to say while empty; lines too long for the display are cut. */
+void tb_view_note(struct tb_view *v,
+    char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]);
 /* The columns and rows that fit, with or without a footer. Returns -1 when
  * not even one cell does. */
 int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows);

@@ -76,6 +76,16 @@ void tb_view_focus(struct tb_view *v, bool focused) {
     }
 }
 
+void tb_view_note(struct tb_view *v,
+    char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]) {
+    if (memcmp(v->note, note, sizeof(v->note)) != 0) {
+        memcpy(v->note, note, sizeof(v->note));
+        if (v->console == NULL) {
+            mark_all(v);
+        }
+    }
+}
+
 int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows) {
     int bar = footer ? tam_vte_footer_height(&v->font, v->pad) : 0;
     if (bar > 0 && v->height - bar < 2 * v->font.cell_h + 2 * v->pad) {
@@ -133,12 +143,43 @@ static void fill(struct tb_view *v, uint32_t color, uint8_t *map,
     }
 }
 
+/* The note, centered, over an empty display already filled. It is laid out
+ * on a screen of its own, so it looks like any other text. */
+static void draw_note(struct tb_view *v, uint8_t *map, size_t pitch) {
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    int cell_h = v->font.cell_h;
+    struct tam_vte_term t;
+    if (tam_vte_term_init(&t, cols, TB_VIEW_NOTE_LINES) < 0) {
+        return;
+    }
+    tam_vte_term_feed(&t, "\033[?25l", 6);
+    for (int i = 0; i < TB_VIEW_NOTE_LINES; i++) {
+        int len = (int)strlen(v->note[i]);
+        len = len > cols ? cols : len;
+        char line[TB_VIEW_NOTE_MAX + 32];
+        int n = snprintf(line, sizeof(line), "\033[%d;%dH%.*s", i + 1,
+            (cols - len) / 2 + 1, len, v->note[i]);
+        tam_vte_term_feed(&t, line, (size_t)n);
+    }
+    int top = (v->height - TB_VIEW_NOTE_LINES * cell_h) / 2;
+    top = top < 0 ? 0 : top;
+    for (int y = 0; y < TB_VIEW_NOTE_LINES; y++) {
+        tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
+            y, false, NULL, NULL);
+        copy_out(v, map, pitch, top + y * cell_h, cell_h);
+    }
+    tam_vte_term_free(&t);
+}
+
 void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
     struct tb_console *c = v->console;
     if (c == NULL) {
         struct tam_vte_palette pal;
         tam_vte_palette_default(&pal);
         fill(v, pal.bg, map, pitch, 0, v->height);
+        if (v->note[0][0] != '\0') {
+            draw_note(v, map, pitch);
+        }
         v->stale_all[index] = false;
         return;
     }

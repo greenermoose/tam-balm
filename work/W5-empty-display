@@ -1,0 +1,27 @@
+W5 EMPTY DISPLAY MESSAGE (0.0.5)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W4
+
+GUIDANCE
+
+  Fred, trying 0.0.4: "exit just blanked a screen didn't return to fbcon
+  and bash". Then: "yes, add the message to empty displays".
+
+DONE
+
+  - exit had closed one of three terminals, as designed; the display it
+    left showed nothing. An empty display now says so, with the keys to
+    open a terminal and to move on, and that closing the last terminal
+    returns to the shell.
+
+FAILED
+
+  - 0.0.3 and 0.0.4 left the empty display blank.
+
+HANDOFF
+
+  Next is the status line. Changing the mode from the keyboard needs
+  Fred's choice.

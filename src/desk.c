@@ -55,6 +55,26 @@ void tb_desk_refit(struct tb_desk *d) {
     }
 }
 
+/* Tell each empty display's reader what to do. */
+static void notes(struct tb_desk *d) {
+    for (size_t i = 0; i < d->count; i++) {
+        char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX] = {{0}};
+        if (d->view[i].console == NULL) {
+            snprintf(note[0], sizeof(note[0]), "No terminal here.");
+            snprintf(note[1], sizeof(note[1]), "Meta+%u opens one.",
+                tb_ws_selected(&d->ws, i));
+            if (d->count > 1) {
+                snprintf(note[2], sizeof(note[2]), "%s", i == d->focus
+                    ? "Meta+period moves to the next display."
+                    : "The keyboard is on another display.");
+            }
+            snprintf(note[d->count > 1 ? 3 : 2], sizeof(note[0]),
+                "Closing the last terminal returns to the shell.");
+        }
+        tb_view_note(&d->view[i], note);
+    }
+}
+
 /* Put the right terminal on every display. Open the empty ones for the
  * displays whose bit is set in start. */
 static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
@@ -76,6 +96,7 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
         tb_view_focus(&d->view[i], i == d->focus);
     }
     tb_desk_refit(d);
+    notes(d);
     return result;
 }
 
@@ -204,6 +225,7 @@ void tb_desk_focus(struct tb_desk *d, int step) {
     for (size_t i = 0; i < d->count; i++) {
         tb_view_focus(&d->view[i], i == d->focus);
     }
+    notes(d);
 }
 
 size_t tb_desk_close(struct tb_desk *d, size_t index) {
@@ -215,6 +237,7 @@ size_t tb_desk_close(struct tb_desk *d, size_t index) {
         }
         tb_console_close(&d->term[index]);
         d->open[index] = false;
+        notes(d);
     }
     size_t left = 0;
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
