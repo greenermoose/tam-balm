@@ -23,6 +23,7 @@ struct tb_output {
     struct tam_kms_blob mode_blob;
     uint32_t crtc_id, plane_id; /* 0 until the display is lit */
     struct tam_kms_dumb buf[2];
+    uint32_t generation;    /* new each time the buffers are made */
     int front;         /* the buffer on screen, or that will be */
     bool lit;          /* front is on screen */
     bool flip_pending; /* the other buffer is on its way to the screen */
@@ -38,6 +39,7 @@ struct tb_card {
     struct tam_kms_request *req;
     struct tb_output outputs[TB_CARD_MAX_OUTPUTS];
     size_t count;
+    uint32_t generation;
 };
 
 enum tb_light {
@@ -63,6 +65,17 @@ int tb_card_open_output(struct tb_card *c, const char *name, char *err,
  * is none. */
 int tb_card_open_all(struct tb_card *c, const struct tb_order *order,
     char *err, size_t errlen);
+
+/* Read the displays again and make the outputs match: every usable one, in
+ * the order tb_card_open_all() uses, or only the one called only when that
+ * is not NULL. An output whose display and mode are unchanged keeps its
+ * buffers. Sets changed when any was added, dropped, remade or moved. May
+ * leave no output at all. Returns -1, changing nothing, when the displays
+ * cannot be read. Call tb_card_light() afterwards. */
+int tb_card_sync(struct tb_card *c, const char *only,
+    const struct tb_order *order, bool *changed, char *err, size_t errlen);
+/* Give up the output for this connector. */
+void tb_card_drop(struct tb_card *c, uint32_t connector_id);
 
 /* Which buffer to draw into now: 0 or 1, or -1 while the display is busy or
  * not ours. After -1, wait for tb_card_on_flip() or tb_card_light(). */

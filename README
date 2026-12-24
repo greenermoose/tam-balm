@@ -17,12 +17,14 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.0.3:
+  Version 0.0.4:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
   - Shows a full-screen terminal on every connected display, each at its
     own resolution. Nine terminals, each started when first shown.
+  - Follows displays plugged in and out while it runs. No terminal is
+    closed by unplugging one.
   - Meta+1 to 9 show a workspace (one terminal per display), Meta+Tab goes
     back, Meta+comma and Meta+period move the keyboard between displays.
   - Runs tam-clam, or another program with -e.
@@ -32,8 +34,8 @@ WHAT IT DOES
     gives the text console back, as does a crash.
   - Sleeps when nothing changes: no timers, no cursor blink.
 
-  Plugging displays in and out while it runs, a status line, Mirror and
-  Separate modes and blanking come next, then the mouse; see ROADMAP.md.
+  A status line, Mirror and Separate modes and blanking come next, then
+  the mouse; see ROADMAP.md.
 
 
 BUILDING

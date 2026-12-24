@@ -16,24 +16,6 @@ void tb_desk_init(struct tb_desk *d, char *const *argv,
     }
 }
 
-int tb_desk_add_display(struct tb_desk *d, const struct tb_view_config *cfg,
-    char *err, size_t errlen) {
-    if (d->count >= TB_WS_MAX_OUTPUTS) {
-        snprintf(err, errlen, "too many displays");
-        return -1;
-    }
-    if (tb_view_open(&d->view[d->count], cfg, err, errlen) < 0) {
-        return -1;
-    }
-    d->count++;
-    uint32_t ids[TB_WS_MAX_OUTPUTS];
-    for (size_t i = 0; i < d->count; i++) {
-        ids[i] = (uint32_t)(i + 1);
-    }
-    (void)tb_ws_set_outputs(&d->ws, ids, d->count);
-    return 0;
-}
-
 /* The terminal each display should show, numbered from 0. */
 static size_t shown(const struct tb_desk *d, size_t view) {
     return tb_ws_terminal(&d->ws, view) - 1;
@@ -73,13 +55,14 @@ void tb_desk_refit(struct tb_desk *d) {
     }
 }
 
-/* Put the right terminal on every display. With start, open the empty ones. */
-static int show(struct tb_desk *d, bool start, char *err, size_t errlen) {
+/* Put the right terminal on every display. Open the empty ones for the
+ * displays whose bit is set in start. */
+static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
     int result = 0;
     for (size_t i = 0; i < d->count; i++) {
         size_t n = shown(d, i);
         struct tb_console_config size = {.argv = d->argv};
-        if (start && !d->open[n] && fit(d, n, false, &size)) {
+        if ((start & (1u << i)) != 0 && !d->open[n] && fit(d, n, false, &size)) {
             if (tb_console_open(&d->term[n], &size, err, errlen) == 0) {
                 d->open[n] = true;
                 if (d->opened != NULL) {
@@ -98,14 +81,94 @@ static int show(struct tb_desk *d, bool start, char *err, size_t errlen) {
 
 static void show_started(struct tb_desk *d) {
     char err[256];
-    if (show(d, true, err, sizeof(err)) < 0) {
+    if (show(d, ~0u, err, sizeof(err)) < 0) {
         fprintf(stderr, "tam-balm: %s\n", err);
     }
 }
 
 int tb_desk_start(struct tb_desk *d, size_t focus, char *err, size_t errlen) {
     d->focus = focus < d->count ? focus : 0;
-    return show(d, true, err, errlen);
+    d->started = true;
+    return show(d, ~0u, err, errlen);
+}
+
+/* Where the keyboard goes among the displays there are now. */
+static size_t follow(const struct tb_desk *d) {
+    for (size_t j = d->was_focus + 1; j-- > 0 && j < d->was_count;) {
+        for (size_t i = 0; i < d->count; i++) {
+            if (d->id[i] == d->was_id[j]) {
+                return i;
+            }
+        }
+    }
+    return 0;
+}
+
+int tb_desk_set_displays(struct tb_desk *d,
+    const struct tb_desk_display *list, size_t count, char *err,
+    size_t errlen) {
+    if (d->count > 0) {
+        d->was_count = d->count;
+        d->was_focus = d->focus;
+        for (size_t i = 0; i < d->count; i++) {
+            d->was_id[i] = d->id[i];
+            d->was_term[i] = shown(d, i);
+        }
+    }
+
+    struct tb_view next[TB_WS_MAX_OUTPUTS];
+    uint32_t id[TB_WS_MAX_OUTPUTS], generation[TB_WS_MAX_OUTPUTS];
+    bool moved[TB_WS_MAX_OUTPUTS] = {false};
+    size_t n = 0;
+    int result = 0;
+    for (size_t i = 0; i < count && n < TB_WS_MAX_OUTPUTS; i++) {
+        size_t old = 0;
+        while (old < d->count && (moved[old] || d->id[old] != list[i].id ||
+                   d->generation[old] != list[i].generation)) {
+            old++;
+        }
+        if (old < d->count) {
+            next[n] = d->view[old];
+            moved[old] = true;
+        } else if (tb_view_open(&next[n], &list[i].cfg, err, errlen) < 0) {
+            result = -1;
+            continue;
+        }
+        id[n] = list[i].id;
+        generation[n] = list[i].generation;
+        n++;
+    }
+    for (size_t i = 0; i < d->count; i++) {
+        if (!moved[i]) {
+            tb_view_close(&d->view[i]);
+        }
+    }
+    memcpy(d->view, next, n * sizeof(next[0]));
+    memcpy(d->id, id, n * sizeof(id[0]));
+    memcpy(d->generation, generation, n * sizeof(generation[0]));
+    d->count = n;
+    if (n == 0) {
+        /* Keep the arrangement for when one comes back. */
+        d->focus = 0;
+        return result;
+    }
+    (void)tb_ws_set_outputs(&d->ws, d->id, n);
+    d->focus = follow(d);
+    if (!d->started) {
+        return result;
+    }
+
+    unsigned start = 0;
+    for (size_t i = 0; i < n; i++) {
+        size_t j = 0;
+        while (j < d->was_count && d->was_id[j] != d->id[i]) {
+            j++;
+        }
+        if (j == d->was_count || d->was_term[j] != shown(d, i)) {
+            start |= 1u << i;
+        }
+    }
+    return show(d, start, err, errlen) < 0 ? -1 : result;
 }
 
 void tb_desk_free(struct tb_desk *d) {
@@ -120,7 +183,7 @@ void tb_desk_free(struct tb_desk *d) {
 }
 
 void tb_desk_workspace(struct tb_desk *d, unsigned number) {
-    if (number < 1 || number > tb_ws_count(&d->ws)) {
+    if (d->count == 0 || number < 1 || number > tb_ws_count(&d->ws)) {
         return;
     }
     (void)tb_ws_select(&d->ws, d->focus, number);
@@ -128,7 +191,7 @@ void tb_desk_workspace(struct tb_desk *d, unsigned number) {
 }
 
 void tb_desk_back(struct tb_desk *d) {
-    if (tb_ws_back(&d->ws, d->focus)) {
+    if (d->count > 0 && tb_ws_back(&d->ws, d->focus)) {
         show_started(d);
     }
 }

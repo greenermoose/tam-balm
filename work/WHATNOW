@@ -3,17 +3,17 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W3
+Updated: 2026-12-24, with W4
 
 
 STATE
 
-  0.0.3 on dev, public at github.com/greenermoose/tam-balm (dev only).
-  Every display connected at start shows a terminal, in Set mode, with
-  workspaces, display focus and Meta+Q per terminal (W3). make test,
-  make sanitize and make test-vm pass: 5.1 MB with one display, 6.1 MB
-  with three, no idle wake-ups.
-  The three-display check reads the kernel's state, not the picture: what
+  0.0.4 on dev, public at github.com/greenermoose/tam-balm (dev only),
+  and installed in ~/.local/bin on bosgame.
+  Every display shows a terminal, in Set mode, also when plugged in while
+  running (W4). make test, make sanitize and make test-vm pass: 5.1 MB
+  with one display, 6.1 MB with three, no idle wake-ups.
+  The three-display checks read the kernel's state, not the picture: what
   several displays show is covered by unit tests only, and no real set of
   displays has run it. Fred tried 0.0.1 on one display: "It works on
   DP-1."
@@ -21,16 +21,14 @@ STATE
 
 NEXT
 
-  1. Hotplug: tam_kms_uevent_open in libtam-kms reports it. Add and drop
-     views in src/desk.c and outputs in src/card.c, keeping the listed
-     order.
-  2. The status line, changing and saving the mode (tb_ws_cycle,
+  1. The status line, changing and saving the mode (tb_ws_cycle,
      tb_ws_mode_name), and blanking.
 
 
 WAITING FOR FRED
 
-  - Try 0.0.3 on the three displays: do all light, in the right order?
+  - Try 0.0.4 on the three displays: do all light, in the right order?
+    Unplug and replug one, and switch one off and on.
   - How to change mode from the keyboard. tam-pane does it from its dock,
     and clicking the status line needs the mouse (0.2.0).
 
@@ -43,3 +41,7 @@ WATCH OUT
   - Fred's desktop is also at stake on a shared card: leave drawing to the
     test machine until he tries a build.
   - Needs libtam 0.37.0 with install-kms and install-tam-session.
+  - A monitor that drops and returns between two reads looks unchanged
+    and is not set up again. Watch for one staying dark on real hardware.
+  - make test-vm runs each machine under a 150 s limit; both together now
+    take about 185 s of the 360 s allowed.

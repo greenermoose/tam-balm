@@ -27,6 +27,8 @@ static const char *const prop_names[P_COUNT] = {
 
 struct fake {
     bool master, can_master, b_connected;
+    bool a_gone;
+    uint16_t a_width; /* of the preferred mode; 0 for the usual one */
     int commit_errno;
     int modesets, flips, tests;
     uint64_t user_data;
@@ -48,7 +50,7 @@ static int get_connector(struct fake *f, struct drm_mode_get_connector *c) {
     bool a = c->connector_id == CONN_A;
     c->connector_type = DRM_MODE_CONNECTOR_DisplayPort;
     c->connector_type_id = a ? 1 : 2;
-    c->connection = a || f->b_connected ? 1 : 2;
+    c->connection = (a ? !f->a_gone : f->b_connected) ? 1 : 2;
     c->mm_width = a ? 344 : 160;
     c->mm_height = a ? 194 : 90;
     uint32_t enc = a ? 61 : 62;
@@ -58,7 +60,7 @@ static int get_connector(struct fake *f, struct drm_mode_get_connector *c) {
     struct drm_mode_modeinfo modes[2] = {
         {.clock = 1000, .hdisplay = 64, .vdisplay = 32, .vrefresh = 60,
             .name = "64x32"},
-        {.clock = 1000, .hdisplay = a ? 32 : 48, .vdisplay = 16,
+        {.clock = 1000, .hdisplay = a ? (f->a_width != 0 ? f->a_width : 32) : 48, .vdisplay = 16,
             .vrefresh = 60, .type = DRM_MODE_TYPE_PREFERRED, .name = "best"},
     };
     if (c->modes_ptr != 0 && c->count_modes >= 2) {
@@ -330,6 +332,60 @@ int main(void) {
     CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
     CHECK(c.count == 2 && strcmp(c.outputs[0].name, "DP-1") == 0);
     tb_card_free(&c);
+    /* Plugging and unplugging while running: DP-1 is left of DP-2. */
+    f.b_connected = true;
+    bool changed = true;
+    CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
+        sizeof(err)) == 0);
+    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    uint32_t a_fb = c.outputs[0].buf[0].fb.fb_id;
+    uint32_t a_gen = c.outputs[0].generation;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(!changed && c.count == 2);
+
+    f.b_connected = false;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 1 && f.live_buffers == 2);
+    CHECK(c.outputs[0].lit && c.outputs[0].buf[0].fb.fb_id == a_fb &&
+        c.outputs[0].generation == a_gen);
+    f.b_connected = true;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 2 && !c.outputs[1].lit);
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    CHECK(c.outputs[0].lit && c.outputs[1].lit);
+
+    /* The left one goes and comes back to its place. */
+    f.a_gone = true;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 1 && strcmp(c.outputs[0].name, "DP-2") == 0);
+    f.a_gone = false;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 2 && strcmp(c.outputs[0].name, "DP-1") == 0 &&
+        strcmp(c.outputs[1].name, "DP-2") == 0);
+
+    /* Another resolution on the same connector: new buffers. */
+    a_gen = c.outputs[0].generation;
+    f.a_width = 40;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.outputs[0].mode.hdisplay == 40 &&
+        c.outputs[0].generation != a_gen && f.live_buffers == 4);
+    f.a_width = 0;
+
+    /* None at all, then one again. */
+    f.a_gone = true;
+    f.b_connected = false;
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 0 && f.live_buffers == 0);
+    f.b_connected = true;
+    CHECK(tb_card_sync(&c, "DP-1", &order, &changed, err, sizeof(err)) == 0);
+    CHECK(!changed && c.count == 0); /* only DP-1 is watched */
+    CHECK(tb_card_sync(&c, NULL, &order, &changed, err, sizeof(err)) == 0);
+    CHECK(changed && c.count == 1);
+    tb_card_drop(&c, c.outputs[0].connector_id);
+    CHECK(c.count == 0);
+    tb_card_free(&c);
+    CHECK(f.live_buffers == 0 && f.live_fbs == 0 && f.live_blobs == 0);
     fclose(file);
     CHECK_DONE("test_card");
 }

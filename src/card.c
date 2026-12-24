@@ -3,6 +3,7 @@
 
 #include <drm/drm.h>
 #include <errno.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -88,6 +89,30 @@ static int add_output(struct tb_card *c,
     const struct tam_kms_connector *conn, const struct tam_kms_mode *mode,
     char *err, size_t errlen);
 
+/* The connectors we can show something on, left to right: one pass for each
+ * listed name, then one for everything else. */
+static size_t wanted(const struct tb_card *c, const char *only,
+    const struct tb_order *order,
+    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS]) {
+    bool taken[TAM_KMS_MAX_CONNECTORS] = {false};
+    size_t n = 0;
+    for (size_t pass = 0; pass <= order->count; pass++) {
+        for (size_t i = 0; i < c->snap->connector_count &&
+                 n < TB_CARD_MAX_OUTPUTS; i++) {
+            const struct tam_kms_connector *conn = &c->snap->connectors[i];
+            if (taken[i] || usable(conn) == NULL ||
+                (only != NULL && strcmp(only, conn->name) != 0) ||
+                (pass < order->count &&
+                    strcmp(order->names[pass], conn->name) != 0)) {
+                continue;
+            }
+            taken[i] = true;
+            list[n++] = conn;
+        }
+    }
+    return n;
+}
+
 int tb_card_open_output(struct tb_card *c, const char *name, char *err,
     size_t errlen) {
     if (c->count >= TB_CARD_MAX_OUTPUTS) {
@@ -128,25 +153,79 @@ int tb_card_open_all(struct tb_card *c, const struct tb_order *order,
     if (refresh(c, err, errlen) < 0) {
         return -1;
     }
-    bool taken[TAM_KMS_MAX_CONNECTORS] = {false};
+    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS];
+    size_t n = wanted(c, NULL, order, list);
     snprintf(err, errlen, "no display is connected");
-    /* One pass for each listed name, then one for everything else. */
-    for (size_t pass = 0; pass <= order->count; pass++) {
-        for (size_t i = 0; i < c->snap->connector_count &&
-                 c->count < TB_CARD_MAX_OUTPUTS; i++) {
-            const struct tam_kms_connector *conn = &c->snap->connectors[i];
-            const struct tam_kms_mode *mode = usable(conn);
-            if (taken[i] || mode == NULL || (pass < order->count &&
-                    strcmp(order->names[pass], conn->name) != 0)) {
-                continue;
-            }
-            taken[i] = true;
-            if (add_output(c, conn, mode, err, errlen) < 0) {
-                fprintf(stderr, "tam-balm: %s\n", err);
-            }
+    for (size_t i = 0; i < n; i++) {
+        if (add_output(c, list[i], usable(list[i]), err, errlen) < 0) {
+            fprintf(stderr, "tam-balm: %s\n", err);
         }
     }
     return c->count > 0 ? 0 : -1;
+}
+
+/* The same picture timings, whatever the kernel calls them. */
+static bool same_mode(const struct tam_kms_mode *a,
+    const struct tam_kms_mode *b) {
+    return memcmp(a, b, offsetof(struct tam_kms_mode, type)) == 0;
+}
+
+int tb_card_sync(struct tb_card *c, const char *only,
+    const struct tb_order *order, bool *changed, char *err, size_t errlen) {
+    *changed = false;
+    if (refresh(c, err, errlen) < 0) {
+        return -1;
+    }
+    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS];
+    size_t n = wanted(c, only, order, list);
+    struct tb_output old[TB_CARD_MAX_OUTPUTS];
+    size_t old_count = c->count;
+    memcpy(old, c->outputs, sizeof(old));
+
+    /* Free what is gone first, so its memory can serve what is new. */
+    int from[TB_CARD_MAX_OUTPUTS];
+    bool kept[TB_CARD_MAX_OUTPUTS] = {false};
+    for (size_t i = 0; i < n; i++) {
+        from[i] = -1;
+        for (size_t j = 0; j < old_count; j++) {
+            if (old[j].connector_id == list[i]->id &&
+                same_mode(&old[j].mode, usable(list[i]))) {
+                from[i] = (int)j;
+                kept[j] = true;
+            }
+        }
+    }
+    for (size_t j = 0; j < old_count; j++) {
+        if (!kept[j]) {
+            free_output(c, &old[j]);
+            *changed = true;
+        }
+    }
+    c->count = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (from[i] >= 0) {
+            *changed |= (size_t)from[i] != c->count;
+            c->outputs[c->count++] = old[from[i]];
+        } else if (add_output(c, list[i], usable(list[i]), err, errlen) == 0) {
+            *changed = true;
+        } else {
+            fprintf(stderr, "tam-balm: %s\n", err);
+        }
+    }
+    return 0;
+}
+
+void tb_card_drop(struct tb_card *c, uint32_t connector_id) {
+    for (size_t i = 0; i < c->count; i++) {
+        if (c->outputs[i].connector_id != connector_id) {
+            continue;
+        }
+        free_output(c, &c->outputs[i]);
+        memmove(&c->outputs[i], &c->outputs[i + 1],
+            (c->count - i - 1) * sizeof(c->outputs[0]));
+        c->count--;
+        return;
+    }
 }
 
 static int add_output(struct tb_card *c,
@@ -155,6 +234,9 @@ static int add_output(struct tb_card *c,
     struct tb_output *o = &c->outputs[c->count];
     memset(o, 0, sizeof(*o));
     o->connector_id = best->id;
+    o->generation = ++c->generation;
+    /* So an event meant for earlier buffers matches nothing here. */
+    o->flip_serial = o->generation << 16;
     snprintf(o->name, sizeof(o->name), "%s", best->name);
     o->mm_width = best->mm_width;
     o->mm_height = best->mm_height;

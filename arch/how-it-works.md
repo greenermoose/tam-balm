@@ -30,6 +30,12 @@ Every connected display is opened. A display beyond what the card's
 controllers can drive stays dark. A text console is told no positions, so
 `src/order.c` reads their left-to-right order from the user's file.
 
+The kernel reports when a display is plugged in or out. The card is then
+read again: a display whose mode is unchanged keeps its buffers, and only
+what differs is added, dropped or remade. A modeset that fails here
+leaves what is lit, since another change is likely on its way. A change
+made while another VT is in front is found on the way back.
+
 ## The terminals (`src/console.c`, `src/view.c`, `src/desk.c`)
 
 A console is a program on a pseudo-terminal and libtam's screen for it. A
@@ -41,7 +47,9 @@ Display memory is slow to read, and blending text reads what is behind
 it, so each row is finished in a small strip and then copied out.
 
 The desk holds nine consoles and a view for each display. A terminal starts
-when a workspace that covers it is chosen. It takes the columns and rows
+when a workspace that covers it is chosen, or when a display comes to
+show it through plugging. The keyboard follows its display, or goes left
+if that display is gone. It takes the columns and rows
 that fit every display showing it.
 
 ## Workspaces (`src/workspace.c`)

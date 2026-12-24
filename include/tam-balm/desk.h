@@ -6,10 +6,18 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "tam-balm/console.h"
 #include "tam-balm/view.h"
 #include "tam-balm/workspace.h"
+
+/* A display to show things on. */
+struct tb_desk_display {
+    uint32_t id;         /* stays the same while it is plugged in */
+    uint32_t generation; /* changes when its buffers have been remade */
+    struct tb_view_config cfg;
+};
 
 struct tb_desk {
     struct tb_workspaces ws;
@@ -17,6 +25,11 @@ struct tb_desk {
     bool open[TB_WS_TERMINALS];
     struct tb_view view[TB_WS_MAX_OUTPUTS]; /* left to right */
     size_t count, focus;
+    uint32_t id[TB_WS_MAX_OUTPUTS], generation[TB_WS_MAX_OUTPUTS];
+    /* As they were when there last were displays. */
+    uint32_t was_id[TB_WS_MAX_OUTPUTS];
+    size_t was_term[TB_WS_MAX_OUTPUTS], was_count, was_focus;
+    bool started;
     char *const *argv;
     /* A terminal started. */
     void (*opened)(void *ctx, size_t index);
@@ -26,9 +39,15 @@ struct tb_desk {
 /* No displays yet. opened may be NULL. */
 void tb_desk_init(struct tb_desk *d, char *const *argv,
     void (*opened)(void *ctx, size_t index), void *ctx);
-/* Add a display to the right of the others. */
-int tb_desk_add_display(struct tb_desk *d, const struct tb_view_config *cfg,
-    char *err, size_t errlen);
+/* The displays there are now, left to right; there may be none. One that was
+ * there keeps what it shows. After tb_desk_start(), a terminal starts on each
+ * display that is new or shows another one than before. The keyboard stays on
+ * its display, or goes to the nearest one left of it. A display whose view
+ * cannot be made is left out: -1, with the reason in err. No terminal is
+ * closed. */
+int tb_desk_set_displays(struct tb_desk *d,
+    const struct tb_desk_display *list, size_t count, char *err,
+    size_t errlen);
 /* Choose the display with the keyboard and start the terminals shown.
  * Returns -1, with the reason in err, when one could not start. */
 int tb_desk_start(struct tb_desk *d, size_t focus, char *err, size_t errlen);

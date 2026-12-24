@@ -51,6 +51,9 @@ struct app {
     struct tb_session session;
     struct tb_card card;
     int card_fd;
+    int uevent_fd;           /* display hotplug, from the kernel */
+    const char *only;        /* --display, or NULL */
+    const struct options *opt;
     uint32_t card_major, card_minor;
     struct tb_input input;
     struct tb_desk desk;
@@ -211,11 +214,19 @@ static void on_signal(int signo, void *data) {
     tam_loop_quit(a->loop, 0);
 }
 
-static void light(struct app *a) {
+/* With fatal, a failure ends the program; without, what is lit stays. */
+static void light(struct app *a, bool fatal) {
     char err[256];
+    if (a->card.count == 0) {
+        a->waiting_for_card = false;
+        return;
+    }
     enum tb_light rc = tb_card_light(&a->card, err, sizeof(err));
     a->waiting_for_card = rc == TB_LIGHT_WAIT;
-    if (rc == TB_LIGHT_FAILED) {
+    if (rc == TB_LIGHT_FAILED && !fatal) {
+        /* The displays changed again under us; another event follows. */
+        fprintf(stderr, "tam-balm: %s\n", err);
+    } else if (rc == TB_LIGHT_FAILED) {
         /* Staying would leave a dark screen. The shell on fbcon is better. */
         fprintf(stderr, "tam-balm: %s\n", err);
         a->exit_status = 1;
@@ -223,6 +234,92 @@ static void light(struct app *a) {
     } else if (rc == TB_LIGHT_OK) {
         request_draw(a);
     }
+}
+
+static void load_order(struct tb_order *order);
+
+/* Give the desk a view for every output of the card. Returns -1, with the
+ * reason in err, when one could not be made; that output is given up. */
+static int place_displays(struct app *a, char *err, size_t errlen) {
+    struct tb_desk_display list[TB_CARD_MAX_OUTPUTS];
+    for (size_t i = 0; i < a->card.count; i++) {
+        struct tb_output *o = &a->card.outputs[i];
+        list[i] = (struct tb_desk_display){
+            .id = o->connector_id,
+            .generation = o->generation,
+            .cfg = {
+                .font_path = a->opt->font,
+                .font_pt = (float)a->opt->size,
+                .dpi = tb_output_dpi(o),
+                .width = o->mode.hdisplay,
+                .height = o->mode.vdisplay,
+            },
+        };
+    }
+    int result = tb_desk_set_displays(&a->desk, list, a->card.count, err,
+        errlen);
+    for (size_t i = a->card.count; i-- > 0;) {
+        uint32_t id = a->card.outputs[i].connector_id;
+        size_t j = 0;
+        while (j < a->desk.count && a->desk.id[j] != id) {
+            j++;
+        }
+        if (j == a->desk.count) {
+            tb_card_drop(&a->card, id);
+        }
+    }
+    return result;
+}
+
+/* Follow what has been plugged in or out. Returns true when the card has
+ * to be lit again. */
+static bool resync(struct app *a) {
+    struct tb_order order;
+    load_order(&order);
+    char err[256];
+    bool changed = false;
+    if (tb_card_sync(&a->card, a->only, &order, &changed, err,
+            sizeof(err)) < 0) {
+        fprintf(stderr, "tam-balm: %s\n", err);
+        return false;
+    }
+    if (changed && place_displays(a, err, sizeof(err)) < 0) {
+        fprintf(stderr, "tam-balm: %s\n", err);
+    }
+    /* Also try again for a display that an earlier change left dark. */
+    for (size_t i = 0; i < a->card.count; i++) {
+        changed |= !a->card.outputs[i].lit;
+    }
+    return changed;
+}
+
+static void on_hotplug(int fd, unsigned mask, void *data) {
+    struct app *a = data;
+    if (mask & TAM_FD_ERROR) {
+        tam_loop_unwatch(a->loop, fd);
+        return;
+    }
+    bool hotplug = false;
+    for (int i = 0; i < 64; i++) {
+        struct tam_kms_uevent ev;
+        struct tam_kms_error kerr;
+        bool got = false;
+        if (tam_kms_uevent_read(fd, &ev, &got, &kerr) != TAM_KMS_OK) {
+            /* Messages were lost: one of them may have been ours. */
+            hotplug |= kerr.system_errno == ENOBUFS;
+            break;
+        }
+        if (!got) {
+            break;
+        }
+        hotplug |= ev.hotplug && strcmp(ev.subsystem, "drm") == 0;
+    }
+    /* While another VT has the screen, coming back reads it all again. */
+    if (!hotplug || !a->session.active || !resync(a)) {
+        return;
+    }
+    draw(a);
+    light(a, false);
 }
 
 static void stop_repeat(struct app *a) {
@@ -255,7 +352,9 @@ static void on_active(void *ctx, bool active) {
         return;
     }
     tb_card_resume(&a->card);
-    light(a);
+    (void)resync(a);
+    draw(a);
+    light(a, true);
     /* After logind's own messages about the devices have been read. */
     (void)tam_loop_defer(a->loop, resume_input, a);
 }
@@ -264,7 +363,7 @@ static void on_resumed(void *ctx, uint32_t major, uint32_t minor) {
     struct app *a = ctx;
     if (a->waiting_for_card && major == a->card_major &&
         minor == a->card_minor) {
-        light(a);
+        light(a, true);
     }
 }
 
@@ -474,6 +573,10 @@ static int start(struct app *a, const struct options *opt, char *err,
         snprintf(err, errlen, "this VT is not the one on screen");
         return -1;
     }
+    /* Listen before looking, so a display plugged in between is not missed.
+     * Without this there is no hotplug, but what is plugged in works. */
+    struct tam_kms_error kerr;
+    a->uevent_fd = tam_kms_uevent_open(&kerr);
     if (open_card(a, opt, err, errlen) < 0) {
         return -1;
     }
@@ -487,21 +590,19 @@ static int start(struct app *a, const struct options *opt, char *err,
     size_t focus = 0, most = 0;
     for (size_t i = 0; i < a->card.count; i++) {
         struct tb_output *o = &a->card.outputs[i];
-        struct tb_view_config cfg = {
-            .font_path = opt->font,
-            .font_pt = (float)opt->size,
-            .dpi = tb_output_dpi(o),
-            .width = o->mode.hdisplay,
-            .height = o->mode.vdisplay,
-        };
-        if (tb_desk_add_display(&a->desk, &cfg, err, errlen) < 0) {
-            return -1;
-        }
         size_t pixels = (size_t)o->mode.hdisplay * o->mode.vdisplay;
         if (pixels > most) {
             focus = i;
             most = pixels;
         }
+    }
+    if (place_displays(a, err, errlen) < 0) {
+        return -1;
+    }
+    if (a->uevent_fd < 0 || tam_loop_watch(a->loop, a->uevent_fd,
+            TAM_FD_READ, on_hotplug, a) < 0) {
+        fprintf(stderr, "tam-balm: will not notice displays being plugged "
+            "in or out\n");
     }
     /* The keyboard before the picture: if it fails, nothing has changed. */
     if (tb_input_open(&a->input, a->loop, &a->session, on_key, a, err,
@@ -522,7 +623,7 @@ static int start(struct app *a, const struct options *opt, char *err,
         return -1;
     }
     draw(a);
-    light(a);
+    light(a, true);
     return 0;
 }
 
@@ -539,6 +640,10 @@ static void stop(struct app *a) {
         }
     }
     tb_desk_free(&a->desk);
+    if (a->uevent_fd >= 0) {
+        tam_loop_unwatch(a->loop, a->uevent_fd);
+        close(a->uevent_fd);
+    }
     if (a->have_input) {
         tb_input_close(&a->input);
     }
@@ -657,7 +762,8 @@ int main(int argc, char **argv) {
         setenv("SHELL", shell[0], 1);
     }
 
-    struct app app = {.card_fd = -1, .input.uevent_fd = -1};
+    struct app app = {.card_fd = -1, .input.uevent_fd = -1, .uevent_fd = -1,
+        .opt = &opt, .only = opt.display};
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         app.slots[n] = (struct slot){.app = &app, .index = n};
     }

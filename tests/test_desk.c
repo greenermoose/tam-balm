@@ -33,6 +33,22 @@ static void reap(struct tb_desk *d, size_t index) {
     CHECK(waitpid(pid, NULL, 0) == pid);
 }
 
+static const int widths[3] = {320, 640, 480}, heights[3] = {200, 400, 300};
+
+/* Plug in the displays named by their digits, left to right: "13". */
+static int plug(struct tb_desk *d, const char *which, char *err,
+    size_t errlen) {
+    struct tb_desk_display list[3];
+    size_t n = 0;
+    for (; *which != '\0'; which++, n++) {
+        int i = *which - '1';
+        list[n] = (struct tb_desk_display){.id = (uint32_t)(30 + i),
+            .generation = 1, .cfg = {.font_pt = 10, .dpi = 96,
+            .width = widths[i], .height = heights[i]}};
+    }
+    return tb_desk_set_displays(d, list, n, err, errlen);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -42,12 +58,8 @@ int main(void) {
     char *const argv[] = {"/bin/cat", NULL};
     static struct tb_desk d;
     tb_desk_init(&d, argv, on_opened, NULL);
-    const int widths[3] = {320, 640, 480}, heights[3] = {200, 400, 300};
-    for (int i = 0; i < 3; i++) {
-        struct tb_view_config cfg = {.font_pt = 10, .dpi = 96,
-            .width = widths[i], .height = heights[i]};
-        CHECK(tb_desk_add_display(&d, &cfg, err, sizeof(err)) == 0);
-    }
+    CHECK(plug(&d, "123", err, sizeof(err)) == 0);
+    CHECK(opened == 0);
     /* Set mode: one terminal each, started as they are shown. */
     CHECK(tb_desk_start(&d, 1, err, sizeof(err)) == 0);
     CHECK(opened == 3 && shows(&d) == 123);
@@ -108,6 +120,47 @@ int main(void) {
     CHECK(c->term.footer_on && !c->footer_fitted);
     tb_desk_refit(&d);
     CHECK(c->footer_fitted && c->term.rows < rows);
+
+    /* Unplugging closes no terminal. Two displays show two each. */
+    CHECK(tb_desk_focused(&d) == &d.term[0]);
+    tb_desk_focus(&d, 1);
+    int had = opened;
+    CHECK(plug(&d, "13", err, sizeof(err)) == 0);
+    /* The keyboard was on the middle one: it goes left. */
+    CHECK(shows(&d) == 12 && d.focus == 0 && opened == had);
+    CHECK(d.open[2]);
+    CHECK(plug(&d, "123", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 123 && d.focus == 0 && opened == had);
+    /* The right one, then the left one. */
+    CHECK(plug(&d, "12", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 12 && d.focus == 0);
+    CHECK(plug(&d, "2", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 2 && d.focus == 0 && d.view[0].focused);
+    CHECK(plug(&d, "123", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 123 && d.focus == 1); /* still on the same display */
+
+    /* A closed terminal stays closed where nothing else changes. */
+    reap(&d, 0);
+    had = opened;
+    CHECK(plug(&d, "12", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 2 && opened == had);
+    tb_desk_workspace(&d, 1);
+    CHECK(shows(&d) == 12 && opened == had + 1);
+
+    /* No display at all: programs keep running, keys go nowhere. */
+    had = opened;
+    CHECK(plug(&d, "", err, sizeof(err)) == 0);
+    CHECK(d.count == 0 && tb_desk_focused(&d) == NULL);
+    CHECK(d.open[0] && d.open[1] && d.open[2]);
+    tb_desk_workspace(&d, 2);
+    tb_desk_back(&d);
+    tb_desk_focus(&d, 1);
+    tb_desk_refit(&d);
+    CHECK(opened == had);
+    CHECK(plug(&d, "12", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 12 && d.focus == 1 && opened == had);
+    CHECK(plug(&d, "123", err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 123);
 
     size_t left = 0;
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {

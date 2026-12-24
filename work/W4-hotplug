@@ -1,0 +1,29 @@
+W4 DISPLAY HOTPLUG (0.0.4)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W3
+
+GUIDANCE
+
+  "Plan: Do the next work slice of tam-balm". Then: "Start the plan".
+
+DONE
+
+  - main.c listens to the kernel with libtam-kms; card.c reads the card
+    again and changes only what differs; desk.c adds and removes views
+    anywhere in the row, keyed by connector.
+  - A change made while away is found after a VT switch.
+  - Unit tests for card and desk. The VM check unplugs and replugs each
+    virtual display, and all of them, through vkms configfs.
+  - make test, make sanitize and make test-vm pass.
+
+FAILED
+
+  - Nothing to record. Not tried on real displays.
+
+HANDOFF
+
+  Next is the status line. Changing the mode from the keyboard needs
+  Fred's choice.

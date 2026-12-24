@@ -430,6 +430,39 @@ local function check_three()
     wait_for_lit(3, "three lit displays after a VT switch")
     ok("a VT switch brings all three back")
 
+    local function plug(connector, connected)
+        local _, status = run(("echo %d > /sys/kernel/config/vkms/three/" ..
+            "connectors/n%d/status"):format(connected and 1 or 2, connector))
+        assert(status == 0, "cannot unplug a virtual display")
+    end
+    local function hear(what)
+        run("rm -f /tmp/heard")
+        type_text("touch /tmp/heard\n")
+        wait_for("a terminal to hear the keyboard " .. what,
+            "test -e /tmp/heard")
+    end
+    for n = 0, 2 do
+        plug(n, false)
+        wait_for_lit(2, "two lit displays")
+        shells(pid, 6)
+        hear("with a display unplugged")
+        plug(n, true)
+        wait_for_lit(3, "three lit displays again")
+        shells(pid, 6)
+    end
+    ok("each display unplugs and returns, and no terminal closes")
+    for n = 0, 2 do
+        plug(n, false)
+    end
+    run("sleep 1")
+    shells(pid, 6)
+    for n = 0, 2 do
+        plug(n, true)
+    end
+    wait_for_lit(3, "three lit displays after none")
+    hear("after having no display")
+    ok("unplugging every display keeps the programs running")
+
     key("meta_l-q")
     shells(pid, 5)
     key("meta_l-1")
