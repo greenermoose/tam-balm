@@ -1,0 +1,56 @@
+# P01: The console
+
+- **Status:** in progress. 0.0.1 is developed and waits for Fred's trial.
+- **Goal:** An easy-to-use Tamlinux workstation from a text interface,
+  using far less memory than the graphical desktop.
+- **Versions:** 0.0.1 to 0.5.0.
+
+## Target
+
+`tam-pane` with one `tam-last` and no dock uses 73.2 MB on one headless
+display (2026-12-24). `tam-balm` must use half of that or less, 36.6 MB,
+and wake no more when idle. If 0.0.1 had missed this, the work would have
+stopped there.
+
+| Version | Memory (Pss) | Idle | Where |
+| --- | --- | --- | --- |
+| 0.0.1 | 5.0 MB | No wake-ups in 5 s | Virtual machine, 1280 x 720 |
+
+Pss leaves out display buffers, for `tam-pane` too. `tam-balm` needs two
+per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
+
+## Versions
+
+- **0.0.1, one display.** Take the VT, the display and the keyboard; run
+  `tam-clam`; return to the text console however it ends.
+- **0.1.0, every display.** Each at its own resolution and text size.
+  Nine workspaces with one terminal each; opening an empty one starts
+  `tam-clam`. Set, Mirror and separate modes with `tam-pane`'s rules and
+  keys. It opens in the mode used last, and in Set mode the first time.
+  When displays of different sizes show one terminal, it uses the rows and
+  columns that fit them all. A status line shows the workspace and mode.
+  Unplugging a display and blanking an idle one work one display at a
+  time.
+- **0.2.0, mouse.** Click to focus a display, wheel to scroll, drag to
+  select, click the status line to change mode. Programs that ask for the
+  mouse get it.
+- **0.3.0, handoff.** `tam-desktop` runs only on a real VT, so `tam-balm`
+  releases the displays, starts it, and returns with its shells intact.
+- **0.4.0, at login.** For Fred's user only. Closing the last terminal
+  returns to Bash and does not log out.
+- **0.5.0, other machines.**
+
+## Acceptance
+
+`make test`, `make sanitize` and `make test-vm` pass at every version.
+Before 0.4.0, crash, VT switch and unplug tests also pass on real
+hardware.
+
+## Risks
+
+- A display that jitters after waking on the graphical desktop may do it
+  here too: the cause is below both programs.
+- Without udevd (Alpine with mdev) there is no hotplug and libinput may
+  find no devices. 0.5.0 decides what to do.
+- Errors printed while `tam-balm` has the display appear only after it
+  ends.

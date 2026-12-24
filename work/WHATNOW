@@ -1,0 +1,41 @@
+WHATNOW
+
+What tam-balm is doing now and what comes next. Read this first; revise it
+at the end of every session (work/README-work).
+
+Updated: 2026-12-24, with W1
+
+
+STATE
+
+  0.0.1 on dev, local only: Fred has not asked for a public repository.
+  One display, one shell, the keyboard and VT switching work in the test
+  machine (make test-vm). 5.0 MB of memory against a target of 36.6 MB,
+  and no wake-ups when idle.
+
+
+NEXT
+
+  1. 0.1.0, every display (plans/P01-console.md). Start with the pure part:
+     a module that maps workspaces to displays in the three modes, with the
+     rules of tam-pane's src/workspace.c and no display code, and its unit
+     tests. card.c already holds several outputs; tb_card_open_output opens
+     one at a time, so it needs a way to open each connected display. The
+     test machine can have several displays through vkms and configfs.
+  2. Hotplug: tam_kms_uevent_open in libtam-kms reports it.
+
+
+WAITING FOR FRED
+
+  A first trial of 0.0.1 on a spare VT: does the text look right, do VT
+  switches and Meta+Q come back cleanly on real displays?
+
+
+WATCH OUT
+
+  - tam-balm turns off the displays it does not use (0.0.1 uses one).
+  - Never run it from an agent session: it takes over a real display. Use
+    make test-vm.
+  - Fred's desktop is also at stake on a shared card: leave drawing to the
+    test machine until he tries a build.
+  - Needs libtam 0.37.0 with install-kms and install-tam-session.

@@ -1,0 +1,111 @@
+# tam-balm: the Tamlinux text console. Plain Make; no other build system.
+#
+#   make            build build/tam-balm
+#   make test       unit tests, which need no display
+#   make sanitize   the tests again in build/sanitize with ASan and UBSan
+#   make test-vm    run it on a virtual machine's displays (needs QEMU)
+#   make install    install to PREFIX (default $HOME/.local)
+#   make uninstall  remove what install put there
+#   make clean      remove build/
+#
+# Needs libtam's static archives under LIBTAM_PREFIX, and libinput
+# (see arch/dependencies.md).
+
+LUA ?= lua
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+
+PREFIX ?= $(HOME)/.local
+BINDIR ?= $(PREFIX)/bin
+LIBTAM_PREFIX ?= $(HOME)/.local
+
+# Where objects and binaries go; make sanitize uses build/sanitize.
+B ?= build
+
+VERSION := $(shell tr -d '[:space:]' < VERSION)
+
+CFLAGS ?= -O2 -g
+override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
+	-D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -DTB_VERSION='"$(VERSION)"' \
+	-Iinclude -I$(LIBTAM_PREFIX)/include \
+	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
+LIBTAMS = $(addprefix $(LIBTAM_PREFIX)/lib/,libtam-kms.a libtam-session.a \
+	libtam-vte.a libtam-keymap.a libtam.a)
+LDLIBS = $(LIBTAMS) -linput -lm
+
+CORE_SRCS = src/session.c src/card.c src/input.c src/console.c src/keys.c
+CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
+TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
+	$(B)/tests/test_input
+
+all:
+	+@$(RUN_SESSION) "tam-balm: all" $(MAKE) --no-print-directory _all
+
+_all:
+	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
+
+$(B)/tam-balm: $(B)/main.o $(CORE_OBJS) $(LIBTAMS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/main.o $(CORE_OBJS) $(LDLIBS)
+
+$(B)/%.o: src/%.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+# These report the version, so rebuild them when VERSION changes.
+$(B)/main.o $(B)/console.o: VERSION
+
+$(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAMS) tests/check.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -Itests $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LDLIBS)
+
+test:
+	+@$(RUN_SESSION) "tam-balm: test" $(MAKE) --no-print-directory _test
+
+_test:
+	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
+	@$(RUN_STAGE) "Build unit tests" $(MAKE) --no-print-directory $(TESTS)
+	@$(RUN_STAGE) "Unit tests" sh -c 'for t in $(TESTS); do "$$t" || exit 1; done'
+	@$(RUN_STAGE) "Command check" sh tests/command.sh $(B)/tam-balm $(VERSION)
+
+sanitize:
+	+@$(RUN_SESSION) "tam-balm: sanitize" $(MAKE) --no-print-directory _sanitize
+
+_sanitize:
+	+@$(MAKE) --no-print-directory B=build/sanitize \
+		CFLAGS='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
+		_test
+
+test-vm:
+	+@$(RUN_SESSION) "tam-balm: test-vm" $(MAKE) --no-print-directory _test-vm
+
+_test-vm:
+	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
+	@$(RUN_STAGE) "Virtual machine check" timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm
+
+install:
+	+@$(RUN_SESSION) "tam-balm: install" $(MAKE) --no-print-directory _install
+
+_install:
+	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
+	@$(RUN_STAGE) "Install tam-balm" install -Dm755 $(B)/tam-balm "$(DESTDIR)$(BINDIR)/tam-balm"
+
+uninstall:
+	+@$(RUN_SESSION) "tam-balm: uninstall" $(MAKE) --no-print-directory _uninstall
+
+_uninstall:
+	@$(RUN_STAGE) "Uninstall tam-balm" rm -f "$(DESTDIR)$(BINDIR)/tam-balm"
+
+clean:
+	+@$(RUN_SESSION) "tam-balm: clean" $(MAKE) --no-print-directory _clean
+
+_clean:
+	@$(RUN_STAGE) "Remove build output" rm -rf build
+
+.PHONY: all _all test _test sanitize _sanitize test-vm _test-vm install \
+	_install uninstall _uninstall clean _clean
+
+-include $(shell find $(B) -type f -name '*.d' 2>/dev/null)

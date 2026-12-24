@@ -1,0 +1,36 @@
+W1 FIRST CONSOLE (0.0.1)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred asked for a Tamlinux text console that takes over after login, with
+  fbcon kept for boot messages and the login prompt: "Mouse and Meta +
+  <key> should work in our text consoles." On scope: "Simplify so that
+  each display is a single window. We can figure out window splits later."
+  Then: "Start the plan".
+
+DONE
+
+  - Measured the target: tam-pane with one tam-last, headless, 73.2 MB.
+  - Moved tam-last's terminal core to libtam (0.36.0) and added CPU-drawn
+    framebuffers and single-row drawing there (0.37.0).
+  - Wrote session, card, input, console, keys and main, with unit tests:
+    a fake card for the display logic, a real program on a real
+    pseudo-terminal for the console.
+  - Wrote tests/vm.lua: boots this computer's kernel and /usr read-only in
+    QEMU, logs in on a VT, types tam-balm and checks the screen. It covers
+    typing, idling, memory, five VT switches, and the return to the text
+    console after Meta+Q, SIGKILL, SIGTERM and the program's own exit.
+
+FAILED
+
+  - After SIGKILL the first two letters typed at once in the login shell
+    are lost: logind turns the keyboard back on a moment later. Nothing to
+    fix; the test waits for the kernel's keyboard mode.
+
+HANDOFF
+
+  Fred tries 0.0.1 on a spare VT. Next is 0.1.0, every display.

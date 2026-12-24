@@ -1,0 +1,84 @@
+TAM-BALM - THE TAMLINUX TEXT CONSOLE
+
+tam-balm is a full-screen terminal that owns the display itself. After you
+log in on a text console, type tam-balm: it takes the display, draws text
+with a real font at the display's own resolution, and runs tam-clam. There
+is no graphical desktop, no Wayland and no GPU library underneath.
+
+Follows the tam-idol 1.10.0 standard.
+
+
+WHY
+
+  A workstation that is easy to use from a text interface, on far less
+  memory than a graphical desktop. The kernel's own console (fbcon) stays
+  for what it does well: boot messages, the login prompt and recovery.
+
+
+WHAT IT DOES
+
+  0.0.1 is the first working version, for one display:
+
+  - Takes the display, keyboard and VT through the login session, so it
+    needs no root and no setuid.
+  - Runs tam-clam, or another program with -e.
+  - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
+    picture.
+  - Gives the text console back when the shell exits, on Meta+Q, and if
+    tam-balm crashes.
+  - Sleeps when nothing changes: no timers, no cursor blink.
+
+  With several displays, 0.0.1 uses one and turns the others off until it
+  ends. Workspaces and several displays come next, then the mouse; see
+  ROADMAP.md.
+
+
+BUILDING
+
+  Needs a C17 compiler, make, libinput, and libtam 0.37.0 or later under
+  LIBTAM_PREFIX (default $HOME/.local), with its kms and session archives:
+
+    make -C ../libtam install install-kms install-tam-session
+
+    make              build build/tam-balm
+    make test         unit tests; no display needed
+    make sanitize     the same with ASan and UBSan
+    make test-vm      take over a virtual machine's display (needs QEMU)
+    make install      install to PREFIX (default $HOME/.local)
+    make uninstall    remove the installed program
+
+
+USING IT
+
+  Switch to a text console (Ctrl+Alt+F3), log in, and type:
+
+    tam-balm                    tam-clam on the largest display
+    tam-balm --display DP-2     on another display
+    tam-balm --size 12          with larger text
+    tam-balm -e htop            another program
+
+  Meta+Q closes it. Ctrl+Alt+F1 to F12 switch to another VT.
+
+
+WHERE THINGS ARE
+
+  src/, include/   the program
+    session        the login session: VT, borrowed devices
+    card           displays and the buffers drawn for them
+    input          keyboards, through libinput
+    console        one terminal: program, screen, drawing
+    keys           the keys tam-balm keeps
+    main           options and the event loop
+  tests/           unit tests, and the virtual machine check
+  arch/            how it works
+  keys/            key bindings
+  plans/           one plan per phase
+  bugs/ ideas/ reviews/ work/ playpen/   as in every Tamlinux repository
+
+  The terminal itself (parser, fonts, key encoding, drawing) is libtam's
+  libtam-vte, shared with tam-last.
+
+
+LICENSE
+
+  GNU General Public License, version 3 or later. See COPYRIGHT.

@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The keys tam-balm keeps for itself. Everything else goes to the program. */
+#ifndef TAM_BALM_KEYS_H
+#define TAM_BALM_KEYS_H
+
+#include <stdint.h>
+
+enum tb_action_kind {
+    TB_ACTION_NONE = 0,
+    TB_ACTION_SWITCH_VT, /* arg: the VT number, 1 to 12 */
+    TB_ACTION_CLOSE
+};
+
+struct tb_action {
+    enum tb_action_kind kind;
+    unsigned arg;
+};
+
+/* What a key press does under the held modifiers (TAM_VTE_MOD_*). */
+struct tb_action tb_keys_action(uint32_t code, unsigned mods);
+
+#endif

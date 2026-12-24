@@ -1,0 +1,45 @@
+# tam-balm roadmap
+
+`tam-balm` is Tamlinux's own text console: after login it takes over the
+displays and gives each program a full-screen terminal.
+
+- **Current version:** `0.0.1` (branch `dev`)
+- **Progress:** one display, one shell and the keyboard work in a virtual
+  machine; Fred's first trial on real displays is next.
+- **Versioning:** each minor version ends with something to try.
+
+## Phase summary
+
+| Phase | Versions | Goal | Plan | Status |
+| --- | --- | --- | --- | --- |
+| **PH01** | 0.0.x to 0.5.x | A text console for daily work | [P01-console.md](plans/P01-console.md) | In progress |
+
+## Decided
+
+Fred decided these on 2026-12-24:
+
+- `tam-balm` is its own repository, not a text mode of `tam-pane`.
+- It runs `tam-clam`. Bash stays the login and recovery shell.
+- Each display shows one full-screen terminal. No window splits for now.
+- It may use `libinput`.
+- It is side work that blocks no Tamlinux version.
+- Root starts it by typing `tam-balm`. It never starts by itself for root.
+
+## Phases and milestones
+
+### Phase PH01: The console (0.0.x to 0.5.x) — [P01-console.md](plans/P01-console.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.0.1** | One display, one shell, keyboard, VT switching | Developed (2026-12-24); Fred's trial pending |
+| **0.1.0** | Every display: focus, workspaces, Set, Mirror and separate modes, unplugging, blanking | Planned |
+| **0.2.0** | Mouse, selection and scrollback | Planned |
+| **0.3.0** | Hand the displays to `tam-desktop` and back; PrtSc; `pkexec` prompts | Planned |
+| **0.4.0** | Start at login, with Fred's approval, a rollback point and an undo script | Planned |
+| **0.5.0** | `slowhp`, `toughbook` and Alpine | Planned |
+
+## How a milestone is done
+
+A milestone is done when its acceptance checks in the phase plan pass and
+Fred has tried the build. When a milestone lands, bump `VERSION`, update
+the phase plan's status, and update this roadmap in the same change.

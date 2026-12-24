@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* A real program on a real pseudo-terminal, drawn into plain memory. */
+#include <poll.h>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+
+#include "check.h"
+#include "tam-balm/console.h"
+
+enum { WIDTH = 640, HEIGHT = 360, PITCH = (WIDTH + 16) * 4 };
+
+/* Read until the screen shows text, or the program ends. */
+static bool wait_for(struct tb_console *c, const char *text) {
+    for (;;) {
+        char *dump = tam_vte_term_dump_text(&c->term, NULL);
+        bool found = dump != NULL && strstr(dump, text) != NULL;
+        free(dump);
+        if (found || c->closed) {
+            return found;
+        }
+        struct pollfd p = {.fd = c->pty.master, .events = POLLIN};
+        if (poll(&p, 1, 10000) <= 0) {
+            return false;
+        }
+        (void)tb_console_read(c);
+    }
+}
+
+static void type(struct tb_console *c, uint32_t code) {
+    tam_vte_kbd_key(&c->kbd, code, true);
+    (void)tb_console_key(c, code, TAM_VTE_KEY_PRESS);
+    tam_vte_kbd_key(&c->kbd, code, false);
+    (void)tb_console_key(c, code, TAM_VTE_KEY_RELEASE);
+}
+
+/* The guard columns past the visible width must never be written. */
+static bool guard_intact(const uint32_t *map) {
+    for (int y = 0; y < HEIGHT; y++) {
+        for (int x = WIDTH; x < PITCH / 4; x++) {
+            if (map[y * (PITCH / 4) + x] != 0xdeadbeefu) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static uint32_t *new_map(void) {
+    uint32_t *map = malloc((size_t)PITCH * HEIGHT);
+    for (size_t i = 0; map != NULL && i < (size_t)PITCH / 4 * HEIGHT; i++) {
+        map[i] = 0xdeadbeefu;
+    }
+    return map;
+}
+
+static bool same_picture(const uint32_t *a, const uint32_t *b) {
+    return memcmp(a, b, (size_t)PITCH * HEIGHT) == 0;
+}
+
+int main(void) {
+    char err[256] = "";
+    if (tam_vte_font_find(NULL) == NULL) {
+        puts("test_console: skipped, no font installed");
+        return 0;
+    }
+    /* The program echoes what it is typed, then says what it was told. */
+    char *const argv[] = {"/bin/sh", "-c", "echo ready; echo $TERM_PROGRAM; "
+        "read a; echo got:$a:; read b; printf '\\033]7777;footer;R;L\\007'; "
+        "echo footer; read c; exit 3", NULL};
+    struct tb_console_config cfg = {
+        .argv = argv, .font_pt = 10, .dpi = 96, .width = WIDTH,
+        .height = HEIGHT,
+    };
+    struct tb_console c;
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    CHECK(wait_for(&c, "tam-balm"));
+
+    uint32_t *map[2] = {new_map(), new_map()};
+    uint32_t *fresh = new_map();
+    CHECK(map[0] != NULL && map[1] != NULL && fresh != NULL);
+    CHECK(tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
+    tb_console_draw(&c, 0, map[0], PITCH);
+    CHECK(!tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
+    tb_console_draw(&c, 1, map[1], PITCH);
+    CHECK(!tb_console_stale(&c, 1) && same_picture(map[0], map[1]));
+    CHECK(guard_intact(map[0]));
+
+    /* Keys reach the program; Shift works; buffers catch up separately. */
+    tam_vte_kbd_key(&c.kbd, TAM_VTE_KEY_LEFTSHIFT, true);
+    type(&c, TAM_VTE_KEY_H);
+    tam_vte_kbd_key(&c.kbd, TAM_VTE_KEY_LEFTSHIFT, false);
+    type(&c, TAM_VTE_KEY_I);
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "got:Hi:"));
+    CHECK(tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
+    tb_console_draw(&c, 0, map[0], PITCH);
+    CHECK(!same_picture(map[0], map[1]) && tb_console_stale(&c, 1));
+
+    /* A footer takes rows from the grid and changes the program's size. */
+    int rows = c.term.rows;
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "footer"));
+    CHECK(tb_console_stale(&c, 1));
+    CHECK(c.footer_h > 0 && c.term.rows < rows);
+    for (int i = 0; i < 2; i++) {
+        tb_console_draw(&c, i, map[i], PITCH);
+    }
+    CHECK(same_picture(map[0], map[1]) && guard_intact(map[1]));
+    /* Drawing only what changed gives the same picture as drawing it all. */
+    c.stale_all[0] = true;
+    tb_console_draw(&c, 0, fresh, PITCH);
+    CHECK(same_picture(map[0], fresh));
+
+    /* The end: the terminal closes and the exit status is the program's. */
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(!wait_for(&c, "never printed") && c.closed);
+    int status = 0;
+    CHECK(waitpid(c.pty.pid, &status, 0) == c.pty.pid);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 3);
+    tb_console_close(&c);
+
+    /* Closing a running program hangs it up. */
+    char *const forever[] = {"/bin/sh", "-c", "echo up; exec cat", NULL};
+    cfg.argv = forever;
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    CHECK(wait_for(&c, "up"));
+    pid_t pid = c.pty.pid;
+    tb_console_close(&c);
+    CHECK(waitpid(pid, &status, 0) == pid);
+    CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGHUP);
+
+    /* Text that cannot fit is an error, not a crash. */
+    cfg.width = 8;
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) < 0 && err[0] != '\0');
+    cfg.width = WIDTH;
+    cfg.font_path = "/dev/null";
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) < 0);
+
+    free(map[0]);
+    free(map[1]);
+    free(fresh);
+    CHECK_DONE("test_console");
+}
