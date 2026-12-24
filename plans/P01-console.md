@@ -1,6 +1,8 @@
 # P01: The console
 
-- **Status:** in progress. 0.0.1 is developed and waits for Fred's trial.
+- **Status:** in progress. 0.0.1 is done: Fred tried it on
+  2026-12-24 and it works on a real 2560 x 1440 display (amdgpu, DP-1).
+  Next: 0.1.0.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.

@@ -4,8 +4,8 @@
 displays and gives each program a full-screen terminal.
 
 - **Current version:** `0.0.1` (branch `dev`)
-- **Progress:** one display, one shell and the keyboard work in a virtual
-  machine; Fred's first trial on real displays is next.
+- **Progress:** one display, one shell and the keyboard work; Fred tried
+  0.0.1 on a real display. Every display (0.1.0) is next.
 - **Versioning:** each minor version ends with something to try.
 
 ## Phase summary
@@ -31,7 +31,7 @@ Fred decided these on 2026-12-24:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.0.1** | One display, one shell, keyboard, VT switching | Developed (2026-12-24); Fred's trial pending |
+| **0.0.1** | One display, one shell, keyboard, VT switching | Done (2026-12-24) |
 | **0.1.0** | Every display: focus, workspaces, Set, Mirror and separate modes, unplugging, blanking | Planned |
 | **0.2.0** | Mouse, selection and scrollback | Planned |
 | **0.3.0** | Hand the displays to `tam-desktop` and back; PrtSc; `pkexec` prompts | Planned |

@@ -10,7 +10,10 @@ STATE
 
   0.0.1 on dev, local only: Fred has not asked for a public repository.
   One display, one shell, the keyboard and VT switching work in the test
-  machine (make test-vm). 5.0 MB of memory against a target of 36.6 MB,
+  machine (make test-vm). Fred tried commit 976adfa on 2026-12-24 on a
+  real display (amdgpu, DP-1, 2560 x 1440): "It works on DP-1." He did
+  not report separately on text size, VT switches or the other displays
+  coming back. 5.0 MB of memory against a target of 36.6 MB,
   and no wake-ups when idle.
 
 
@@ -27,8 +30,7 @@ NEXT
 
 WAITING FOR FRED
 
-  A first trial of 0.0.1 on a spare VT: does the text look right, do VT
-  switches and Meta+Q come back cleanly on real displays?
+  Nothing.
 
 
 WATCH OUT
