@@ -38,10 +38,11 @@ LIBTAMS = $(addprefix $(LIBTAM_PREFIX)/lib/,libtam-kms.a libtam-session.a \
 LDLIBS = $(LIBTAMS) -linput -lm
 
 CORE_SRCS = src/session.c src/card.c src/input.c src/console.c src/keys.c \
-	src/workspace.c
+	src/workspace.c src/view.c src/desk.c src/order.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
-	$(B)/tests/test_input $(B)/tests/test_workspace
+	$(B)/tests/test_input $(B)/tests/test_workspace \
+	$(B)/tests/test_desk
 
 all:
 	+@$(RUN_SESSION) "tam-balm: all" $(MAKE) --no-print-directory _all
@@ -85,7 +86,7 @@ test-vm:
 
 _test-vm:
 	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
-	@$(RUN_STAGE) "Virtual machine check" timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm
+	@$(RUN_STAGE) "Virtual machine check" timeout 360 $(LUA) tests/vm.lua $(B)/tam-balm
 
 install:
 	+@$(RUN_SESSION) "tam-balm: install" $(MAKE) --no-print-directory _install

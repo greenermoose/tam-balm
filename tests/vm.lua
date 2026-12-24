@@ -38,6 +38,8 @@ local function read(path)
     return text
 end
 
+local kernel
+
 -- Files for the machine -------------------------------------------------
 
 local function skeleton(root)
@@ -118,14 +120,22 @@ end
 
 -- Talking to the machine ------------------------------------------------
 
-local machine = {}
+local machine
 
-local function start(kernel)
-    sh("cd " .. DIR .. " && mkfifo mon.in mon.out ser.in ser.out")
-    sh(table.concat({ "timeout 75 qemu-system-x86_64 -enable-kvm -cpu host",
+local ONE = {
+    device = "-device VGA,edid=on,vgamem_mb=64,xres=" .. WIDTH .. ",yres=" ..
+        HEIGHT,
+}
+-- No display of QEMU's: the kernel's virtual one (vkms) is given three.
+local THREE = { device = "-vga none" }
+
+local function start(kernel, displays)
+    machine = {}
+    sh("cd " .. DIR .. " && rm -f mon.in mon.out ser.in ser.out && " ..
+        "mkfifo mon.in mon.out ser.in ser.out")
+    sh(table.concat({ "timeout 150 qemu-system-x86_64 -enable-kvm -cpu host",
         "-m 1024 -smp 2 -nodefaults -no-reboot -display none -nic none",
-        "-device VGA,edid=on,vgamem_mb=64,xres=" .. WIDTH .. ",yres=" ..
-            HEIGHT,
+        displays.device,
         "-kernel /usr/lib/modules/" .. kernel .. "/vmlinuz",
         "-initrd " .. DIR .. "/initrd",
         "-append 'console=ttyS1 console=tty1 quiet panic=-1 rdinit=/init'",
@@ -318,15 +328,152 @@ local function check_all()
     expect_text_console("SIGTERM returns to the login shell")
 end
 
-local kernel = capture("uname -r")
+-- Three displays --------------------------------------------------------
+
+-- Without QEMU's display there are no screenshots here, so these checks ask
+-- the kernel what is lit. What is drawn is checked above and by unit tests.
+local function make_displays()
+    local lines = { "set -e", "modprobe vkms create_default_dev=0",
+        "cd /sys/kernel/config/vkms", "mkdir three", "cd three" }
+    local function add(text)
+        lines[#lines + 1] = text
+    end
+    for n = 0, 2 do
+        add(("mkdir planes/p%d crtcs/c%d encoders/e%d connectors/n%d")
+            :format(n, n, n, n))
+        add(("echo 1 > planes/p%d/type"):format(n)) -- primary
+        add(("ln -s $PWD/crtcs/c%d planes/p%d/possible_crtcs/"):format(n, n))
+        add(("ln -s $PWD/crtcs/c%d encoders/e%d/possible_crtcs/")
+            :format(n, n))
+        add(("ln -s $PWD/encoders/e%d connectors/n%d/possible_encoders/")
+            :format(n, n))
+    end
+    add("echo 1 > enabled")
+    write(DIR .. "/share/displays.sh", table.concat(lines, "\n") .. "\n")
+end
+
+-- How many of the card's controllers are showing a picture.
+local function wait_for_lit(count, what)
+    wait_for(what, "test $(grep -c 'active=1' /sys/kernel/debug/dri/0/state)" ..
+        " = " .. count)
+end
+
+local function key(name)
+    monitor("sendkey " .. name .. " 10")
+    run("sleep 0.2")
+end
+
+-- The size of the terminal that has the keyboard.
+local function size()
+    run("rm -f /tmp/size")
+    type_text("stty size > /tmp/size\n")
+    wait_for("the terminal's size", "test -s /tmp/size")
+    local rows, cols = run("cat /tmp/size"):match("(%d+) (%d+)")
+    return { rows = tonumber(rows), cols = tonumber(cols) }
+end
+
+local function shells(pid, count)
+    wait_for(count .. " terminals",
+        "test $(pgrep -c -P " .. pid .. ") = " .. count)
+end
+
+local function check_three()
+    read_until(machine.ser_out, "READY\r?\n")
+    wait_for("the login shell", "pgrep -u tam -x bash")
+    local _, status = run("sh /share/displays.sh")
+    assert(status == 0, "could not make three virtual displays")
+    wait_for("the display driver", "test -e /dev/dri/card0")
+
+    type_text("tam-balm\n")
+    wait_for("tam-balm to start", "pgrep -x tam-balm")
+    local pid = run("pgrep -x tam-balm")
+    shells(pid, 3)
+    wait_for_lit(3, "three lit displays")
+    ok("three displays, one terminal each")
+
+    -- Each keyboard move lands on another terminal.
+    local ttys = {}
+    for n = 1, 3 do
+        run("rm -f /tmp/tty")
+        type_text("tty > /tmp/tty\n")
+        wait_for("the terminal's name", "test -s /tmp/tty")
+        local name = run("cat /tmp/tty")
+        assert(not ttys[name], "Meta+period stayed on " .. name)
+        ttys[name] = n
+        key("meta_l-dot")
+    end
+    ok("Meta+period goes round three terminals")
+
+    run("sleep 1")
+    local usage = "sed 's/.*) //' /proc/" .. pid ..
+        "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. pid .. "/status"
+    local before = run(usage)
+    run("sleep 5")
+    local after = run(usage)
+    assert(before == after, "not idle: " .. before .. " -> " .. after)
+    ok("no wake-ups in 5 idle seconds")
+    local pss = tonumber((run("awk '/^Pss:/{print $2}' /proc/" .. pid ..
+        "/smaps_rollup")))
+    print(("vm: tam-balm uses %.1f MB with three displays"):format(
+        pss / 1024))
+
+    key("meta_l-2")
+    shells(pid, 6)
+    key("meta_l-tab")
+    shells(pid, 6)
+    ok("Meta+2 starts three more and Meta+Tab goes back")
+
+    monitor("sendkey ctrl-alt-f2")
+    wait_for("VT 2", "test $(fgconsole) = 2")
+    monitor("sendkey ctrl-alt-f1")
+    wait_for("VT 1", "test $(fgconsole) = 1")
+    wait_for_lit(3, "three lit displays after a VT switch")
+    ok("a VT switch brings all three back")
+
+    key("meta_l-q")
+    shells(pid, 5)
+    key("meta_l-1")
+    shells(pid, 6)
+    ok("Meta+Q closes one terminal and its number starts another")
+
+    local left = 6
+    for _, workspace in ipairs({ "1", "2" }) do
+        key("meta_l-" .. workspace)
+        for _ = 1, 3 do
+            key("meta_l-q")
+            left = left - 1
+            if left > 0 then -- else the login shell would get the key
+                shells(pid, left)
+                key("meta_l-dot")
+            end
+        end
+    end
+    wait_for("closing the last terminal", "! pgrep -x tam-balm")
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    run("rm -f /tmp/back")
+    type_text("touch /tmp/back\n")
+    wait_for("the login shell to hear the keyboard", "test -e /tmp/back")
+    ok("closing the last terminal returns to the login shell")
+end
+
+local function boot(displays, checks)
+    start(kernel, displays)
+    read_until(machine.mon_out, "%(qemu%) $")
+    local passed, message = xpcall(checks, debug.traceback)
+    if not machine.stopped then
+        machine.mon_in:write("quit\n")
+    end
+    if not passed then
+        io.stderr:write("vm: FAILED: ", tostring(message), "\n")
+        os.exit(1)
+    end
+    -- Let it go before its files are used again.
+    machine.mon_out:read("a")
+end
+
+kernel = capture("uname -r")
 build_image(kernel)
-start(kernel)
-read_until(machine.mon_out, "%(qemu%) $")
-local passed, message = xpcall(check_all, debug.traceback)
-if not machine.stopped then
-    machine.mon_in:write("quit\n")
-end
-if not passed then
-    io.stderr:write("vm: FAILED: ", tostring(message), "\n")
-    os.exit(1)
-end
+make_displays()
+boot(ONE, check_all)
+boot(THREE, check_three)

@@ -1,0 +1,169 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "tam-balm/view.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <tam_vte_render.h>
+
+#include "tam-balm/console.h"
+
+static void mark_all(struct tb_view *v) {
+    v->stale_all[0] = v->stale_all[1] = true;
+}
+
+int tb_view_open(struct tb_view *v, const struct tb_view_config *cfg,
+    char *err, size_t errlen) {
+    memset(v, 0, sizeof(*v));
+    v->width = cfg->width;
+    v->height = cfg->height;
+    mark_all(v);
+
+    const char *path = tam_vte_font_find(cfg->font_path);
+    if (path == NULL) {
+        snprintf(err, errlen, "no monospace TrueType font found; name one "
+            "with --font");
+        return -1;
+    }
+    if (tam_vte_font_open(&v->font, path, cfg->font_pt, cfg->dpi, err,
+            errlen) < 0) {
+        memset(&v->font, 0, sizeof(v->font));
+        return -1;
+    }
+    tam_vte_font_load_siblings(&v->font);
+    tam_vte_font_load_default_fallbacks(&v->font);
+    v->pad = v->font.cell_w / 2;
+
+    int cols, rows;
+    if (tb_view_fit(v, false, &cols, &rows) < 0) {
+        snprintf(err, errlen, "the text is too large for this display");
+        tb_view_close(v);
+        return -1;
+    }
+    int bar = tam_vte_footer_height(&v->font, v->pad);
+    v->strip_h = bar > v->font.cell_h ? bar : v->font.cell_h;
+    v->strip = calloc((size_t)v->width * (size_t)v->strip_h,
+        sizeof(*v->strip));
+    if (v->strip == NULL) {
+        snprintf(err, errlen, "out of memory");
+        tb_view_close(v);
+        return -1;
+    }
+    return 0;
+}
+
+void tb_view_close(struct tb_view *v) {
+    if (v->font.path[0] != '\0') {
+        tam_vte_font_close(&v->font);
+    }
+    free(v->strip);
+    memset(v, 0, sizeof(*v));
+}
+
+void tb_view_attach(struct tb_view *v, struct tb_console *console) {
+    if (v->console != console) {
+        v->console = console;
+        v->footer_h = 0;
+        mark_all(v);
+    }
+}
+
+void tb_view_focus(struct tb_view *v, bool focused) {
+    if (v->focused != focused) {
+        v->focused = focused;
+        mark_all(v);
+    }
+}
+
+int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows) {
+    int bar = footer ? tam_vte_footer_height(&v->font, v->pad) : 0;
+    if (bar > 0 && v->height - bar < 2 * v->font.cell_h + 2 * v->pad) {
+        bar = 0;
+    }
+    if (v->footer_h != bar) {
+        v->footer_h = bar;
+        mark_all(v);
+    }
+    *cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    *rows = (v->height - bar - 2 * v->pad) / v->font.cell_h;
+    return *cols >= 1 && *rows >= 1 ? 0 : -1;
+}
+
+static bool row_stale(const struct tb_view *v, int index, int y) {
+    return v->console->row_serial[y] > v->drawn[index];
+}
+
+bool tb_view_stale(struct tb_view *v, int index) {
+    struct tb_console *c = v->console;
+    if (c == NULL) {
+        return v->stale_all[index];
+    }
+    tb_console_sync(c);
+    if (v->stale_all[index] || c->all_serial > v->drawn[index] ||
+        (v->footer_h > 0 && c->footer_serial > v->drawn[index])) {
+        return true;
+    }
+    for (int y = 0; y < c->term.rows; y++) {
+        if (row_stale(v, index, y)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The display's memory is slow to read, so rows are finished in the strip
+ * and then copied out whole. */
+static void copy_out(const struct tb_view *v, uint8_t *map, size_t pitch,
+    int y, int rows) {
+    size_t line = (size_t)v->width * sizeof(*v->strip);
+    for (int i = 0; i < rows && y + i < v->height; i++) {
+        memcpy(map + (size_t)(y + i) * pitch,
+            v->strip + (size_t)i * (size_t)v->width, line);
+    }
+}
+
+static void fill(struct tb_view *v, uint32_t color, uint8_t *map,
+    size_t pitch, int y0, int y1) {
+    for (int x = 0; x < v->width; x++) {
+        v->strip[x] = color;
+    }
+    for (int y = y0; y < y1; y++) {
+        copy_out(v, map, pitch, y, 1);
+    }
+}
+
+void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
+    struct tb_console *c = v->console;
+    if (c == NULL) {
+        struct tam_vte_palette pal;
+        tam_vte_palette_default(&pal);
+        fill(v, pal.bg, map, pitch, 0, v->height);
+        v->stale_all[index] = false;
+        return;
+    }
+    tb_console_sync(c);
+    struct tam_vte_term *t = &c->term;
+    bool all = v->stale_all[index] || c->all_serial > v->drawn[index];
+    int cell_h = v->font.cell_h;
+    int grid_end = v->pad + t->rows * cell_h;
+    if (all) {
+        fill(v, t->pal.bg, map, pitch, 0, v->pad);
+        fill(v, t->pal.bg, map, pitch, grid_end, v->height - v->footer_h);
+    }
+    for (int y = 0; y < t->rows; y++) {
+        if (all || row_stale(v, index, y)) {
+            tam_vte_render_row(t, &v->font, &t->pal, v->strip, v->width,
+                v->pad, y, v->focused, NULL, NULL);
+            copy_out(v, map, pitch, v->pad + y * cell_h, cell_h);
+        }
+    }
+    if (v->footer_h > 0 && (all || c->footer_serial > v->drawn[index])) {
+        tam_vte_render_footer(&v->font, &t->pal, v->strip, v->width,
+            v->footer_h, v->pad, t->footer_left, t->footer_right,
+            v->focused);
+        copy_out(v, map, pitch, v->height - v->footer_h, v->footer_h);
+    }
+    v->drawn[index] = c->serial;
+    v->stale_all[index] = false;
+}

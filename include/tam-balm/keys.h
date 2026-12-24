@@ -8,7 +8,11 @@
 enum tb_action_kind {
     TB_ACTION_NONE = 0,
     TB_ACTION_SWITCH_VT, /* arg: the VT number, 1 to 12 */
-    TB_ACTION_CLOSE
+    TB_ACTION_CLOSE,
+    TB_ACTION_WORKSPACE, /* arg: its number, 1 to 9 */
+    TB_ACTION_BACK,      /* the workspace shown before */
+    TB_ACTION_FOCUS_PREV,
+    TB_ACTION_FOCUS_NEXT
 };
 
 struct tb_action {

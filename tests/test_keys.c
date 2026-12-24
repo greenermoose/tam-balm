@@ -21,6 +21,20 @@ int main(void) {
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, TAM_VTE_MOD_META).kind ==
         TB_ACTION_CLOSE);
 
+    a = tb_keys_action(TAM_VTE_KEY_1, TAM_VTE_MOD_META);
+    CHECK(a.kind == TB_ACTION_WORKSPACE && a.arg == 1);
+    a = tb_keys_action(TAM_VTE_KEY_9, TAM_VTE_MOD_META);
+    CHECK(a.kind == TB_ACTION_WORKSPACE && a.arg == 9);
+    CHECK(tb_keys_action(TAM_VTE_KEY_TAB, TAM_VTE_MOD_META).kind ==
+        TB_ACTION_BACK);
+    CHECK(tb_keys_action(TAM_VTE_KEY_COMMA, TAM_VTE_MOD_META).kind ==
+        TB_ACTION_FOCUS_PREV);
+    CHECK(tb_keys_action(TAM_VTE_KEY_DOT, TAM_VTE_MOD_META).kind ==
+        TB_ACTION_FOCUS_NEXT);
+    CHECK(tb_keys_action(TAM_VTE_KEY_1, 0).kind == TB_ACTION_NONE);
+    CHECK(tb_keys_action(TAM_VTE_KEY_TAB, TAM_VTE_MOD_ALT).kind ==
+        TB_ACTION_NONE);
+
     /* The program gets everything else. */
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, 0).kind == TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, TAM_VTE_MOD_CTRL).kind ==

@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* One full-screen terminal: a program on a pseudo-terminal, its screen, and
- * drawing that into a display's buffers. Knows nothing about displays or
- * input devices, so it is tested with plain memory. */
+/* One terminal: a program on a pseudo-terminal and its screen. Drawing it on
+ * a display is view.h's job, and one terminal may be on several. */
 #ifndef TAM_BALM_CONSOLE_H
 #define TAM_BALM_CONSOLE_H
 
@@ -9,37 +8,29 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <tam_vte_font.h>
 #include <tam_vte_keys.h>
 #include <tam_vte_pty.h>
 #include <tam_vte_term.h>
 
 struct tb_console_config {
-    char *const *argv;      /* the program; NULL runs the shell */
-    const char *font_path;  /* NULL: the first usable monospace font */
-    float font_pt;
-    int dpi;
-    int width, height;      /* in pixels */
-    const struct tam_vte_layout *layout; /* NULL: US */
+    char *const *argv;    /* the program; NULL runs the shell */
+    int cols, rows;
+    int width, height;    /* in pixels, as told to the program */
 };
 
 struct tb_console {
     struct tam_vte_term term;
     struct tam_vte_pty pty;
-    struct tam_vte_font font;
-    struct tam_vte_kbd kbd;
     struct tam_vte_compose compose;
-    int width, height, pad;
-    int footer_h;      /* 0 without a footer */
-    uint32_t *strip;   /* one row, or the footer, being drawn */
-    int strip_h;
-    /* What each of the display's two buffers still lacks. */
-    bool *stale_rows[2];
-    bool stale_all[2];
-    bool stale_footer[2];
+    /* Each change gets the next serial number, so every view can tell what
+     * it has not drawn yet. */
+    uint64_t serial;
+    uint64_t all_serial, footer_serial;
+    uint64_t *row_serial;
+    int row_cap;
     int cursor_x, cursor_y;
-    bool focused, drawn_focused;
-    bool closed;       /* the program closed its terminal */
+    bool footer_fitted; /* term.footer_on when the size was last chosen */
+    bool closed;        /* the program closed its terminal */
 };
 
 int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
@@ -48,6 +39,9 @@ int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
  * the rest is zero. */
 void tb_console_close(struct tb_console *c);
 
+/* Give the terminal and its program a new size. */
+void tb_console_resize(struct tb_console *c, int cols, int rows, int width,
+    int height);
 /* Read what the program wrote. Returns true when there is something new to
  * draw. Sets closed at the end. */
 bool tb_console_read(struct tb_console *c);
@@ -55,14 +49,12 @@ bool tb_console_read(struct tb_console *c);
  * program to read, 0 when done, -1 on error. */
 int tb_console_flush(struct tb_console *c);
 
-/* A key the program should get. Returns true when the screen changed. */
-bool tb_console_key(struct tb_console *c, uint32_t code,
-    enum tam_vte_key_event ev);
+/* A key the program should get, from the keyboard state kbd. Returns true
+ * when the screen changed. */
+bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
+    uint32_t code, enum tam_vte_key_event ev);
 
-/* Is there anything to draw into buffer index (0 or 1)? */
-bool tb_console_stale(struct tb_console *c, int index);
-/* Bring buffer index up to date. map holds height rows of pitch bytes. */
-void tb_console_draw(struct tb_console *c, int index, void *map,
-    size_t pitch);
+/* Number the changes made since the last call. */
+void tb_console_sync(struct tb_console *c);
 
 #endif

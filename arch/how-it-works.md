@@ -26,19 +26,30 @@ On a VT switch away, nothing more is sent to the card. On the way back the
 mode is set again with the newest picture. If the card is not ours yet,
 logind's message that it gave the card back tries again.
 
-## The terminal (`src/console.c`)
+Every connected display is opened. A display beyond what the card's
+controllers can drive stays dark. A text console is told no positions, so
+`src/order.c` reads their left-to-right order from the user's file.
 
-A program on a pseudo-terminal, and libtam's screen for it. Each buffer
-has its own list of rows it still lacks, so only changed rows are drawn.
+## The terminals (`src/console.c`, `src/view.c`, `src/desk.c`)
+
+A console is a program on a pseudo-terminal and libtam's screen for it. A
+view draws one on a display, with a font for that display's resolution.
+One terminal may be on several displays, so it does not keep lists of what
+to redraw: it numbers its changes, and each of a view's two buffers
+remembers the last number it drew. Only newer rows are drawn.
 Display memory is slow to read, and blending text reads what is behind
 it, so each row is finished in a small strip and then copied out.
+
+The desk holds nine consoles and a view for each display. A terminal starts
+when a workspace that covers it is chosen. It takes the columns and rows
+that fit every display showing it.
 
 ## Workspaces (`src/workspace.c`)
 
 Which of nine terminals each display shows, in the Set, Mirror and
 Separate modes, with tam-pane's rules. It is plain data with no display
 code, and displays are known by an id so a choice follows its display.
-The program does not use it yet: that comes with several displays.
+The program runs in Set mode; choosing another mode comes later.
 
 ## Input (`src/input.c`)
 

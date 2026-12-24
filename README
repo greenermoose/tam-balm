@@ -17,20 +17,23 @@ WHY
 
 WHAT IT DOES
 
-  0.0.1 is the first working version, for one display:
+  Version 0.0.3:
 
-  - Takes the display, keyboard and VT through the login session, so it
+  - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
+  - Shows a full-screen terminal on every connected display, each at its
+    own resolution. Nine terminals, each started when first shown.
+  - Meta+1 to 9 show a workspace (one terminal per display), Meta+Tab goes
+    back, Meta+comma and Meta+period move the keyboard between displays.
   - Runs tam-clam, or another program with -e.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
-  - Gives the text console back when the shell exits, on Meta+Q, and if
-    tam-balm crashes.
+  - Meta+Q or the shell's exit closes one terminal. Closing the last one
+    gives the text console back, as does a crash.
   - Sleeps when nothing changes: no timers, no cursor blink.
 
-  With several displays, 0.0.1 uses one and turns the others off until it
-  ends. Workspaces and several displays come next, then the mouse; see
-  ROADMAP.md.
+  Plugging displays in and out while it runs, a status line, Mirror and
+  Separate modes and blanking come next, then the mouse; see ROADMAP.md.
 
 
 BUILDING
@@ -43,7 +46,7 @@ BUILDING
     make              build build/tam-balm
     make test         unit tests; no display needed
     make sanitize     the same with ASan and UBSan
-    make test-vm      take over a virtual machine's display (needs QEMU)
+    make test-vm      take over a virtual machine's displays (needs QEMU)
     make install      install to PREFIX (default $HOME/.local)
     make uninstall    remove the installed program
 
@@ -52,12 +55,16 @@ USING IT
 
   Switch to a text console (Ctrl+Alt+F3), log in, and type:
 
-    tam-balm                    tam-clam on the largest display
-    tam-balm --display DP-2     on another display
+    tam-balm                    tam-clam on every display
+    tam-balm --display DP-2     on one display only
     tam-balm --size 12          with larger text
     tam-balm -e htop            another program
 
-  Meta+Q closes it. Ctrl+Alt+F1 to F12 switch to another VT.
+  Ctrl+Alt+F1 to F12 switch to another VT.
+
+  A text console is not told where the displays stand. List their names,
+  left to right, one per line, in ~/.config/tam-balm/displays. Displays not
+  listed follow in the kernel's order.
 
 
 WHERE THINGS ARE
@@ -65,10 +72,13 @@ WHERE THINGS ARE
   src/, include/   the program
     session        the login session: VT, borrowed devices
     card           displays and the buffers drawn for them
+    order          the file that lists them left to right
     input          keyboards, through libinput
-    console        one terminal: program, screen, drawing
+    console        one terminal: program and screen
+    view           a terminal drawn on one display
+    desk           the nine terminals and which display shows which
     keys           the keys tam-balm keeps
-    workspace      which terminal each display shows (not used yet)
+    workspace      the Set, Mirror and Separate rules
     main           options and the event loop
   tests/           unit tests, and the virtual machine check
   arch/            how it works

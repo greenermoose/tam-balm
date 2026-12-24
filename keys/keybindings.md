@@ -8,7 +8,11 @@ terminal, encoded as `tam-last` encodes it.
 | Key | What it does | Since |
 | --- | --- | --- |
 | `Ctrl+Alt+F1` to `Ctrl+Alt+F12` | Switch to another VT | 0.0.1 |
-| `Meta+Q` | Close the terminal. With one terminal, this returns to the login shell | 0.0.1 |
+| `Meta+Q` | Close the terminal with the keyboard. Closing the last one returns to the login shell | 0.0.1 |
+| `Meta+1` to `Meta+9` | Show a workspace, starting a shell in each empty terminal it covers | 0.0.3 |
+| `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
+| `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
 
-Planned: `Meta+1` to `Meta+9` for workspaces and `Meta+PgUp` and
-`Meta+PgDn` for display focus, as in `tam-pane` (0.1.0).
+With three displays there are three workspaces of three terminals. With one
+display there are nine. A closed terminal leaves its display empty until
+its workspace number is pressed.

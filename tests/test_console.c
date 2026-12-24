@@ -8,6 +8,7 @@
 
 #include "check.h"
 #include "tam-balm/console.h"
+#include "tam-balm/view.h"
 
 enum { WIDTH = 640, HEIGHT = 360, PITCH = (WIDTH + 16) * 4 };
 
@@ -28,11 +29,13 @@ static bool wait_for(struct tb_console *c, const char *text) {
     }
 }
 
+static struct tam_vte_kbd kbd;
+
 static void type(struct tb_console *c, uint32_t code) {
-    tam_vte_kbd_key(&c->kbd, code, true);
-    (void)tb_console_key(c, code, TAM_VTE_KEY_PRESS);
-    tam_vte_kbd_key(&c->kbd, code, false);
-    (void)tb_console_key(c, code, TAM_VTE_KEY_RELEASE);
+    tam_vte_kbd_key(&kbd, code, true);
+    (void)tb_console_key(c, &kbd, code, TAM_VTE_KEY_PRESS);
+    tam_vte_kbd_key(&kbd, code, false);
+    (void)tb_console_key(c, &kbd, code, TAM_VTE_KEY_RELEASE);
 }
 
 /* The guard columns past the visible width must never be written. */
@@ -69,50 +72,62 @@ int main(void) {
     char *const argv[] = {"/bin/sh", "-c", "echo ready; echo $TERM_PROGRAM; "
         "read a; echo got:$a:; read b; printf '\\033]7777;footer;R;L\\007'; "
         "echo footer; read c; exit 3", NULL};
-    struct tb_console_config cfg = {
-        .argv = argv, .font_pt = 10, .dpi = 96, .width = WIDTH,
-        .height = HEIGHT,
+    struct tb_view_config look = {
+        .font_pt = 10, .dpi = 96, .width = WIDTH, .height = HEIGHT,
     };
+    struct tb_view v;
+    CHECK(tb_view_open(&v, &look, err, sizeof(err)) == 0);
+    tb_view_focus(&v, true);
+    struct tb_console_config cfg = {
+        .argv = argv, .width = WIDTH, .height = HEIGHT,
+    };
+    CHECK(tb_view_fit(&v, false, &cfg.cols, &cfg.rows) == 0);
     struct tb_console c;
     CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    tb_view_attach(&v, &c);
+    tam_vte_kbd_init(&kbd);
     CHECK(wait_for(&c, "tam-balm"));
 
     uint32_t *map[2] = {new_map(), new_map()};
     uint32_t *fresh = new_map();
     CHECK(map[0] != NULL && map[1] != NULL && fresh != NULL);
-    CHECK(tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
-    tb_console_draw(&c, 0, map[0], PITCH);
-    CHECK(!tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
-    tb_console_draw(&c, 1, map[1], PITCH);
-    CHECK(!tb_console_stale(&c, 1) && same_picture(map[0], map[1]));
+    CHECK(tb_view_stale(&v, 0) && tb_view_stale(&v, 1));
+    tb_view_draw(&v, 0, map[0], PITCH);
+    CHECK(!tb_view_stale(&v, 0) && tb_view_stale(&v, 1));
+    tb_view_draw(&v, 1, map[1], PITCH);
+    CHECK(!tb_view_stale(&v, 1) && same_picture(map[0], map[1]));
     CHECK(guard_intact(map[0]));
 
     /* Keys reach the program; Shift works; buffers catch up separately. */
-    tam_vte_kbd_key(&c.kbd, TAM_VTE_KEY_LEFTSHIFT, true);
+    tam_vte_kbd_key(&kbd, TAM_VTE_KEY_LEFTSHIFT, true);
     type(&c, TAM_VTE_KEY_H);
-    tam_vte_kbd_key(&c.kbd, TAM_VTE_KEY_LEFTSHIFT, false);
+    tam_vte_kbd_key(&kbd, TAM_VTE_KEY_LEFTSHIFT, false);
     type(&c, TAM_VTE_KEY_I);
     type(&c, TAM_VTE_KEY_ENTER);
     CHECK(tb_console_flush(&c) == 0);
     CHECK(wait_for(&c, "got:Hi:"));
-    CHECK(tb_console_stale(&c, 0) && tb_console_stale(&c, 1));
-    tb_console_draw(&c, 0, map[0], PITCH);
-    CHECK(!same_picture(map[0], map[1]) && tb_console_stale(&c, 1));
+    CHECK(tb_view_stale(&v, 0) && tb_view_stale(&v, 1));
+    tb_view_draw(&v, 0, map[0], PITCH);
+    CHECK(!same_picture(map[0], map[1]) && tb_view_stale(&v, 1));
 
     /* A footer takes rows from the grid and changes the program's size. */
     int rows = c.term.rows;
     type(&c, TAM_VTE_KEY_ENTER);
     CHECK(tb_console_flush(&c) == 0);
     CHECK(wait_for(&c, "footer"));
-    CHECK(tb_console_stale(&c, 1));
-    CHECK(c.footer_h > 0 && c.term.rows < rows);
+    CHECK(tb_view_stale(&v, 1));
+    CHECK(c.term.footer_on);
+    int cols, fitted;
+    CHECK(tb_view_fit(&v, true, &cols, &fitted) == 0 && fitted < rows);
+    tb_console_resize(&c, cols, fitted, WIDTH, HEIGHT - v.footer_h);
+    CHECK(v.footer_h > 0 && c.term.rows == fitted);
     for (int i = 0; i < 2; i++) {
-        tb_console_draw(&c, i, map[i], PITCH);
+        tb_view_draw(&v, i, map[i], PITCH);
     }
     CHECK(same_picture(map[0], map[1]) && guard_intact(map[1]));
     /* Drawing only what changed gives the same picture as drawing it all. */
-    c.stale_all[0] = true;
-    tb_console_draw(&c, 0, fresh, PITCH);
+    v.stale_all[0] = true;
+    tb_view_draw(&v, 0, fresh, PITCH);
     CHECK(same_picture(map[0], fresh));
 
     /* The end: the terminal closes and the exit status is the program's. */
@@ -134,12 +149,45 @@ int main(void) {
     CHECK(waitpid(pid, &status, 0) == pid);
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGHUP);
 
+    /* A second, smaller display: the terminal takes the size both can hold,
+     * and the larger one leaves no pixel unwritten. */
+    look.width = 320;
+    look.height = 180;
+    struct tb_view small;
+    CHECK(tb_view_open(&small, &look, err, sizeof(err)) == 0);
+    int cols2, rows2;
+    CHECK(tb_view_fit(&small, false, &cols2, &rows2) == 0);
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    CHECK(wait_for(&c, "up"));
+    tb_console_resize(&c, cols2, rows2, 320, 180);
+    tb_view_attach(&v, NULL);
+    tb_view_attach(&v, &c);
+    free(fresh);
+    fresh = new_map();
+    tb_view_draw(&v, 0, fresh, PITCH);
+    size_t untouched = 0;
+    for (int y = 0; y < HEIGHT; y++) {
+        for (int x = 0; x < WIDTH; x++) {
+            untouched += fresh[y * (PITCH / 4) + x] == 0xdeadbeefu;
+        }
+    }
+    CHECK(untouched == 0 && guard_intact(fresh));
+    /* An empty display is all background. */
+    tb_view_attach(&v, NULL);
+    CHECK(tb_view_stale(&v, 0));
+    tb_view_draw(&v, 0, fresh, PITCH);
+    CHECK(fresh[0] == fresh[(HEIGHT - 1) * (PITCH / 4) + WIDTH - 1]);
+    CHECK(!tb_view_stale(&v, 0) && guard_intact(fresh));
+    tb_console_close(&c);
+    tb_view_close(&small);
+    tb_view_close(&v);
+
     /* Text that cannot fit is an error, not a crash. */
-    cfg.width = 8;
-    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) < 0 && err[0] != '\0');
-    cfg.width = WIDTH;
-    cfg.font_path = "/dev/null";
-    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) < 0);
+    look.width = 8;
+    CHECK(tb_view_open(&v, &look, err, sizeof(err)) < 0 && err[0] != '\0');
+    look.width = WIDTH;
+    look.font_path = "/dev/null";
+    CHECK(tb_view_open(&v, &look, err, sizeof(err)) < 0);
 
     free(map[0]);
     free(map[1]);

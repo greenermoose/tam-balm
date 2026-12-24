@@ -299,6 +299,37 @@ int main(void) {
         .mode = {.hdisplay = 1920, .vdisplay = 1080}};
     CHECK(tb_output_dpi(&laptop) == 142);
     tb_card_free(&c);
+    /* Every display, left to right: listed names first, then the rest. */
+    f.b_connected = true;
+    struct tb_order order;
+    static const char list[] = "# mine\n\n  DP-2 \nDP-9\nDP-1\n";
+    tb_order_parse(&order, list, sizeof(list) - 1);
+    CHECK(order.count == 3 && strcmp(order.names[0], "DP-2") == 0);
+    CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
+        sizeof(err)) == 0);
+    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(c.count == 2 && strcmp(c.outputs[0].name, "DP-2") == 0 &&
+        strcmp(c.outputs[1].name, "DP-1") == 0);
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    CHECK(c.outputs[0].lit && c.outputs[1].lit);
+    CHECK(f.shown_fb[1] == c.outputs[0].buf[0].fb.fb_id &&
+        f.shown_fb[0] == c.outputs[1].buf[0].fb.fb_id);
+    /* Each flips on its own, and each event names its display. */
+    CHECK(tb_card_present(&c, &c.outputs[0]) == 0);
+    uint64_t first = f.user_data;
+    CHECK(tb_card_present(&c, &c.outputs[1]) == 0);
+    CHECK(tb_card_on_flip(&c, f.user_data) == &c.outputs[1]);
+    CHECK(tb_card_draw_index(&c, &c.outputs[0]) == -1);
+    CHECK(tb_card_on_flip(&c, first) == &c.outputs[0]);
+    tb_card_free(&c);
+    CHECK(f.live_buffers == 0 && f.live_fbs == 0 && f.live_blobs == 0);
+
+    order.count = 0;
+    CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
+        sizeof(err)) == 0);
+    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(c.count == 2 && strcmp(c.outputs[0].name, "DP-1") == 0);
+    tb_card_free(&c);
     fclose(file);
     CHECK_DONE("test_card");
 }

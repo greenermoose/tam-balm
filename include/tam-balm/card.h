@@ -11,6 +11,8 @@
 
 #include <tam_kms.h>
 
+#include "tam-balm/order.h"
+
 #define TB_CARD_MAX_OUTPUTS 8
 
 struct tb_output {
@@ -54,6 +56,13 @@ void tb_card_free(struct tb_card *c);
  * the one with the most pixels when name is NULL. Returns 0 or -1. */
 int tb_card_open_output(struct tb_card *c, const char *name, char *err,
     size_t errlen);
+
+/* Make buffers for every connected display, left to right: the names in
+ * order first, then the rest as the kernel lists them. A display that cannot
+ * be set up is reported on stderr and left out. Returns 0, or -1 when there
+ * is none. */
+int tb_card_open_all(struct tb_card *c, const struct tb_order *order,
+    char *err, size_t errlen);
 
 /* Which buffer to draw into now: 0 or 1, or -1 while the display is busy or
  * not ours. After -1, wait for tb_card_on_flip() or tb_card_light(). */

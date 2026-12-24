@@ -21,8 +21,22 @@ struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
     if (fn != 0 && (mods & TAM_VTE_MOD_CTRL) != 0 && (mods & alt) != 0) {
         return (struct tb_action){TB_ACTION_SWITCH_VT, fn};
     }
-    if (code == TAM_VTE_KEY_Q && mods == TAM_VTE_MOD_META) {
+    if (mods != TAM_VTE_MOD_META) {
+        return none;
+    }
+    if (code >= TAM_VTE_KEY_1 && code <= TAM_VTE_KEY_9) {
+        return (struct tb_action){TB_ACTION_WORKSPACE,
+            code - TAM_VTE_KEY_1 + 1};
+    }
+    switch (code) {
+    case TAM_VTE_KEY_Q:
         return (struct tb_action){TB_ACTION_CLOSE, 0};
+    case TAM_VTE_KEY_TAB:
+        return (struct tb_action){TB_ACTION_BACK, 0};
+    case TAM_VTE_KEY_COMMA:
+        return (struct tb_action){TB_ACTION_FOCUS_PREV, 0};
+    case TAM_VTE_KEY_DOT:
+        return (struct tb_action){TB_ACTION_FOCUS_NEXT, 0};
     }
     return none;
 }

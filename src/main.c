@@ -13,9 +13,10 @@
 #include <tam_session.h>
 
 #include "tam-balm/card.h"
-#include "tam-balm/console.h"
+#include "tam-balm/desk.h"
 #include "tam-balm/input.h"
 #include "tam-balm/keys.h"
+#include "tam-balm/order.h"
 #include "tam-balm/session.h"
 
 #if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 37
@@ -36,6 +37,15 @@ struct options {
     char *const *argv;
 };
 
+struct app;
+
+/* What the event loop knows about one of the desk's terminals. */
+struct slot {
+    struct app *app;
+    size_t index;
+    int sync_timer;
+};
+
 struct app {
     tam_loop_t *loop;
     struct tb_session session;
@@ -43,65 +53,88 @@ struct app {
     int card_fd;
     uint32_t card_major, card_minor;
     struct tb_input input;
-    struct tb_console console;
+    struct tb_desk desk;
+    struct slot slots[TB_WS_TERMINALS];
+    struct tam_vte_kbd kbd;
     bool have_session, have_card, have_input;
     bool waiting_for_card;
     int repeat_timer;
     uint32_t repeat_code;
-    int sync_timer;
     unsigned char ours[TAM_VTE_KEY_COUNT / 8]; /* held keys we kept */
     int exit_status;
+    bool unwatched; /* a terminal we could not listen to */
 };
 
 static void request_draw(struct app *a);
 
 static void on_program(int fd, unsigned mask, void *data);
+static void on_program_exit(pid_t pid, int status, void *data);
 
 /* Send what is queued; ask to be woken if the program is not reading. */
-static void flush_console(struct app *a) {
-    if (a->console.closed) {
+static void flush_console(struct app *a, struct tb_console *c) {
+    if (c == NULL || c->closed) {
         return;
     }
-    int more = tb_console_flush(&a->console);
-    (void)tam_loop_watch(a->loop, a->console.pty.master,
-        TAM_FD_READ | (more > 0 ? TAM_FD_WRITE : 0u), on_program, a);
+    int more = tb_console_flush(c);
+    (void)tam_loop_watch(a->loop, c->pty.master,
+        TAM_FD_READ | (more > 0 ? TAM_FD_WRITE : 0u), on_program,
+        &a->slots[c - a->desk.term]);
 }
 
 static bool on_sync_limit(void *data) {
-    struct app *a = data;
-    a->sync_timer = 0;
-    a->console.term.sync_output = false;
-    request_draw(a);
+    struct slot *s = data;
+    s->sync_timer = 0;
+    s->app->desk.term[s->index].term.sync_output = false;
+    request_draw(s->app);
     return false;
+}
+
+static void stop_sync(struct slot *s) {
+    if (s->sync_timer > 0) {
+        tam_loop_timer_cancel(s->app->loop, s->sync_timer);
+        s->sync_timer = 0;
+    }
+}
+
+/* Is the terminal's program still putting its picture together? */
+static bool held(struct app *a, struct tb_console *c) {
+    if (c == NULL) {
+        return false;
+    }
+    struct slot *s = &a->slots[c - a->desk.term];
+    if (!c->term.sync_output) {
+        stop_sync(s);
+        return false;
+    }
+    if (s->sync_timer <= 0) {
+        s->sync_timer = tam_loop_timer(a->loop, SYNC_LIMIT_MS, on_sync_limit,
+            s);
+    }
+    return true;
 }
 
 static void draw(void *data) {
     struct app *a = data;
-    if (a->console.term.sync_output) {
-        if (a->sync_timer <= 0) {
-            a->sync_timer = tam_loop_timer(a->loop, SYNC_LIMIT_MS,
-                on_sync_limit, a);
+    for (size_t i = 0; i < a->desk.count && i < a->card.count; i++) {
+        struct tb_view *v = &a->desk.view[i];
+        struct tb_output *o = &a->card.outputs[i];
+        if (held(a, v->console)) {
+            continue;
         }
-        return;
-    }
-    if (a->sync_timer > 0) {
-        tam_loop_timer_cancel(a->loop, a->sync_timer);
-        a->sync_timer = 0;
-    }
-    struct tb_output *o = &a->card.outputs[0];
-    int index = tb_card_draw_index(&a->card, o);
-    /* Busy or away: the flip event or the return to this VT draws again. */
-    if (index < 0 || !tb_console_stale(&a->console, index)) {
-        return;
-    }
-    tb_console_draw(&a->console, index, o->buf[index].map,
-        o->buf[index].pitch);
-    if (tb_card_present(&a->card, o) < 0) {
-        fprintf(stderr, "tam-balm: cannot show a frame: %s\n",
-            strerror(errno));
-        /* That buffer never reached the screen, so its content is not lost,
-         * but nothing would bring it there. Ask again with the next one. */
-        a->console.stale_all[index] = true;
+        int index = tb_card_draw_index(&a->card, o);
+        /* Busy or away: the flip event or our return draws again. */
+        if (index < 0 || !tb_view_stale(v, index)) {
+            continue;
+        }
+        tb_view_draw(v, index, o->buf[index].map, o->buf[index].pitch);
+        if (tb_card_present(&a->card, o) < 0) {
+            fprintf(stderr, "tam-balm: cannot show a frame on %s: %s\n",
+                o->name, strerror(errno));
+            /* That buffer never reached the screen, so its content is not
+             * lost, but nothing would bring it there. Ask again with the
+             * next one. */
+            v->stale_all[index] = true;
+        }
     }
 }
 
@@ -109,28 +142,67 @@ static void request_draw(struct app *a) {
     (void)tam_loop_defer(a->loop, draw, a);
 }
 
-static void on_program(int fd, unsigned mask, void *data) {
-    struct app *a = data;
-    (void)fd;
-    if ((mask & (TAM_FD_READ | TAM_FD_ERROR)) != 0 &&
-        tb_console_read(&a->console)) {
-        request_draw(a);
+/* A terminal started: listen to it and wait for its program. */
+static void on_opened(void *ctx, size_t index) {
+    struct app *a = ctx;
+    struct tb_console *c = &a->desk.term[index];
+    if (tam_loop_watch(a->loop, c->pty.master, TAM_FD_READ, on_program,
+            &a->slots[index]) < 0 ||
+        tam_loop_add_child(a->loop, c->pty.pid, on_program_exit, a) < 0) {
+        fprintf(stderr, "tam-balm: cannot watch a terminal: %s\n",
+            strerror(errno));
+        a->unwatched = true;
+        a->exit_status = 1;
+        tam_loop_quit(a->loop, 1);
     }
-    if (a->console.closed) {
-        /* The exit status arrives separately; stop polling a dead end. */
-        tam_loop_unwatch(a->loop, a->console.pty.master);
+}
+
+/* Stop listening to a terminal before it closes. Its child stays watched, so
+ * that it is reaped. */
+static void close_terminal(struct app *a, size_t index, int status) {
+    stop_sync(&a->slots[index]);
+    tam_loop_unwatch(a->loop, a->desk.term[index].pty.master);
+    if (tb_desk_close(&a->desk, index) == 0) {
+        a->exit_status = status;
+        tam_loop_quit(a->loop, 0);
         return;
     }
-    flush_console(a);
+    request_draw(a);
+}
+
+static void on_program(int fd, unsigned mask, void *data) {
+    struct slot *s = data;
+    struct app *a = s->app;
+    struct tb_console *c = &a->desk.term[s->index];
+    (void)fd;
+    if (!a->desk.open[s->index]) {
+        return;
+    }
+    if ((mask & (TAM_FD_READ | TAM_FD_ERROR)) != 0 && tb_console_read(c)) {
+        if (c->term.footer_on != c->footer_fitted) {
+            tb_desk_refit(&a->desk);
+        }
+        request_draw(a);
+    }
+    if (c->closed) {
+        /* The exit status arrives separately; stop polling a dead end. */
+        tam_loop_unwatch(a->loop, c->pty.master);
+        return;
+    }
+    flush_console(a, c);
 }
 
 static void on_program_exit(pid_t pid, int status, void *data) {
     struct app *a = data;
-    (void)pid;
-    a->console.pty.pid = 0;
-    a->exit_status = WIFEXITED(status) ? WEXITSTATUS(status)
-                                       : 128 + WTERMSIG(status);
-    tam_loop_quit(a->loop, 0);
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        if (a->desk.open[n] && a->desk.term[n].pty.pid == pid) {
+            a->desk.term[n].pty.pid = 0;
+            close_terminal(a, n, WIFEXITED(status) ? WEXITSTATUS(status)
+                                                   : 128 + WTERMSIG(status));
+            return;
+        }
+    }
+    /* Else a terminal already closed with Meta+Q. */
 }
 
 static void on_signal(int signo, void *data) {
@@ -175,8 +247,10 @@ static void on_active(void *ctx, bool active) {
         if (a->have_input) {
             tb_input_suspend(&a->input);
         }
-        tam_vte_kbd_leave(&a->console.kbd);
-        tam_vte_compose_reset(&a->console.compose);
+        tam_vte_kbd_leave(&a->kbd);
+        for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+            tam_vte_compose_reset(&a->desk.term[n].compose);
+        }
         memset(a->ours, 0, sizeof(a->ours));
         return;
     }
@@ -221,12 +295,19 @@ static void on_card(int fd, unsigned mask, void *data) {
     (void)tam_kms_dispatch_events(fd, on_flip, a, &count, &err);
 }
 
-static bool on_repeat(void *data) {
-    struct app *a = data;
-    if (tb_console_key(&a->console, a->repeat_code, TAM_VTE_KEY_REPEAT)) {
+/* Give a key to the terminal that has the keyboard. */
+static void send_key(struct app *a, uint32_t code,
+    enum tam_vte_key_event ev) {
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (c != NULL && tb_console_key(c, &a->kbd, code, ev)) {
         request_draw(a);
     }
-    flush_console(a);
+    flush_console(a, c);
+}
+
+static bool on_repeat(void *data) {
+    struct app *a = data;
+    send_key(a, a->repeat_code, TAM_VTE_KEY_REPEAT);
     return true;
 }
 
@@ -242,18 +323,34 @@ static void run_action(struct app *a, struct tb_action action) {
     case TB_ACTION_SWITCH_VT:
         (void)tb_session_switch_vt(&a->session, action.arg);
         break;
-    case TB_ACTION_CLOSE:
-        a->exit_status = 0;
-        tam_loop_quit(a->loop, 0);
+    case TB_ACTION_CLOSE: {
+        struct tb_console *c = tb_desk_focused(&a->desk);
+        if (c != NULL) {
+            close_terminal(a, (size_t)(c - a->desk.term), 0);
+        }
+        break;
+    }
+    case TB_ACTION_WORKSPACE:
+        tb_desk_workspace(&a->desk, action.arg);
+        break;
+    case TB_ACTION_BACK:
+        tb_desk_back(&a->desk);
+        break;
+    case TB_ACTION_FOCUS_PREV:
+        tb_desk_focus(&a->desk, -1);
+        break;
+    case TB_ACTION_FOCUS_NEXT:
+        tb_desk_focus(&a->desk, 1);
         break;
     case TB_ACTION_NONE:
         break;
     }
+    request_draw(a);
 }
 
 static void on_key(void *ctx, uint32_t code, bool pressed) {
     struct app *a = ctx;
-    struct tam_vte_kbd *kbd = &a->console.kbd;
+    struct tam_vte_kbd *kbd = &a->kbd;
     if (code >= TAM_VTE_KEY_COUNT) {
         return; /* media keys and buttons mean nothing to a terminal */
     }
@@ -268,8 +365,7 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
             a->ours[code / 8] &= (unsigned char)~bit;
             return;
         }
-        (void)tb_console_key(&a->console, code, TAM_VTE_KEY_RELEASE);
-        flush_console(a);
+        send_key(a, code, TAM_VTE_KEY_RELEASE);
         return;
     }
     tam_vte_kbd_key(kbd, code, true);
@@ -285,10 +381,7 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
         *lock = !*lock;
         tb_input_set_leds(&a->input, kbd->caps, kbd->num);
     }
-    if (tb_console_key(&a->console, code, TAM_VTE_KEY_PRESS)) {
-        request_draw(a);
-    }
-    flush_console(a);
+    send_key(a, code, TAM_VTE_KEY_PRESS);
     if (!tam_vte_key_is_modifier(code)) {
         a->repeat_code = code;
         a->repeat_timer = tam_loop_timer(a->loop, REPEAT_DELAY_MS,
@@ -315,8 +408,27 @@ static char *find_command(const char *name) {
     return NULL;
 }
 
+static void load_order(struct tb_order *order) {
+    const char *config = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    char path[4096];
+    int n = -1;
+    if (config != NULL && config[0] == '/') {
+        n = snprintf(path, sizeof(path), "%s/tam-balm/displays", config);
+    } else if (home != NULL && home[0] == '/') {
+        n = snprintf(path, sizeof(path), "%s/.config/tam-balm/displays",
+            home);
+    }
+    order->count = 0;
+    if (n > 0 && (size_t)n < sizeof(path)) {
+        tb_order_load(order, path);
+    }
+}
+
 static int open_card(struct app *a, const struct options *opt, char *err,
     size_t errlen) {
+    struct tb_order order;
+    load_order(&order);
     struct tam_session_gpu_info gpus[8];
     size_t count = 0;
     struct tam_session_error serr;
@@ -334,7 +446,9 @@ static int open_card(struct app *a, const struct options *opt, char *err,
             continue;
         }
         if (tb_card_init(&a->card, fd, NULL, NULL, err, errlen) == 0 &&
-            tb_card_open_output(&a->card, opt->display, err, errlen) == 0) {
+            (opt->display != NULL
+                ? tb_card_open_output(&a->card, opt->display, err, errlen)
+                : tb_card_open_all(&a->card, &order, err, errlen)) == 0) {
             a->card_fd = fd;
             a->card_major = gpus[i].major;
             a->card_minor = gpus[i].minor;
@@ -363,19 +477,31 @@ static int start(struct app *a, const struct options *opt, char *err,
     if (open_card(a, opt, err, errlen) < 0) {
         return -1;
     }
-    struct tb_output *o = &a->card.outputs[0];
-    struct tb_console_config cfg = {
-        .argv = opt->argv,
-        .font_path = opt->font,
-        .font_pt = (float)opt->size,
-        .dpi = tb_output_dpi(o),
-        .width = o->mode.hdisplay,
-        .height = o->mode.vdisplay,
-        .layout = opt->layout != NULL ? tam_vte_layout_find(opt->layout)
-                                      : NULL,
-    };
-    if (tb_console_open(&a->console, &cfg, err, errlen) < 0) {
-        return -1;
+    tam_vte_kbd_init(&a->kbd);
+    const struct tam_vte_layout *layout = opt->layout != NULL
+        ? tam_vte_layout_find(opt->layout) : NULL;
+    if (layout != NULL) {
+        tam_vte_kbd_set_layout(&a->kbd, layout);
+    }
+    /* The keyboard starts on the display with the most pixels. */
+    size_t focus = 0, most = 0;
+    for (size_t i = 0; i < a->card.count; i++) {
+        struct tb_output *o = &a->card.outputs[i];
+        struct tb_view_config cfg = {
+            .font_path = opt->font,
+            .font_pt = (float)opt->size,
+            .dpi = tb_output_dpi(o),
+            .width = o->mode.hdisplay,
+            .height = o->mode.vdisplay,
+        };
+        if (tb_desk_add_display(&a->desk, &cfg, err, errlen) < 0) {
+            return -1;
+        }
+        size_t pixels = (size_t)o->mode.hdisplay * o->mode.vdisplay;
+        if (pixels > most) {
+            focus = i;
+            most = pixels;
+        }
     }
     /* The keyboard before the picture: if it fails, nothing has changed. */
     if (tb_input_open(&a->input, a->loop, &a->session, on_key, a, err,
@@ -383,12 +509,16 @@ static int start(struct app *a, const struct options *opt, char *err,
         return -1;
     }
     a->have_input = true;
-    if (tam_loop_watch(a->loop, a->card_fd, TAM_FD_READ, on_card, a) < 0 ||
-        tam_loop_watch(a->loop, a->console.pty.master, TAM_FD_READ,
-            on_program, a) < 0 ||
-        tam_loop_add_child(a->loop, a->console.pty.pid, on_program_exit, a) < 0) {
+    if (tam_loop_watch(a->loop, a->card_fd, TAM_FD_READ, on_card, a) < 0) {
         snprintf(err, errlen, "cannot start the event loop: %s",
             strerror(errno));
+        return -1;
+    }
+    if (tb_desk_start(&a->desk, focus, err, errlen) < 0) {
+        return -1;
+    }
+    if (a->unwatched) {
+        snprintf(err, errlen, "cannot start the event loop");
         return -1;
     }
     draw(a);
@@ -398,11 +528,17 @@ static int start(struct app *a, const struct options *opt, char *err,
 
 static void stop(struct app *a) {
     stop_repeat(a);
-    tam_loop_timer_cancel(a->loop, a->sync_timer);
-    if (a->console.pty.pid > 0) {
-        tam_loop_remove_child(a->loop, a->console.pty.pid);
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        if (!a->desk.open[n]) {
+            continue;
+        }
+        stop_sync(&a->slots[n]);
+        tam_loop_unwatch(a->loop, a->desk.term[n].pty.master);
+        if (a->desk.term[n].pty.pid > 0) {
+            tam_loop_remove_child(a->loop, a->desk.term[n].pty.pid);
+        }
     }
-    tb_console_close(&a->console);
+    tb_desk_free(&a->desk);
     if (a->have_input) {
         tb_input_close(&a->input);
     }
@@ -419,11 +555,11 @@ static void stop(struct app *a) {
 static void usage(FILE *out) {
     fputs("Usage: tam-balm [options] [-e PROGRAM [ARG]...]\n"
         "\n"
-        "Take over the display and show a full-screen terminal running\n"
+        "Take over the displays and show full-screen terminals running\n"
         "tam-clam. Start it from a text console after logging in.\n"
         "\n"
-        "  -d, --display NAME  display to use, such as DP-1 (default: the\n"
-        "                      one with the most pixels)\n"
+        "  -d, --display NAME  use only this display, such as DP-1\n"
+        "                      (default: every connected display)\n"
         "  -f, --font FILE     TrueType font\n"
         "  -s, --size POINTS   text size (default 10)\n"
         "  -l, --layout NAME   keyboard layout (default us)\n"
@@ -431,8 +567,15 @@ static void usage(FILE *out) {
         "  -V, --version       print the version\n"
         "  -h, --help          show this help\n"
         "\n"
-        "Keys: Meta+Q closes the terminal and goes back to the login shell.\n"
-        "      Ctrl+Alt+F1 to F12 switch to another VT.\n", out);
+        "Keys: Meta+1 to 9 show a workspace; Meta+Tab goes back.\n"
+        "      Meta+comma and Meta+period move the keyboard between\n"
+        "      displays.\n"
+        "      Meta+Q closes a terminal. Closing the last one returns to\n"
+        "      the login shell.\n"
+        "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
+        "\n"
+        "List display names, left to right, one per line, in\n"
+        "~/.config/tam-balm/displays.\n", out);
 }
 
 static const char *option_value(int argc, char **argv, int *i) {
@@ -514,8 +657,11 @@ int main(int argc, char **argv) {
         setenv("SHELL", shell[0], 1);
     }
 
-    struct app app = {.card_fd = -1, .input.uevent_fd = -1,
-        .console.pty.master = -1};
+    struct app app = {.card_fd = -1, .input.uevent_fd = -1};
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        app.slots[n] = (struct slot){.app = &app, .index = n};
+    }
+    tb_desk_init(&app.desk, opt.argv, on_opened, &app);
     char err[512] = "out of memory";
     /* Blocked here, delivered through the loop, so we always clean up. */
     static const int signals[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};

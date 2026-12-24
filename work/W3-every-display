@@ -1,0 +1,33 @@
+W3 EVERY DISPLAY (0.0.3)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W2
+
+GUIDANCE
+
+  "Plan: Do the next work slice of tam-balm". Then: "Start the plan".
+
+DONE
+
+  - card.c opens and lights every connected display, in the order listed
+    in ~/.config/tam-balm/displays (order.c).
+  - console.c is now only the terminal; view.c draws it on one display;
+    desk.c places nine terminals with workspace.c's Set mode.
+  - Meta+1 to 9, Meta+Tab, Meta+comma and Meta+period. The key notes had
+    said Meta+PgUp/PgDn "as in tam-pane"; tam-pane uses comma and period.
+  - make test, make sanitize and make test-vm pass.
+
+FAILED
+
+  - QEMU here has no display device with several outputs, so the VM check
+    uses vkms. It cannot take screenshots, and its outputs are all one
+    size, so the order and sizes are tested by unit tests only.
+  - The VM check first sent Meta+period after the last terminal closed;
+    the login shell took it.
+
+HANDOFF
+
+  Next is hotplug. Changing the mode from the keyboard needs Fred's
+  choice.

@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* One display's picture of a terminal: the font at that display's resolution,
+ * and what each of its two buffers still lacks. Knows nothing about the
+ * graphics card, so it is tested with plain memory. */
+#ifndef TAM_BALM_VIEW_H
+#define TAM_BALM_VIEW_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include <tam_vte_font.h>
+
+struct tb_console;
+
+struct tb_view_config {
+    const char *font_path; /* NULL: the first usable monospace font */
+    float font_pt;
+    int dpi;
+    int width, height;     /* in pixels */
+};
+
+struct tb_view {
+    struct tam_vte_font font;
+    int width, height, pad;
+    int footer_h;          /* 0 without a footer */
+    uint32_t *strip;       /* one row, or the footer, being drawn */
+    int strip_h;
+    struct tb_console *console; /* NULL: an empty display */
+    bool focused;
+    uint64_t drawn[2];     /* the terminal's serial in each buffer */
+    bool stale_all[2];
+};
+
+int tb_view_open(struct tb_view *v, const struct tb_view_config *cfg,
+    char *err, size_t errlen);
+void tb_view_close(struct tb_view *v);
+
+/* Show console, or nothing when NULL. */
+void tb_view_attach(struct tb_view *v, struct tb_console *console);
+void tb_view_focus(struct tb_view *v, bool focused);
+/* The columns and rows that fit, with or without a footer. Returns -1 when
+ * not even one cell does. */
+int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows);
+
+/* Is there anything to draw into buffer index (0 or 1)? */
+bool tb_view_stale(struct tb_view *v, int index);
+/* Bring buffer index up to date. map holds height rows of pitch bytes. */
+void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch);
+
+#endif
