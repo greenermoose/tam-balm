@@ -31,6 +31,12 @@ int main(void) {
         TB_ACTION_FOCUS_PREV);
     CHECK(tb_keys_action(TAM_VTE_KEY_DOT, TAM_VTE_MOD_META).kind ==
         TB_ACTION_FOCUS_NEXT);
+    CHECK(tb_keys_action(TAM_VTE_KEY_M, TAM_VTE_MOD_META |
+        TAM_VTE_MOD_SHIFT).kind == TB_ACTION_MODE);
+    CHECK(tb_keys_action(TAM_VTE_KEY_M, TAM_VTE_MOD_META).kind ==
+        TB_ACTION_NONE);
+    CHECK(tb_keys_action(TAM_VTE_KEY_M, TAM_VTE_MOD_SHIFT).kind ==
+        TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_1, 0).kind == TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_TAB, TAM_VTE_MOD_ALT).kind ==
         TB_ACTION_NONE);

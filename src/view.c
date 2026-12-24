@@ -34,6 +34,7 @@ int tb_view_open(struct tb_view *v, const struct tb_view_config *cfg,
     tam_vte_font_load_siblings(&v->font);
     tam_vte_font_load_default_fallbacks(&v->font);
     v->pad = v->font.cell_w / 2;
+    v->status_h = v->font.cell_h;
 
     int cols, rows;
     if (tb_view_fit(v, false, &cols, &rows) < 0) {
@@ -76,6 +77,17 @@ void tb_view_focus(struct tb_view *v, bool focused) {
     }
 }
 
+void tb_view_status(struct tb_view *v, unsigned workspaces,
+    unsigned workspace, const char *mode) {
+    if (v->workspaces != workspaces || v->workspace != workspace ||
+        v->mode != mode) {
+        v->workspaces = workspaces;
+        v->workspace = workspace;
+        v->mode = mode;
+        mark_all(v);
+    }
+}
+
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]) {
     if (memcmp(v->note, note, sizeof(v->note)) != 0) {
@@ -88,7 +100,8 @@ void tb_view_note(struct tb_view *v,
 
 int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows) {
     int bar = footer ? tam_vte_footer_height(&v->font, v->pad) : 0;
-    if (bar > 0 && v->height - bar < 2 * v->font.cell_h + 2 * v->pad) {
+    int room = v->height - v->status_h;
+    if (bar > 0 && room - bar < 2 * v->font.cell_h + 2 * v->pad) {
         bar = 0;
     }
     if (v->footer_h != bar) {
@@ -96,7 +109,7 @@ int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows) {
         mark_all(v);
     }
     *cols = (v->width - 2 * v->pad) / v->font.cell_w;
-    *rows = (v->height - bar - 2 * v->pad) / v->font.cell_h;
+    *rows = (room - bar - 2 * v->pad) / v->font.cell_h;
     return *cols >= 1 && *rows >= 1 ? 0 : -1;
 }
 
@@ -143,6 +156,32 @@ static void fill(struct tb_view *v, uint32_t color, uint8_t *map,
     }
 }
 
+/* The workspaces, the one shown standing out, and the mode. */
+static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    struct tam_vte_term t;
+    if (tam_vte_term_init(&t, cols, 1) < 0) {
+        return;
+    }
+    char line[256];
+    /* No cursor, no wrapping, the whole row gray. */
+    int n = snprintf(line, sizeof(line), "\033[?25l\033[?7l\033[100m\033[2K");
+    tam_vte_term_feed(&t, line, (size_t)n);
+    for (unsigned i = 1; i <= v->workspaces; i++) {
+        n = snprintf(line, sizeof(line), "%s %u \033[27m",
+            i == v->workspace ? "\033[7m" : "", i);
+        tam_vte_term_feed(&t, line, (size_t)n);
+    }
+    if (v->mode != NULL) {
+        n = snprintf(line, sizeof(line), "  %s", v->mode);
+        tam_vte_term_feed(&t, line, (size_t)n);
+    }
+    tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad, 0,
+        false, NULL, NULL);
+    copy_out(v, map, pitch, 0, v->status_h);
+    tam_vte_term_free(&t);
+}
+
 /* The note, centered, over an empty display already filled. It is laid out
  * on a screen of its own, so it looks like any other text. */
 static void draw_note(struct tb_view *v, uint8_t *map, size_t pitch) {
@@ -180,6 +219,7 @@ void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
         if (v->note[0][0] != '\0') {
             draw_note(v, map, pitch);
         }
+        draw_status(v, map, pitch);
         v->stale_all[index] = false;
         return;
     }
@@ -187,16 +227,18 @@ void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
     struct tam_vte_term *t = &c->term;
     bool all = v->stale_all[index] || c->all_serial > v->drawn[index];
     int cell_h = v->font.cell_h;
-    int grid_end = v->pad + t->rows * cell_h;
+    int grid_top = v->status_h + v->pad;
+    int grid_end = grid_top + t->rows * cell_h;
     if (all) {
-        fill(v, t->pal.bg, map, pitch, 0, v->pad);
+        draw_status(v, map, pitch);
+        fill(v, t->pal.bg, map, pitch, v->status_h, grid_top);
         fill(v, t->pal.bg, map, pitch, grid_end, v->height - v->footer_h);
     }
     for (int y = 0; y < t->rows; y++) {
         if (all || row_stale(v, index, y)) {
             tam_vte_render_row(t, &v->font, &t->pal, v->strip, v->width,
                 v->pad, y, v->focused, NULL, NULL);
-            copy_out(v, map, pitch, v->pad + y * cell_h, cell_h);
+            copy_out(v, map, pitch, grid_top + y * cell_h, cell_h);
         }
     }
     if (v->footer_h > 0 && (all || c->footer_serial > v->drawn[index])) {

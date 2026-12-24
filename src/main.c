@@ -16,6 +16,7 @@
 #include "tam-balm/desk.h"
 #include "tam-balm/input.h"
 #include "tam-balm/keys.h"
+#include "tam-balm/mode.h"
 #include "tam-balm/order.h"
 #include "tam-balm/session.h"
 
@@ -417,6 +418,15 @@ static bool on_repeat_start(void *data) {
     return false;
 }
 
+static void save_mode(const struct app *a) {
+    char *path = tb_mode_path();
+    if (tb_mode_save(path, a->desk.ws.mode) < 0) {
+        fprintf(stderr, "tam-balm: cannot save the mode: %s\n",
+            strerror(errno));
+    }
+    free(path);
+}
+
 static void run_action(struct app *a, struct tb_action action) {
     switch (action.kind) {
     case TB_ACTION_SWITCH_VT:
@@ -440,6 +450,11 @@ static void run_action(struct app *a, struct tb_action action) {
         break;
     case TB_ACTION_FOCUS_NEXT:
         tb_desk_focus(&a->desk, 1);
+        break;
+    case TB_ACTION_MODE:
+        if (tb_desk_cycle(&a->desk)) {
+            save_mode(a);
+        }
         break;
     case TB_ACTION_NONE:
         break;
@@ -675,6 +690,7 @@ static void usage(FILE *out) {
         "Keys: Meta+1 to 9 show a workspace; Meta+Tab goes back.\n"
         "      Meta+comma and Meta+period move the keyboard between\n"
         "      displays.\n"
+        "      Meta+Shift+M changes mode: set, mirror, separate.\n"
         "      Meta+Q closes a terminal. Closing the last one returns to\n"
         "      the login shell.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
@@ -768,6 +784,9 @@ int main(int argc, char **argv) {
         app.slots[n] = (struct slot){.app = &app, .index = n};
     }
     tb_desk_init(&app.desk, opt.argv, on_opened, &app);
+    char *mode_path = tb_mode_path();
+    tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
+    free(mode_path);
     char err[512] = "out of memory";
     /* Blocked here, delivered through the loop, so we always clean up. */
     static const int signals[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};

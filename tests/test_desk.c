@@ -134,6 +134,40 @@ int main(void) {
     tb_desk_refit(&d);
     CHECK(c->footer_fitted && c->term.rows < rows);
 
+    /* The status line: one row the terminal does not get. */
+    for (size_t i = 0; i < d.count; i++) {
+        struct tb_view *v = &d.view[i];
+        int cols, fitted;
+        CHECK(v->status_h == v->font.cell_h && v->workspaces == 3 &&
+            v->workspace == 1 && strcmp(v->mode, "set") == 0);
+        CHECK(tb_view_fit(v, false, &cols, &fitted) == 0);
+        CHECK(fitted == (v->height - v->status_h - 2 * v->pad) /
+            v->font.cell_h);
+    }
+    tb_desk_refit(&d);
+
+    /* The mode key: set, mirror, separate and round again. */
+    int before = opened;
+    CHECK(tb_desk_cycle(&d));
+    CHECK(shows(&d) == 222 && opened == before); /* where it was left */
+    CHECK(d.view[2].workspaces == 9 && d.view[2].workspace == 2 &&
+        strcmp(d.view[2].mode, "mirror") == 0 && d.view[2].stale_all[0]);
+    for (size_t i = 0; i < 3; i++) {
+        CHECK(d.term[1].term.cols <=
+            (d.view[i].width - 2 * d.view[i].pad) / d.view[i].font.cell_w);
+    }
+    tb_desk_workspace(&d, 8);
+    CHECK(shows(&d) == 888 && opened == before + 1);
+    reap(&d, 7);
+    CHECK(shows(&d) == 0 && d.view[0].workspace == 8);
+    CHECK(tb_desk_cycle(&d)); /* separate: each chooses its own */
+    CHECK(strcmp(d.view[0].mode, "separate") == 0);
+    tb_desk_workspace(&d, 2);
+    CHECK(d.view[d.focus].workspace == 2 &&
+        d.view[(d.focus + 1) % 3].workspace == 1);
+    CHECK(tb_desk_cycle(&d));
+    CHECK(strcmp(d.view[0].mode, "set") == 0 && shows(&d) == 123);
+
     /* Unplugging closes no terminal. Two displays show two each. */
     CHECK(tb_desk_focused(&d) == &d.term[0]);
     tb_desk_focus(&d, 1);
@@ -148,6 +182,8 @@ int main(void) {
     CHECK(plug(&d, "12", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 12 && d.focus == 0);
     CHECK(plug(&d, "2", err, sizeof(err)) == 0);
+    CHECK(!tb_desk_cycle(&d) && d.ws.mode == TB_WS_SET);
+    CHECK(d.view[0].workspaces == 9);
     CHECK(shows(&d) == 2 && d.focus == 0 && d.view[0].focused);
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 123 && d.focus == 1); /* still on the same display */

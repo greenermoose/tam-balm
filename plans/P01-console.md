@@ -3,8 +3,9 @@
 - **Status:** in progress. 0.0.1 is done: Fred tried it on
   2026-12-24 and it works on a real 2560 x 1440 display (amdgpu, DP-1).
   Under way: 0.1.0. Workspace rules (0.0.2) and every display at start
-  with Set mode (0.0.3) and hotplug (0.0.4) are done; the status line,
-  changing and saving the mode, and blanking are next.
+  with Set mode (0.0.3), hotplug (0.0.4), and the status line with
+  changing and saving the mode (0.0.6) are done; blanking (0.0.7) is
+  next.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.
@@ -23,6 +24,8 @@ stopped there.
 | 0.0.3 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 | 0.0.4 | 5.1 MB | No wake-ups in 5 s | Virtual machine, 1280 x 720 |
 | 0.0.4 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
+| 0.0.6 | 5.2 MB | No wake-ups in 5 s | Virtual machine, 1280 x 720 |
+| 0.0.6 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 
 Pss leaves out display buffers, for `tam-pane` too. `tam-balm` needs two
 per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
@@ -35,6 +38,8 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   Nine workspaces with one terminal each; opening an empty one starts
   `tam-clam`. Set, Mirror and separate modes with `tam-pane`'s rules and
   keys. It opens in the mode used last, and in Set mode the first time.
+  `tam-pane` has no key for the mode; `tam-balm` uses `Meta+Shift+M`
+  (Fred, 2026-12-24).
   When displays of different sizes show one terminal, it uses the rows and
   columns that fit them all. A status line shows the workspace and mode.
   Unplugging a display and blanking an idle one work one display at a

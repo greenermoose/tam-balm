@@ -3,11 +3,12 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.0.5` (branch `dev`)
+- **Current version:** `0.0.6` (branch `dev`)
 - **Progress:** one display, one shell and the keyboard work; Fred tried
   0.0.1 on a real display. Every display (0.1.0) is under
   way: every display gets terminals and workspaces (0.0.3), also when plugged
-  in while running (0.0.4).
+  in while running (0.0.4). A status line and
+  the other modes are in (0.0.6); blanking is left.
 - **Versioning:** each minor version ends with something to try.
 
 ## Phase summary

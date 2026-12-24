@@ -26,6 +26,9 @@ struct tb_view_config {
 struct tb_view {
     struct tam_vte_font font;
     int width, height, pad;
+    int status_h;          /* the status line, at the top */
+    unsigned workspaces, workspace; /* what it says */
+    const char *mode;      /* NULL until told */
     int footer_h;          /* 0 without a footer */
     uint32_t *strip;       /* one row, or the footer, being drawn */
     int strip_h;
@@ -44,6 +47,10 @@ void tb_view_close(struct tb_view *v);
 /* Show console, or nothing when NULL. */
 void tb_view_attach(struct tb_view *v, struct tb_console *console);
 void tb_view_focus(struct tb_view *v, bool focused);
+/* What the status line says: how many workspaces there are, the one shown
+ * and the mode's name, which must stay valid. */
+void tb_view_status(struct tb_view *v, unsigned workspaces,
+    unsigned workspace, const char *mode);
 /* What to say while empty; lines too long for the display are cut. */
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]);

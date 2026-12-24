@@ -488,6 +488,36 @@ local function check_three()
     type_text("touch /tmp/back\n")
     wait_for("the login shell to hear the keyboard", "test -e /tmp/back")
     ok("closing the last terminal returns to the login shell")
+
+    -- The mode is changed, and kept for the next start.
+    local function restart()
+        type_text("tam-balm\n")
+        wait_for("tam-balm to start", "pgrep -x tam-balm")
+        wait_for_lit(3, "three lit displays")
+        return run("pgrep -x tam-balm")
+    end
+    local function saved(mode)
+        wait_for("the saved mode " .. mode, "grep -qx " .. mode ..
+            " /home/tam/.local/state/tam-balm/mode")
+    end
+    pid = restart()
+    shells(pid, 3)
+    key("meta_l-shift-m")
+    saved("mirror")
+    run("pkill -TERM -x tam-balm")
+    wait_for("tam-balm to end", "! pgrep -x tam-balm")
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    pid = restart()
+    run("sleep 1")
+    shells(pid, 1) -- every display shows the first terminal
+    ok("Meta+Shift+M changes to Mirror, which the next start keeps")
+    key("meta_l-shift-m")
+    saved("separate")
+    key("meta_l-shift-m")
+    saved("set")
+    shells(pid, 3)
+    ok("then Separate, then Set again with its three terminals")
 end
 
 local function boot(displays, checks)

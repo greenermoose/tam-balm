@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.0.5:
+  Version 0.0.6:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -27,6 +27,9 @@ WHAT IT DOES
     closed by unplugging one.
   - Meta+1 to 9 show a workspace (one terminal per display), Meta+Tab goes
     back, Meta+comma and Meta+period move the keyboard between displays.
+  - A status line on each display shows the workspaces and the mode.
+  - Meta+Shift+M changes between Set, Mirror and Separate, with tam-pane's
+    rules, and the mode is remembered.
   - Runs tam-clam, or another program with -e.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
@@ -35,8 +38,7 @@ WHAT IT DOES
     how to open a terminal again.
   - Sleeps when nothing changes: no timers, no cursor blink.
 
-  A status line, Mirror and Separate modes and blanking come next, then
-  the mouse; see ROADMAP.md.
+  Blanking comes next, then the mouse; see ROADMAP.md.
 
 
 BUILDING
@@ -80,6 +82,7 @@ WHERE THINGS ARE
     console        one terminal: program and screen
     view           a terminal drawn on one display
     desk           the nine terminals and which display shows which
+    mode           the saved mode
     keys           the keys tam-balm keeps
     workspace      the Set, Mirror and Separate rules
     main           options and the event loop

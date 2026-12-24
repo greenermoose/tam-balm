@@ -21,6 +21,10 @@ struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
     if (fn != 0 && (mods & TAM_VTE_MOD_CTRL) != 0 && (mods & alt) != 0) {
         return (struct tb_action){TB_ACTION_SWITCH_VT, fn};
     }
+    if (mods == (TAM_VTE_MOD_META | TAM_VTE_MOD_SHIFT) &&
+        code == TAM_VTE_KEY_M) {
+        return (struct tb_action){TB_ACTION_MODE, 0};
+    }
     if (mods != TAM_VTE_MOD_META) {
         return none;
     }

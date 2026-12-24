@@ -12,7 +12,8 @@ enum tb_action_kind {
     TB_ACTION_WORKSPACE, /* arg: its number, 1 to 9 */
     TB_ACTION_BACK,      /* the workspace shown before */
     TB_ACTION_FOCUS_PREV,
-    TB_ACTION_FOCUS_NEXT
+    TB_ACTION_FOCUS_NEXT,
+    TB_ACTION_MODE       /* the next of Set, Mirror and Separate */
 };
 
 struct tb_action {

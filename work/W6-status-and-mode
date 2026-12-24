@@ -1,0 +1,29 @@
+W6 STATUS LINE AND MODE (0.0.6)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W5
+
+GUIDANCE
+
+  "Plan: do the next work slice of tam-balm". Then: "Start the plan",
+  which proposed Meta+Shift+M and a status row at the top.
+
+DONE
+
+  - A status line on every display, also the empty ones: the workspaces,
+    the one shown, the mode.
+  - Meta+Shift+M changes mode; src/mode.c saves and loads it.
+  - make test, make sanitize and make test-vm pass. The VM check now
+    changes mode, restarts and finds it kept. The status row was looked
+    at in a one-display screenshot.
+
+FAILED
+
+  - A first unit test expected Mirror to open on workspace 1. It returns
+    to the workspace it last showed; the test was wrong.
+
+HANDOFF
+
+  Blanking is next and needs Fred's answers, in WHATNOW.

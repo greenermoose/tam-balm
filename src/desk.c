@@ -37,7 +37,8 @@ static bool fit(struct tb_desk *d, size_t index, bool footer,
         }
         if (size->rows == 0 || rows < size->rows) {
             size->rows = rows;
-            size->height = d->view[i].height - d->view[i].footer_h;
+            size->height = d->view[i].height - d->view[i].status_h -
+                d->view[i].footer_h;
         }
     }
     return size->cols > 0;
@@ -55,7 +56,7 @@ void tb_desk_refit(struct tb_desk *d) {
     }
 }
 
-/* Tell each empty display's reader what to do. */
+/* Set each status line, and tell each empty display's reader what to do. */
 static void notes(struct tb_desk *d) {
     for (size_t i = 0; i < d->count; i++) {
         char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX] = {{0}};
@@ -72,6 +73,8 @@ static void notes(struct tb_desk *d) {
                 "Closing the last terminal returns to the shell.");
         }
         tb_view_note(&d->view[i], note);
+        tb_view_status(&d->view[i], tb_ws_count(&d->ws),
+            tb_ws_selected(&d->ws, i), tb_ws_mode_name(d->ws.mode));
     }
 }
 
@@ -215,6 +218,14 @@ void tb_desk_back(struct tb_desk *d) {
     if (d->count > 0 && tb_ws_back(&d->ws, d->focus)) {
         show_started(d);
     }
+}
+
+bool tb_desk_cycle(struct tb_desk *d) {
+    if (d->count < 2 || !tb_ws_cycle(&d->ws)) {
+        return false;
+    }
+    show_started(d);
+    return true;
 }
 
 void tb_desk_focus(struct tb_desk *d, int step) {

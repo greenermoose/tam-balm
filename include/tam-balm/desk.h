@@ -58,6 +58,9 @@ void tb_desk_free(struct tb_desk *d);
 void tb_desk_workspace(struct tb_desk *d, unsigned number);
 /* The workspace shown before. */
 void tb_desk_back(struct tb_desk *d);
+/* The next mode, starting any empty terminal it brings into view. False,
+ * changing nothing, with fewer than two displays. */
+bool tb_desk_cycle(struct tb_desk *d);
 /* Move the keyboard one display left (-1) or right (1), going round. */
 void tb_desk_focus(struct tb_desk *d, int step);
 /* Close a terminal and leave its displays empty. Returns how many are left. */

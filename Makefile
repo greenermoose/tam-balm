@@ -38,11 +38,11 @@ LIBTAMS = $(addprefix $(LIBTAM_PREFIX)/lib/,libtam-kms.a libtam-session.a \
 LDLIBS = $(LIBTAMS) -linput -lm
 
 CORE_SRCS = src/session.c src/card.c src/input.c src/console.c src/keys.c \
-	src/workspace.c src/view.c src/desk.c src/order.c
+	src/workspace.c src/view.c src/desk.c src/order.c src/mode.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
 	$(B)/tests/test_input $(B)/tests/test_workspace \
-	$(B)/tests/test_desk
+	$(B)/tests/test_desk $(B)/tests/test_mode
 
 all:
 	+@$(RUN_SESSION) "tam-balm: all" $(MAKE) --no-print-directory _all
