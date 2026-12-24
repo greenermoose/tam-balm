@@ -68,6 +68,7 @@ WHERE THINGS ARE
     input          keyboards, through libinput
     console        one terminal: program, screen, drawing
     keys           the keys tam-balm keeps
+    workspace      which terminal each display shows (not used yet)
     main           options and the event loop
   tests/           unit tests, and the virtual machine check
   arch/            how it works

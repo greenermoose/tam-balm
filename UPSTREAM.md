@@ -17,6 +17,17 @@ Nothing from outside Tamlinux yet. One piece came from a sibling project:
   root, and follow the new device objects libinput makes on resume.
 - **Taken:** 2026-12-24
 
+## Workspace rules
+
+- **Project:** tam-pane (https://github.com/greenermoose/tam-pane)
+- **License:** GNU General Public License, version 3 or later
+- **Source:** `src/workspace.c`, at tam-pane 0.9.1
+- **Here:** `src/workspace.c`
+- **Changes:** Rewritten with no compositor types. One terminal per
+  display, so no showing several workspaces at once, and the third mode
+  is called Separate.
+- **Taken:** 2026-12-24
+
 ## How to record a piece
 
 One section per piece, newest last:

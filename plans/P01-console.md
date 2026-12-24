@@ -2,7 +2,8 @@
 
 - **Status:** in progress. 0.0.1 is done: Fred tried it on
   2026-12-24 and it works on a real 2560 x 1440 display (amdgpu, DP-1).
-  Next: 0.1.0.
+  Under way: 0.1.0. Its workspace rules are done (0.0.2); opening every
+  display, hotplug, the status line and blanking are next.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.

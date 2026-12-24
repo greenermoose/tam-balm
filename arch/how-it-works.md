@@ -33,6 +33,13 @@ has its own list of rows it still lacks, so only changed rows are drawn.
 Display memory is slow to read, and blending text reads what is behind
 it, so each row is finished in a small strip and then copied out.
 
+## Workspaces (`src/workspace.c`)
+
+Which of nine terminals each display shows, in the Set, Mirror and
+Separate modes, with tam-pane's rules. It is plain data with no display
+code, and displays are known by an id so a choice follows its display.
+The program does not use it yet: that comes with several displays.
+
 ## Input (`src/input.c`)
 
 libinput reads the devices. Plugging in and out comes from udevd's own

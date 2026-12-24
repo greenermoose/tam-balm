@@ -3,12 +3,14 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W1
+Updated: 2026-12-24, with W2
 
 
 STATE
 
-  0.0.1 on dev, local only: Fred has not asked for a public repository.
+  0.0.2 on dev, local only. It adds src/workspace.c, the rules for which
+  terminal each display shows (W2). The program does not use it yet, so
+  it behaves as 0.0.1 did.
   One display, one shell, the keyboard and VT switching work in the test
   machine (make test-vm). Fred tried commit 976adfa on 2026-12-24 on a
   real display (amdgpu, DP-1, 2560 x 1440): "It works on DP-1." He did
@@ -19,13 +21,15 @@ STATE
 
 NEXT
 
-  1. 0.1.0, every display (plans/P01-console.md). Start with the pure part:
-     a module that maps workspaces to displays in the three modes, with the
-     rules of tam-pane's src/workspace.c and no display code, and its unit
-     tests. card.c already holds several outputs; tb_card_open_output opens
-     one at a time, so it needs a way to open each connected display. The
-     test machine can have several displays through vkms and configfs.
+  1. Open every connected display. card.c already holds several outputs;
+     tb_card_open_output opens one at a time, so it needs a way to open
+     each, left to right. The kernel gives no positions on a text
+     console, so choose and record an order. Then one console per
+     terminal, started when first shown, placed by src/workspace.c, with
+     the Meta keys in keys.c. The test machine can have several displays
+     through vkms and configfs.
   2. Hotplug: tam_kms_uevent_open in libtam-kms reports it.
+  3. The status line, saving the mode (tb_ws_mode_name), and blanking.
 
 
 WAITING FOR FRED

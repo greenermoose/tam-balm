@@ -1,0 +1,28 @@
+W2 WORKSPACE RULES (0.0.2)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  "Plan: Do the next work slice for tam-balm and create the public repo
+  for tam-balm on GitHub." Then: "Start the plan".
+
+DONE
+
+  - src/workspace.c and its unit tests: nine terminals; Set, Mirror and
+    Separate modes; going back; displays coming, going and reordering.
+  - make test, make sanitize, make test-vm (4.9 MB, no idle wake-ups)
+    and idol-check pass.
+
+FAILED
+
+  - One test first expected a choice made with a single display to stay
+    when a second returned in Separate mode. tam-pane restores the
+    earlier choice; the test was wrong.
+
+HANDOFF
+
+  As in tam-pane, two displays in Separate mode may show the same
+  terminal. With five or more displays, Set mode has one workspace.
