@@ -14,6 +14,9 @@ terminal, encoded as `tam-last` encodes it.
 | `Meta+Shift+M` | Change mode: Set, Mirror, Separate, and round again. Nothing with one display | 0.0.6 |
 | `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
 
+Any key wakes a blank display that has the keyboard, and does nothing
+else; the `tam-balm` keys above still do their own job.
+
 In Set mode, with three displays there are three workspaces of three terminals. With one
 display there are nine. A closed terminal leaves its display empty until
 its workspace number is pressed.

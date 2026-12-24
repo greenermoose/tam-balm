@@ -36,6 +36,15 @@ what differs is added, dropped or remade. A modeset that fails here
 leaves what is lit, since another change is likely on its way. A change
 made while another VT is in front is found on the way back.
 
+## Blanking (`src/idle.c`)
+
+Each output notes when the user last used it. One one-shot timer is set
+for the display due next; a key press only notes the time, and the timer
+works out the rest when it goes off. A blank display is left out of the
+modeset, which turns its controller off and leaves the others as they are.
+Nothing is drawn for it until it wakes, when the picture is drawn before
+it is lit. `src/config.c` reads how long to wait.
+
 ## The terminals (`src/console.c`, `src/view.c`, `src/desk.c`)
 
 A console is a program on a pseudo-terminal and libtam's screen for it. A

@@ -68,6 +68,10 @@ size_t tb_desk_close(struct tb_desk *d, size_t index);
 /* Choose terminal sizes again, after a program asked for a footer. */
 void tb_desk_refit(struct tb_desk *d);
 
+/* A bit for each display showing what the one at index shows; only its own
+ * when that is nothing. */
+unsigned tb_desk_sharing(const struct tb_desk *d, size_t index);
+
 /* The terminal with the keyboard, or NULL on an empty display. */
 struct tb_console *tb_desk_focused(struct tb_desk *d);
 

@@ -257,6 +257,20 @@ size_t tb_desk_close(struct tb_desk *d, size_t index) {
     return left;
 }
 
+unsigned tb_desk_sharing(const struct tb_desk *d, size_t index) {
+    if (index >= d->count) {
+        return 0;
+    }
+    unsigned mask = 1u << index;
+    for (size_t i = 0; i < d->count; i++) {
+        if (d->view[index].console != NULL &&
+            d->view[i].console == d->view[index].console) {
+            mask |= 1u << i;
+        }
+    }
+    return mask;
+}
+
 struct tb_console *tb_desk_focused(struct tb_desk *d) {
     return d->focus < d->count ? d->view[d->focus].console : NULL;
 }

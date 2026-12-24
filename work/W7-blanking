@@ -1,0 +1,31 @@
+W7 BLANKING (0.0.7)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W6
+
+GUIDANCE
+
+  Fred: "We should have a configuration file for setting blanking time.
+  Default should be five minutes idle, then blank. Each display should
+  blank on its own according to its own idle time."
+
+DONE
+
+  - ~/.config/tam-balm/tam-balm.ini with blank_after under [display];
+    config/tam-balm.ini is the example.
+  - src/idle.c: each output's own time and one one-shot timer. card.c
+    leaves a blank output out of the modeset, turning it off.
+  - The waking key is not passed to the program. Program output does not
+    count as use.
+  - make test, make sanitize and make test-vm pass. The VM check blanks
+    and wakes one and three virtual displays.
+
+FAILED
+
+  - Nothing to record. Not tried on real monitors.
+
+HANDOFF
+
+  Waits for Fred's trial; then the mouse.

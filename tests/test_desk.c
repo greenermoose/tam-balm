@@ -146,6 +146,8 @@ int main(void) {
     }
     tb_desk_refit(&d);
 
+    CHECK(tb_desk_sharing(&d, 1) == 2u && tb_desk_sharing(&d, 9) == 0);
+
     /* The mode key: set, mirror, separate and round again. */
     int before = opened;
     CHECK(tb_desk_cycle(&d));
@@ -156,6 +158,7 @@ int main(void) {
         CHECK(d.term[1].term.cols <=
             (d.view[i].width - 2 * d.view[i].pad) / d.view[i].font.cell_w);
     }
+    CHECK(tb_desk_sharing(&d, 1) == 7u); /* all show one terminal */
     tb_desk_workspace(&d, 8);
     CHECK(shows(&d) == 888 && opened == before + 1);
     reap(&d, 7);

@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.0.6:
+  Version 0.0.7:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -30,15 +30,17 @@ WHAT IT DOES
   - A status line on each display shows the workspaces and the mode.
   - Meta+Shift+M changes between Set, Mirror and Separate, with tam-pane's
     rules, and the mode is remembered.
+  - Blanks a display that has been left unused for five minutes. Each
+    display has its own time.
   - Runs tam-clam, or another program with -e.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
   - Meta+Q or the shell's exit closes one terminal. Closing the last one
     gives the text console back, as does a crash. An empty display says
     how to open a terminal again.
-  - Sleeps when nothing changes: no timers, no cursor blink.
+  - Sleeps when nothing changes: no periodic timers, no cursor blink.
 
-  Blanking comes next, then the mouse; see ROADMAP.md.
+  The mouse comes next; see ROADMAP.md.
 
 
 BUILDING
@@ -72,6 +74,21 @@ USING IT
   listed follow in the kernel's order.
 
 
+SETTINGS
+
+  ~/.config/tam-balm/tam-balm.ini, read at start. config/tam-balm.ini is
+  an example:
+
+    [display]
+    blank_after = 300    # idle seconds; 0 never blanks
+
+  A display is in use when it has the keyboard and you type, when you move
+  to it, or when a tam-balm key changes what it shows. In Mirror mode,
+  typing keeps every display showing that terminal in use. A program's
+  output does not. The key that wakes a blank display is not passed to its
+  program. Coming back to tam-balm from another VT wakes all of them.
+
+
 WHERE THINGS ARE
 
   src/, include/   the program
@@ -83,12 +100,15 @@ WHERE THINGS ARE
     view           a terminal drawn on one display
     desk           the nine terminals and which display shows which
     mode           the saved mode
+    idle           each display's idle time
+    config         the settings file
     keys           the keys tam-balm keeps
     workspace      the Set, Mirror and Separate rules
     main           options and the event loop
   tests/           unit tests, and the virtual machine check
   arch/            how it works
   keys/            key bindings
+  config/          example settings
   plans/           one plan per phase
   bugs/ ideas/ reviews/ work/ playpen/   as in every Tamlinux repository
 

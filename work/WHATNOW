@@ -3,15 +3,16 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W6
+Updated: 2026-12-24, with W7
 
 
 STATE
 
-  0.0.6 on dev, public at github.com/greenermoose/tam-balm (dev only),
+  0.0.7 on dev, public at github.com/greenermoose/tam-balm (dev only),
   and installed in ~/.local/bin on bosgame.
   Each display has a status line, and Meta+Shift+M changes and saves the
-  mode (W6).
+  mode (W6). An unused display blanks after five minutes, each by its
+  own time (W7).
   Every display shows a terminal, in Set mode, also when plugged in while
   running (W4). An empty display says what keys to
   use (W5), after Fred typed exit and took the blank display for a hang.
@@ -25,21 +26,24 @@ STATE
 
 NEXT
 
-  1. Blanking an idle display, 0.0.7, after Fred answers below. One
-     one-shot idle timer, no periodic wake-ups.
+  1. Act on Fred's trial. When it passes, 0.1.0 is done; then the mouse
+     (0.2.0, plans/P01-console.md).
 
 
 WAITING FOR FRED
 
-  - Try 0.0.6 on the three displays: do all light, in the right order?
+  - Try 0.0.7 on the three displays: do all light, in the right order?
     Unplug and replug one, and switch one off and on.
     Press Meta+Shift+M: Mirror, Separate, then Set.
-  - Blanking: after how long, and does each display blank by its own idle
-    time or all together?
+    Leave one unused for five minutes: does it blank, stay blank and
+    wake, without the other displays flickering or rearranging?
 
 
 WATCH OUT
 
+  - A monitor that reports itself unplugged when its signal stops would
+    be dropped on blanking, then lit again when it reappears. Only real
+    monitors can show this.
   - With --display, tam-balm turns off the other displays.
   - Starting in Separate mode, every display shows terminal 1.
   - Never run it from an agent session: it takes over a real display. Use

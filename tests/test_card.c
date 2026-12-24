@@ -323,6 +323,23 @@ int main(void) {
     CHECK(tb_card_on_flip(&c, f.user_data) == &c.outputs[1]);
     CHECK(tb_card_draw_index(&c, &c.outputs[0]) == -1);
     CHECK(tb_card_on_flip(&c, first) == &c.outputs[0]);
+
+    /* One blanks: it is off and takes no frames, the other goes on. */
+    uint32_t crtc = c.outputs[0].crtc_id;
+    c.outputs[0].blank = true;
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    CHECK(!c.outputs[0].lit && c.outputs[1].lit);
+    CHECK(f.shown_fb[1] == 0 && f.active[1] == 0 && f.active[0] == 1);
+    int before = f.flips;
+    CHECK(tb_card_present(&c, &c.outputs[0]) == 0 && f.flips == before);
+    c.outputs[1].blank = true;
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    CHECK(f.active[0] == 0 && f.active[1] == 0);
+    /* And back, where it was. */
+    c.outputs[0].blank = c.outputs[1].blank = false;
+    CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
+    CHECK(c.outputs[0].lit && c.outputs[1].lit &&
+        c.outputs[0].crtc_id == crtc && f.active[1] == 1);
     tb_card_free(&c);
     CHECK(f.live_buffers == 0 && f.live_fbs == 0 && f.live_blobs == 0);
 

@@ -7,13 +7,16 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <tam.h>
 #include <tam_session.h>
 
 #include "tam-balm/card.h"
+#include "tam-balm/config.h"
 #include "tam-balm/desk.h"
+#include "tam-balm/idle.h"
 #include "tam-balm/input.h"
 #include "tam-balm/keys.h"
 #include "tam-balm/mode.h"
@@ -63,6 +66,8 @@ struct app {
     bool have_session, have_card, have_input;
     bool waiting_for_card;
     int repeat_timer;
+    int blank_timer;         /* for the next display due to blank */
+    uint64_t blank_after;    /* ms; 0: never */
     uint32_t repeat_code;
     unsigned char ours[TAM_VTE_KEY_COUNT / 8]; /* held keys we kept */
     int exit_status;
@@ -70,6 +75,7 @@ struct app {
 };
 
 static void request_draw(struct app *a);
+static void light(struct app *a, bool fatal);
 
 static void on_program(int fd, unsigned mask, void *data);
 static void on_program_exit(pid_t pid, int status, void *data);
@@ -122,7 +128,7 @@ static void draw(void *data) {
     for (size_t i = 0; i < a->desk.count && i < a->card.count; i++) {
         struct tb_view *v = &a->desk.view[i];
         struct tb_output *o = &a->card.outputs[i];
-        if (held(a, v->console)) {
+        if (o->blank || held(a, v->console)) {
             continue;
         }
         int index = tb_card_draw_index(&a->card, o);
@@ -215,6 +221,61 @@ static void on_signal(int signo, void *data) {
     tam_loop_quit(a->loop, 0);
 }
 
+static void draw(void *data);
+
+static uint64_t now_ms(void) {
+    struct timespec t = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000 + 1;
+}
+
+static bool on_blank_due(void *data);
+
+static void stop_blanking(struct app *a) {
+    if (a->blank_timer > 0) {
+        tam_loop_timer_cancel(a->loop, a->blank_timer);
+    }
+    a->blank_timer = 0;
+}
+
+/* Blank what is due, and set one timer for what is due next. Using a display
+ * only notes the time: the timer finds that out when it goes off. */
+static void check_blanking(struct app *a) {
+    stop_blanking(a);
+    if (!a->session.active) {
+        return;
+    }
+    bool blanked = false;
+    uint64_t next = tb_idle_check(&a->card, now_ms(), a->blank_after,
+        &blanked);
+    if (next != 0) {
+        a->blank_timer = tam_loop_timer(a->loop, next, on_blank_due, a);
+    }
+    if (blanked) {
+        light(a, false);
+    }
+}
+
+static bool on_blank_due(void *data) {
+    struct app *a = data;
+    a->blank_timer = 0;
+    check_blanking(a);
+    return false;
+}
+
+/* The user is using these displays. Turn on any that were blank. */
+static void use_displays(struct app *a, unsigned mask) {
+    bool woke = tb_idle_use(&a->card, mask, now_ms());
+    if (woke) {
+        /* Drawn first, so it does not come back with an old picture. */
+        draw(a);
+        light(a, false);
+    }
+    if (woke || a->blank_timer <= 0) {
+        check_blanking(a);
+    }
+}
+
 /* With fatal, a failure ends the program; without, what is lit stays. */
 static void light(struct app *a, bool fatal) {
     char err[256];
@@ -289,7 +350,7 @@ static bool resync(struct app *a) {
     }
     /* Also try again for a display that an earlier change left dark. */
     for (size_t i = 0; i < a->card.count; i++) {
-        changed |= !a->card.outputs[i].lit;
+        changed |= !a->card.outputs[i].lit && !a->card.outputs[i].blank;
     }
     return changed;
 }
@@ -319,8 +380,10 @@ static void on_hotplug(int fd, unsigned mask, void *data) {
     if (!hotplug || !a->session.active || !resync(a)) {
         return;
     }
+    tb_idle_new(&a->card, now_ms());
     draw(a);
     light(a, false);
+    check_blanking(a);
 }
 
 static void stop_repeat(struct app *a) {
@@ -341,6 +404,7 @@ static void on_active(void *ctx, bool active) {
     if (!active) {
         tb_card_pause(&a->card);
         stop_repeat(a);
+        stop_blanking(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
         if (a->have_input) {
             tb_input_suspend(&a->input);
@@ -354,8 +418,11 @@ static void on_active(void *ctx, bool active) {
     }
     tb_card_resume(&a->card);
     (void)resync(a);
+    /* Coming back to this VT is using every display. */
+    (void)tb_idle_use(&a->card, ~0u, now_ms());
     draw(a);
     light(a, true);
+    check_blanking(a);
     /* After logind's own messages about the devices have been read. */
     (void)tam_loop_defer(a->loop, resume_input, a);
 }
@@ -428,6 +495,12 @@ static void save_mode(const struct app *a) {
 }
 
 static void run_action(struct app *a, struct tb_action action) {
+    /* What the action changes, the user is looking at. */
+    struct tb_console *was[TB_WS_MAX_OUTPUTS];
+    for (size_t i = 0; i < a->desk.count; i++) {
+        was[i] = a->desk.view[i].console;
+    }
+    enum tb_ws_mode mode = a->desk.ws.mode;
     switch (action.kind) {
     case TB_ACTION_SWITCH_VT:
         (void)tb_session_switch_vt(&a->session, action.arg);
@@ -459,6 +532,16 @@ static void run_action(struct app *a, struct tb_action action) {
     case TB_ACTION_NONE:
         break;
     }
+    if (action.kind != TB_ACTION_SWITCH_VT) {
+        unsigned used = tb_desk_sharing(&a->desk, a->desk.focus);
+        for (size_t i = 0; i < a->desk.count; i++) {
+            if (a->desk.view[i].console != was[i] ||
+                a->desk.ws.mode != mode) {
+                used |= 1u << i;
+            }
+        }
+        use_displays(a, used);
+    }
     request_draw(a);
 }
 
@@ -488,6 +571,15 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     if (action.kind != TB_ACTION_NONE) {
         a->ours[code / 8] |= bit;
         run_action(a, action);
+        return;
+    }
+    /* A key that wakes a blank display does only that: its program must
+     * not get what was typed without seeing the screen. */
+    bool blank = a->desk.focus < a->card.count &&
+        a->card.outputs[a->desk.focus].blank;
+    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
+    if (blank) {
+        a->ours[code / 8] |= bit;
         return;
     }
     if (code == TAM_VTE_KEY_CAPSLOCK || code == TAM_VTE_KEY_NUMLOCK) {
@@ -614,6 +706,7 @@ static int start(struct app *a, const struct options *opt, char *err,
     if (place_displays(a, err, errlen) < 0) {
         return -1;
     }
+    tb_idle_new(&a->card, now_ms());
     if (a->uevent_fd < 0 || tam_loop_watch(a->loop, a->uevent_fd,
             TAM_FD_READ, on_hotplug, a) < 0) {
         fprintf(stderr, "tam-balm: will not notice displays being plugged "
@@ -639,11 +732,13 @@ static int start(struct app *a, const struct options *opt, char *err,
     }
     draw(a);
     light(a, true);
+    check_blanking(a);
     return 0;
 }
 
 static void stop(struct app *a) {
     stop_repeat(a);
+    stop_blanking(a);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         if (!a->desk.open[n]) {
             continue;
@@ -696,7 +791,9 @@ static void usage(FILE *out) {
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"
-        "~/.config/tam-balm/displays.\n", out);
+        "~/.config/tam-balm/displays.\n"
+        "A display blanks after five idle minutes; set blank_after under\n"
+        "[display] in ~/.config/tam-balm/tam-balm.ini.\n", out);
 }
 
 static const char *option_value(int argc, char **argv, int *i) {
@@ -784,6 +881,13 @@ int main(int argc, char **argv) {
         app.slots[n] = (struct slot){.app = &app, .index = n};
     }
     tb_desk_init(&app.desk, opt.argv, on_opened, &app);
+    struct tb_config config;
+    char *config_path = tb_config_path();
+    if (tb_config_load(&config, config_path) < 0) {
+        fprintf(stderr, "tam-balm: %s is not all understood\n", config_path);
+    }
+    free(config_path);
+    app.blank_after = (uint64_t)config.blank_after * 1000;
     char *mode_path = tb_mode_path();
     tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
     free(mode_path);

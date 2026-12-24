@@ -4,8 +4,8 @@
   2026-12-24 and it works on a real 2560 x 1440 display (amdgpu, DP-1).
   Under way: 0.1.0. Workspace rules (0.0.2) and every display at start
   with Set mode (0.0.3), hotplug (0.0.4), and the status line with
-  changing and saving the mode (0.0.6) are done; blanking (0.0.7) is
-  next.
+  changing and saving the mode (0.0.6) and blanking (0.0.7) are done.
+  0.1.0 waits for Fred's trial on real displays.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.
@@ -26,6 +26,7 @@ stopped there.
 | 0.0.4 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 | 0.0.6 | 5.2 MB | No wake-ups in 5 s | Virtual machine, 1280 x 720 |
 | 0.0.6 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
+| 0.0.7 | 5.1 MB | No wake-ups in 5 s, also blank | Virtual machine, 1280 x 720 |
 
 Pss leaves out display buffers, for `tam-pane` too. `tam-balm` needs two
 per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
@@ -43,7 +44,8 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   When displays of different sizes show one terminal, it uses the rows and
   columns that fit them all. A status line shows the workspace and mode.
   Unplugging a display and blanking an idle one work one display at a
-  time.
+  time. A display blanks after five idle minutes by its own time, set in
+  `tam-balm.ini` (Fred, 2026-12-24).
 - **0.2.0, mouse.** Click to focus a display, wheel to scroll, drag to
   select, click the status line to change mode. Programs that ask for the
   mouse get it.

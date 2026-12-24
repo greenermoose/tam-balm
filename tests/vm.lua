@@ -267,6 +267,18 @@ local function expect_text_console(what)
     ok(what)
 end
 
+-- How many of the card's controllers are showing a picture.
+local function wait_for_lit(count, what)
+    wait_for(what, "test $(grep -c 'active=1' /sys/kernel/debug/dri/0/state)" ..
+        " = " .. count)
+end
+
+local function blank_after(seconds)
+    run("mkdir -p /home/tam/.config/tam-balm && printf '[display]\\n" ..
+        "blank_after = " .. seconds .. "\\n' > " ..
+        "/home/tam/.config/tam-balm/tam-balm.ini")
+end
+
 local function check_all()
     read_until(machine.ser_out, "READY\r?\n")
     wait_for("the login shell", "pgrep -u tam -x bash")
@@ -326,6 +338,33 @@ local function check_all()
     start_balm("tam-balm")
     run("pkill -TERM -x tam-balm")
     expect_text_console("SIGTERM returns to the login shell")
+
+    blank_after(2)
+    start_balm("tam-balm")
+    wait_for_lit(0, "the idle display to blank")
+    local blank_pid = run("pgrep -x tam-balm")
+    local used = "sed 's/.*) //' /proc/" .. blank_pid ..
+        "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. blank_pid .. "/status"
+    local first = run(used)
+    run("sleep 5")
+    assert(first == run(used), "not idle while blank")
+    ok("an idle display blanks, then nothing wakes")
+    monitor("sendkey x 10")
+    wait_for_lit(1, "a key to wake it")
+    run("rm -f /tmp/woke")
+    type_text("echo awake > /tmp/woke\n")
+    wait_for("typing after waking", "test -s /tmp/woke")
+    ok("the key that wakes it does not reach the program")
+    wait_for_lit(0, "it to blank again")
+    monitor("sendkey ctrl-alt-f2")
+    wait_for("VT 2 from a blank display", "test $(fgconsole) = 2")
+    monitor("sendkey ctrl-alt-f1")
+    wait_for("VT 1", "test $(fgconsole) = 1")
+    wait_for_picture("a picture after coming back", "woken", ours)
+    ok("a blank display lets go of the VT and comes back lit")
+    run("pkill -TERM -x tam-balm")
+    expect_text_console("and returns to the login shell")
+    run("rm /home/tam/.config/tam-balm/tam-balm.ini")
 end
 
 -- Three displays --------------------------------------------------------
@@ -350,12 +389,6 @@ local function make_displays()
     end
     add("echo 1 > enabled")
     write(DIR .. "/share/displays.sh", table.concat(lines, "\n") .. "\n")
-end
-
--- How many of the card's controllers are showing a picture.
-local function wait_for_lit(count, what)
-    wait_for(what, "test $(grep -c 'active=1' /sys/kernel/debug/dri/0/state)" ..
-        " = " .. count)
 end
 
 local function key(name)
@@ -518,6 +551,27 @@ local function check_three()
     saved("set")
     shells(pid, 3)
     ok("then Separate, then Set again with its three terminals")
+
+    run("pkill -TERM -x tam-balm")
+    wait_for("tam-balm to end", "! pgrep -x tam-balm")
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    blank_after(3)
+    pid = restart()
+    wait_for_lit(0, "three idle displays to blank")
+    key("shift")
+    wait_for_lit(1, "one display to wake")
+    key("meta_l-dot")
+    wait_for_lit(2, "the next display to wake")
+    shells(pid, 3)
+    ok("a key wakes only the display it is for")
+    -- Keep using this one; the other's own time runs out.
+    for _ = 1, 8 do -- well past the other's three seconds
+        key("shift")
+        run("sleep 0.5")
+    end
+    wait_for_lit(1, "only the unused display to blank")
+    ok("each display blanks by its own time")
 end
 
 local function boot(displays, checks)

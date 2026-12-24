@@ -367,7 +367,8 @@ static int modeset(struct tb_card *c, unsigned solve_flags,
         for (size_t r = 0; r < routing.count; r++) {
             routed[i] |= routing.routes[r].connector_id == o->connector_id;
         }
-        if (!routed[i]) {
+        /* A blank one keeps its place in the routing, but is off. */
+        if (!routed[i] || o->blank) {
             continue;
         }
         cfg[n] = config_for(o, o->front);
@@ -397,8 +398,8 @@ static int modeset(struct tb_card *c, unsigned solve_flags,
     n = 0;
     for (size_t i = 0; i < c->count; i++) {
         struct tb_output *o = &c->outputs[i];
-        o->lit = routed[i];
-        if (routed[i]) {
+        o->lit = routed[i] && !o->blank;
+        if (o->lit) {
             o->crtc_id = cfg[n].crtc_id;
             o->plane_id = cfg[n].primary_plane_id;
             n++;

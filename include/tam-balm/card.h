@@ -27,6 +27,8 @@ struct tb_output {
     int front;         /* the buffer on screen, or that will be */
     bool lit;          /* front is on screen */
     bool flip_pending; /* the other buffer is on its way to the screen */
+    bool blank;        /* to be turned off; see idle.h */
+    uint64_t used_at;  /* when the user last used it, in ms; 0: not yet */
     uint32_t flip_serial;
 };
 
@@ -85,7 +87,8 @@ int tb_card_draw_index(const struct tb_card *c, const struct tb_output *o);
 int tb_card_present(struct tb_card *c, struct tb_output *o);
 
 /* Set every display's mode, showing its front buffer, and turn off every
- * display that has no output here. Used at start and after a VT switch. */
+ * display that is blank or has no output here. Used at start, after a VT
+ * switch and when a display blanks or wakes. */
 enum tb_light tb_card_light(struct tb_card *c, char *err, size_t errlen);
 
 /* Our VT went away. Nothing is sent to the card until tb_card_light(). */
