@@ -64,6 +64,8 @@ void tb_desk_back(struct tb_desk *d);
 bool tb_desk_cycle(struct tb_desk *d);
 /* Move the keyboard one display left (-1) or right (1), going round. */
 void tb_desk_focus(struct tb_desk *d, int step);
+/* Move the keyboard to the display at index. */
+void tb_desk_focus_on(struct tb_desk *d, size_t index);
 /* Close a terminal and leave its displays empty. Returns how many are left. */
 size_t tb_desk_close(struct tb_desk *d, size_t index);
 /* Ask on every display whether to quit, or stop asking. */

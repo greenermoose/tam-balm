@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* tam-balm: a text console that owns the display after login. */
 #include <errno.h>
+#include <linux/input-event-codes.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,6 +22,7 @@
 #include "tam-balm/keys.h"
 #include "tam-balm/mode.h"
 #include "tam-balm/order.h"
+#include "tam-balm/pointer.h"
 #include "tam-balm/session.h"
 
 #if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 37
@@ -61,6 +63,7 @@ struct app {
     uint32_t card_major, card_minor;
     struct tb_input input;
     struct tb_desk desk;
+    struct tb_pointer pointer;
     struct slot slots[TB_WS_TERMINALS];
     struct tam_vte_kbd kbd;
     bool have_session, have_card, have_input;
@@ -123,8 +126,29 @@ static bool held(struct app *a, struct tb_console *c) {
     return true;
 }
 
+/* The displays as the pointer sees them, in the desk's order. */
+static size_t areas(const struct app *a,
+    struct tb_pointer_area out[TB_WS_MAX_OUTPUTS]) {
+    for (size_t i = 0; i < a->desk.count; i++) {
+        out[i] = (struct tb_pointer_area){.id = a->desk.id[i],
+            .width = a->desk.view[i].width,
+            .height = a->desk.view[i].height};
+    }
+    return a->desk.count;
+}
+
+/* Tell every view whether it has the pointer. */
+static void place_pointer(struct app *a) {
+    for (size_t i = 0; i < a->desk.count; i++) {
+        bool here = a->pointer.shown && a->desk.id[i] == a->pointer.id;
+        tb_view_pointer(&a->desk.view[i], here ? (int)a->pointer.x : -1,
+            here ? (int)a->pointer.y : -1);
+    }
+}
+
 static void draw(void *data) {
     struct app *a = data;
+    place_pointer(a);
     for (size_t i = 0; i < a->desk.count && i < a->card.count; i++) {
         struct tb_view *v = &a->desk.view[i];
         struct tb_output *o = &a->card.outputs[i];
@@ -404,6 +428,7 @@ static void on_active(void *ctx, bool active) {
     if (!active) {
         tb_card_pause(&a->card);
         tb_desk_ask(&a->desk, false); /* not to be answered later */
+        a->pointer.shown = false;
         stop_repeat(a);
         stop_blanking(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
@@ -571,6 +596,11 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     }
     tam_vte_kbd_key(kbd, code, true);
     stop_repeat(a);
+    /* Typing puts the pointer out of the way until the mouse moves. */
+    if (a->pointer.shown && !tam_vte_key_is_modifier(code)) {
+        a->pointer.shown = false;
+        request_draw(a);
+    }
     struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
     if (action.kind != TB_ACTION_NONE &&
         (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT)) {
@@ -614,8 +644,54 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     }
 }
 
-/* The wheel scrolls the terminal with the keyboard: there is no pointer to
- * say otherwise. */
+/* The pointer is on the display at index, or was moved to it. */
+static void pointed(struct app *a, int index) {
+    if (index < 0) {
+        return;
+    }
+    use_displays(a, tb_desk_sharing(&a->desk, (size_t)index));
+    request_draw(a);
+}
+
+static void on_motion(void *ctx, double dx, double dy) {
+    struct app *a = ctx;
+    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, row);
+    pointed(a, tb_pointer_move(&a->pointer, row, count, a->desk.focus, dx,
+        dy));
+}
+
+static void on_jump(void *ctx, double fx, double fy) {
+    struct app *a = ctx;
+    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, row);
+    pointed(a, tb_pointer_jump(&a->pointer, row, count, fx, fy));
+}
+
+/* A left click gives the keyboard to the display under the pointer. */
+static void on_button(void *ctx, uint32_t button, bool pressed) {
+    struct app *a = ctx;
+    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, row);
+    if (!pressed) {
+        return;
+    }
+    int index = tb_pointer_place(&a->pointer, row, count, a->desk.focus);
+    if (index < 0) {
+        return;
+    }
+    a->pointer.shown = true;
+    /* As with a key, waking the display is all it does. */
+    bool blank = (size_t)index < a->card.count &&
+        a->card.outputs[index].blank;
+    if (!blank && button == BTN_LEFT) {
+        tb_desk_focus_on(&a->desk, (size_t)index);
+    }
+    pointed(a, index);
+}
+
+/* The wheel scrolls the terminal with the keyboard, wherever the pointer
+ * is. */
 static void on_wheel(void *ctx, int v120) {
     struct app *a = ctx;
     bool blank = a->desk.focus < a->card.count &&
@@ -746,7 +822,11 @@ static int start(struct app *a, const struct options *opt, char *err,
             "in or out\n");
     }
     /* The keyboard before the picture: if it fails, nothing has changed. */
-    if (tb_input_open(&a->input, a->loop, &a->session, on_key, on_wheel, a, err,
+    static const struct tb_input_events input = {
+        .key = on_key, .wheel = on_wheel, .motion = on_motion,
+        .jump = on_jump, .button = on_button,
+    };
+    if (tb_input_open(&a->input, a->loop, &a->session, &input, a, err,
             errlen) < 0) {
         return -1;
     }
@@ -822,6 +902,7 @@ static void usage(FILE *out) {
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
+        "      A left click moves the keyboard to the display clicked.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"

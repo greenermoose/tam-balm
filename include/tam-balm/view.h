@@ -38,6 +38,9 @@ struct tb_view {
     char ask[TB_VIEW_ASK_MAX]; /* a question; empty: none */
     /* What an empty display says, one line each. */
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX];
+    int scale;             /* of the pointer's picture */
+    int ptr_x, ptr_y;      /* the pointer's tip; -1: not here */
+    int ptr_drawn_x[2], ptr_drawn_y[2]; /* where each buffer has it */
     uint64_t drawn[2];     /* the terminal's serial in each buffer */
     bool stale_all[2];
 };
@@ -55,6 +58,8 @@ void tb_view_status(struct tb_view *v, unsigned workspaces,
     unsigned workspace, const char *mode);
 /* A question to put where the status line is; empty takes it away. */
 void tb_view_ask(struct tb_view *v, const char *question);
+/* Where the mouse pointer's tip is on this display; negative: not here. */
+void tb_view_pointer(struct tb_view *v, int x, int y);
 /* What to say while empty; lines too long for the display are cut. */
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]);

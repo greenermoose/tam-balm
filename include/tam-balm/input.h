@@ -20,6 +20,20 @@ struct libinput_device;
 typedef void (*tb_input_key_fn)(void *ctx, uint32_t code, bool pressed);
 /* A mouse wheel turned: 120 to a notch, positive towards the user. */
 typedef void (*tb_input_wheel_fn)(void *ctx, int v120);
+/* A mouse moved, by so many pixels. */
+typedef void (*tb_input_motion_fn)(void *ctx, double dx, double dy);
+/* A tablet or touch screen says where: fractions from its top left. */
+typedef void (*tb_input_jump_fn)(void *ctx, double fx, double fy);
+/* A mouse button, numbered as in linux/input-event-codes.h. */
+typedef void (*tb_input_button_fn)(void *ctx, uint32_t button, bool pressed);
+
+struct tb_input_events {
+    tb_input_key_fn key;
+    tb_input_wheel_fn wheel;
+    tb_input_motion_fn motion;
+    tb_input_jump_fn jump;
+    tb_input_button_fn button;
+};
 
 struct tb_input_device {
     char path[TB_INPUT_PATH_MAX]; /* empty: the slot is free */
@@ -34,15 +48,14 @@ struct tb_input {
     bool suspended;
     bool caps, num; /* keyboard lights */
     struct tb_input_device devices[TB_INPUT_MAX_DEVICES];
-    tb_input_key_fn on_key;
-    tb_input_wheel_fn on_wheel;
+    const struct tb_input_events *events;
     void *ctx;
 };
 
 /* in must stay at the same address until tb_input_close(). */
 int tb_input_open(struct tb_input *in, tam_loop_t *loop,
-    struct tb_session *session, tb_input_key_fn on_key,
-    tb_input_wheel_fn on_wheel, void *ctx, char *err, size_t errlen);
+    struct tb_session *session, const struct tb_input_events *events,
+    void *ctx, char *err, size_t errlen);
 void tb_input_close(struct tb_input *in);
 
 /* Around a VT switch: logind takes the devices back while we are away. */

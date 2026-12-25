@@ -86,5 +86,16 @@ Meta+Shift+M goes to the next mode. `src/mode.c` saves it in
 
 libinput reads the devices. Plugging in and out comes from udevd's own
 messages, after it has described the device. A key held on two keyboards
-is one key. Of a mouse, only the wheel is used so far, and it scrolls the
-terminal with the keyboard.
+is one key. The wheel scrolls the terminal with the keyboard.
+
+## The pointer (`src/pointer.c`, `src/view.c`)
+
+The displays stand in a row with their bottom edges level, so the pointer
+keeps its height above the bottom as it crosses. A left click moves the
+keyboard to the display under it, and typing hides it.
+
+`tam-balm` draws the arrow itself: a view writes it over each row on its
+way to the display, and each of the two buffers remembers where it has
+it. Moving redraws only the rows the arrow left and came to. The card's
+cursor plane would cost less, but `libtam-kms` drives only the primary
+plane.

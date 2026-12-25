@@ -21,6 +21,7 @@
 #define UEVENT_GROUP_UDEV 2u
 #define UDEV_MONITOR_MAGIC 0xfeedcafeu
 #define UEVENT_BUF 8192
+#define ABSOLUTE_RANGE 65536.0
 
 static int open_restricted(const char *path, int flags, void *data) {
     struct tb_input *in = data;
@@ -129,7 +130,7 @@ static void dispatch(struct tb_input *in) {
              * press and its last release. */
             uint32_t held = libinput_event_keyboard_get_seat_key_count(key);
             if (held == (pressed ? 1u : 0u)) {
-                in->on_key(in->ctx, libinput_event_keyboard_get_key(key),
+                in->events->key(in->ctx, libinput_event_keyboard_get_key(key),
                     pressed);
             }
         } else if (type == LIBINPUT_EVENT_POINTER_SCROLL_WHEEL) {
@@ -137,9 +138,35 @@ static void dispatch(struct tb_input *in) {
                 libinput_event_get_pointer_event(ev);
             if (libinput_event_pointer_has_axis(wheel,
                     LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL)) {
-                in->on_wheel(in->ctx,
+                in->events->wheel(in->ctx,
                     (int)libinput_event_pointer_get_scroll_value_v120(wheel,
                         LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
+            }
+        } else if (type == LIBINPUT_EVENT_POINTER_MOTION) {
+            struct libinput_event_pointer *move =
+                libinput_event_get_pointer_event(ev);
+            in->events->motion(in->ctx,
+                libinput_event_pointer_get_dx(move),
+                libinput_event_pointer_get_dy(move));
+        } else if (type == LIBINPUT_EVENT_POINTER_MOTION_ABSOLUTE) {
+            struct libinput_event_pointer *move =
+                libinput_event_get_pointer_event(ev);
+            in->events->jump(in->ctx,
+                libinput_event_pointer_get_absolute_x_transformed(move,
+                    ABSOLUTE_RANGE) / ABSOLUTE_RANGE,
+                libinput_event_pointer_get_absolute_y_transformed(move,
+                    ABSOLUTE_RANGE) / ABSOLUTE_RANGE);
+        } else if (type == LIBINPUT_EVENT_POINTER_BUTTON) {
+            struct libinput_event_pointer *button =
+                libinput_event_get_pointer_event(ev);
+            bool pressed = libinput_event_pointer_get_button_state(button) ==
+                LIBINPUT_BUTTON_STATE_PRESSED;
+            /* As with a key on two keyboards. */
+            uint32_t held =
+                libinput_event_pointer_get_seat_button_count(button);
+            if (held == (pressed ? 1u : 0u)) {
+                in->events->button(in->ctx,
+                    libinput_event_pointer_get_button(button), pressed);
             }
         }
         libinput_event_destroy(ev);
@@ -323,13 +350,12 @@ static int open_uevents(void) {
 }
 
 int tb_input_open(struct tb_input *in, tam_loop_t *loop,
-    struct tb_session *session, tb_input_key_fn on_key,
-    tb_input_wheel_fn on_wheel, void *ctx, char *err, size_t errlen) {
+    struct tb_session *session, const struct tb_input_events *events,
+    void *ctx, char *err, size_t errlen) {
     memset(in, 0, sizeof(*in));
     in->loop = loop;
     in->session = session;
-    in->on_key = on_key;
-    in->on_wheel = on_wheel;
+    in->events = events;
     in->ctx = ctx;
     in->uevent_fd = -1;
     in->li = libinput_path_create_context(&interface, in);

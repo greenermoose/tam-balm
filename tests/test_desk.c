@@ -49,6 +49,30 @@ static int plug(struct tb_desk *d, const char *which, char *err,
     return tb_desk_set_displays(d, list, n, err, errlen);
 }
 
+/* The pointer comes and goes and leaves the picture as it was. */
+static void check_pointer(struct tb_view *v) {
+    static uint32_t plain[480 * 300], pointed[480 * 300];
+    size_t pitch = 480 * sizeof(plain[0]);
+    v->stale_all[0] = true;
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, plain, pitch);
+    memcpy(pointed, plain, sizeof(plain));
+    /* Over the status line, the middle and past the corner. */
+    static const int at[][2] = {{2, 2}, {240, 140}, {470, 295}, {100, 9}};
+    for (size_t i = 0; i < sizeof(at) / sizeof(at[0]); i++) {
+        tb_view_pointer(v, at[i][0], at[i][1]);
+        CHECK(tb_view_stale(v, 0));
+        tb_view_draw(v, 0, pointed, pitch);
+        CHECK(!tb_view_stale(v, 0));
+        CHECK(pointed[at[i][1] * 480 + at[i][0]] == 0xff000000u);
+        CHECK(memcmp(plain, pointed, sizeof(plain)) != 0);
+    }
+    tb_view_pointer(v, -1, -1);
+    CHECK(tb_view_stale(v, 0));
+    tb_view_draw(v, 0, pointed, pitch);
+    CHECK(memcmp(plain, pointed, sizeof(plain)) == 0);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -105,12 +129,18 @@ int main(void) {
         ink += pixels[i] != pixels[0];
     }
     CHECK(ink > 0 && !d.view[2].stale_all[0]);
+    check_pointer(&d.view[2]);
     tb_desk_focus(&d, 1);
     CHECK(shows(&d) == 120 && opened == 6);
     CHECK(strstr(d.view[2].note[2], "another display") != NULL &&
         d.view[2].stale_all[0]);
     tb_desk_workspace(&d, 1);
     CHECK(shows(&d) == 123 && opened == 7);
+    check_pointer(&d.view[2]); /* over a terminal too */
+    tb_desk_focus_on(&d, 0);
+    CHECK(tb_desk_focused(&d) == &d.term[0] && d.view[0].focused);
+    tb_desk_focus_on(&d, 9);
+    CHECK(tb_desk_focused(&d) == &d.term[0]);
 
     /* A terminal shown everywhere fits the smallest display. */
     int small_cols = d.term[0].term.cols, small_rows = d.term[0].term.rows;

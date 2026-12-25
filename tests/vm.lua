@@ -326,6 +326,27 @@ local function check_all()
     wait_for("a mouse", "grep -qi mouse /proc/bus/input/devices")
     scrolls("the mouse wheel", "mouse_move 0 0 1", "mouse_move 0 0 -1")
 
+    -- Far enough to stop at the top left, however the mouse speeds up.
+    local function corner()
+        for _ = 1, 20 do
+            monitor("mouse_move -200 -200")
+        end
+    end
+    local plain = screenshot("plain")
+    corner()
+    local cornered = wait_for_picture("the pointer", "pointer",
+        function(p) return p ~= plain end)
+    monitor("mouse_move 120 120")
+    wait_for_picture("the pointer to move", "moved",
+        function(p) return p ~= plain and p ~= cornered end)
+    corner()
+    wait_for_picture("no trail behind the pointer", "cornered",
+        function(p) return p == cornered end)
+    monitor("sendkey backspace 10") -- nothing to erase
+    wait_for_picture("typing to hide the pointer", "hidden",
+        function(p) return p == plain end)
+    ok("the pointer moves, leaves no trail, and typing hides it")
+
     local picture = screenshot("typed")
     for round = 1, 5 do
         monitor("sendkey ctrl-alt-f2")
@@ -381,6 +402,10 @@ local function check_all()
     run("sleep 5")
     assert(first == run(used), "not idle while blank")
     ok("an idle display blanks, then nothing wakes")
+    monitor("mouse_move 30 30")
+    wait_for_lit(1, "the mouse to wake it")
+    wait_for_lit(0, "it to blank after the mouse")
+    ok("moving the mouse wakes it")
     monitor("sendkey x 10")
     wait_for_lit(1, "a key to wake it")
     run("rm -f /tmp/woke")
@@ -468,6 +493,25 @@ local function check_three()
         key("meta_l-dot")
     end
     ok("Meta+period goes round three terminals")
+
+    local function click(dx)
+        for _ = 1, 30 do
+            monitor("mouse_move " .. dx .. " 0")
+        end
+        run("sleep 0.2")
+        monitor("mouse_button 1")
+        monitor("mouse_button 0")
+        run("sleep 0.2")
+        run("rm -f /tmp/tty")
+        type_text("tty > /tmp/tty\n")
+        wait_for("the terminal's name", "test -s /tmp/tty")
+        return ttys[run("cat /tmp/tty")]
+    end
+    wait_for("a mouse", "grep -qi mouse /proc/bus/input/devices")
+    assert(click(-200) == 1, "a click on the left did not move the keyboard")
+    assert(click(200) == 3, "a click on the right did not move the keyboard")
+    assert(click(-200) == 1, "a click did not move the keyboard back")
+    ok("a click moves the keyboard to the display clicked")
 
     run("sleep 1")
     local usage = "sed 's/.*) //' /proc/" .. pid ..

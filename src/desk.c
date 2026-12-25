@@ -248,7 +248,15 @@ void tb_desk_focus(struct tb_desk *d, int step) {
     if (d->count < 2) {
         return;
     }
-    d->focus = (d->focus + (step < 0 ? d->count - 1 : 1)) % d->count;
+    tb_desk_focus_on(d,
+        (d->focus + (step < 0 ? d->count - 1 : 1)) % d->count);
+}
+
+void tb_desk_focus_on(struct tb_desk *d, size_t index) {
+    if (index >= d->count || index == d->focus) {
+        return;
+    }
+    d->focus = index;
     for (size_t i = 0; i < d->count; i++) {
         tb_view_focus(&d->view[i], i == d->focus);
     }

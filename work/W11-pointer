@@ -1,0 +1,28 @@
+W11 POINTER AND CLICK TO FOCUS (0.1.1)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W10
+
+GUIDANCE
+
+  "Plan: do the next work slice of tam-balm". Then: "Start the plan".
+
+DONE
+
+  - A mouse pointer across the displays (src/pointer.c), drawn by the
+    views (src/view.c). A left click moves the keyboard, typing hides it,
+    and moving onto a blank display wakes it.
+  - Unit tests for the crossing and for drawing with no trail. The VM
+    checks move, hide, click across three displays and wake by mouse.
+  - make test, make sanitize and make test-vm pass.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  Not installed and not tried on real displays. Next in the mouse work is
+  selection.

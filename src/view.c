@@ -9,6 +9,31 @@
 
 #include "tam-balm/console.h"
 
+/* The pointer: X is its black edge, a dot its white inside. */
+#define ARROW_W 12
+#define ARROW_H 19
+static const char arrow[ARROW_H][ARROW_W + 1] = {
+    "X           ",
+    "XX          ",
+    "X.X         ",
+    "X..X        ",
+    "X...X       ",
+    "X....X      ",
+    "X.....X     ",
+    "X......X    ",
+    "X.......X   ",
+    "X........X  ",
+    "X.........X ",
+    "X......XXXXX",
+    "X...X..X    ",
+    "X..XX..X    ",
+    "X.X  X..X   ",
+    "XX   X..X   ",
+    "X     X..X  ",
+    "      X..X  ",
+    "       XX   ",
+};
+
 static void mark_all(struct tb_view *v) {
     v->stale_all[0] = v->stale_all[1] = true;
 }
@@ -18,6 +43,10 @@ int tb_view_open(struct tb_view *v, const struct tb_view_config *cfg,
     memset(v, 0, sizeof(*v));
     v->width = cfg->width;
     v->height = cfg->height;
+    v->scale = cfg->dpi >= 144 ? (cfg->dpi + 48) / 96 : 1;
+    v->ptr_x = v->ptr_y = -1;
+    v->ptr_drawn_x[0] = v->ptr_drawn_x[1] = -1;
+    v->ptr_drawn_y[0] = v->ptr_drawn_y[1] = -1;
     mark_all(v);
 
     const char *path = tam_vte_font_find(cfg->font_path);
@@ -95,6 +124,30 @@ void tb_view_ask(struct tb_view *v, const char *question) {
     }
 }
 
+void tb_view_pointer(struct tb_view *v, int x, int y) {
+    bool here = x >= 0 && y >= 0;
+    v->ptr_x = here ? x : -1;
+    v->ptr_y = here ? y : -1;
+}
+
+static bool pointer_moved(const struct tb_view *v, int index) {
+    return v->ptr_x != v->ptr_drawn_x[index] ||
+        v->ptr_y != v->ptr_drawn_y[index];
+}
+
+static bool covers(const struct tb_view *v, int top, int y0, int y1) {
+    return top >= 0 && top < y1 && top + ARROW_H * v->scale > y0;
+}
+
+/* Must the lines from y0 to y1 be drawn again because the pointer left them
+ * or came to them? */
+static bool pointer_dirty(const struct tb_view *v, int index, int y0,
+    int y1) {
+    return pointer_moved(v, index) &&
+        (covers(v, v->ptr_drawn_y[index], y0, y1) ||
+            covers(v, v->ptr_y, y0, y1));
+}
+
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]) {
     if (memcmp(v->note, note, sizeof(v->note)) != 0) {
@@ -127,10 +180,11 @@ static bool row_stale(const struct tb_view *v, int index, int y) {
 bool tb_view_stale(struct tb_view *v, int index) {
     struct tb_console *c = v->console;
     if (c == NULL) {
-        return v->stale_all[index];
+        return v->stale_all[index] || pointer_moved(v, index);
     }
     tb_console_sync(c);
-    if (v->stale_all[index] || c->all_serial > v->drawn[index] ||
+    if (v->stale_all[index] || pointer_moved(v, index) ||
+        c->all_serial > v->drawn[index] ||
         (v->footer_h > 0 && c->footer_serial > v->drawn[index])) {
         return true;
     }
@@ -142,14 +196,32 @@ bool tb_view_stale(struct tb_view *v, int index) {
     return false;
 }
 
+/* The part of the pointer on one line of the display. */
+static void draw_pointer_line(const struct tb_view *v, uint32_t *line,
+    int y) {
+    if (v->ptr_x < 0 || y < v->ptr_y || y >= v->ptr_y + ARROW_H * v->scale) {
+        return;
+    }
+    const char *row = arrow[(y - v->ptr_y) / v->scale];
+    for (int i = 0; i < ARROW_W * v->scale && v->ptr_x + i < v->width; i++) {
+        char dot = row[i / v->scale];
+        if (dot != ' ') {
+            line[v->ptr_x + i] = dot == 'X' ? 0xff000000u : 0xffffffffu;
+        }
+    }
+}
+
 /* The display's memory is slow to read, so rows are finished in the strip
- * and then copied out whole. */
+ * and then copied out whole. The pointer is written over them on the way, so
+ * whatever is drawn again keeps it. */
 static void copy_out(const struct tb_view *v, uint8_t *map, size_t pitch,
     int y, int rows) {
     size_t line = (size_t)v->width * sizeof(*v->strip);
     for (int i = 0; i < rows && y + i < v->height; i++) {
         memcpy(map + (size_t)(y + i) * pitch,
             v->strip + (size_t)i * (size_t)v->width, line);
+        draw_pointer_line(v, (uint32_t *)(void *)(map +
+            (size_t)(y + i) * pitch), y + i);
     }
 }
 
@@ -210,7 +282,8 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
 
 /* The note, centered, over an empty display already filled. It is laid out
  * on a screen of its own, so it looks like any other text. */
-static void draw_note(struct tb_view *v, uint8_t *map, size_t pitch) {
+static void draw_note(struct tb_view *v, int index, bool all, uint8_t *map,
+    size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     int cell_h = v->font.cell_h;
     struct tam_vte_term t;
@@ -229,6 +302,10 @@ static void draw_note(struct tb_view *v, uint8_t *map, size_t pitch) {
     int top = (v->height - TB_VIEW_NOTE_LINES * cell_h) / 2;
     top = top < 0 ? 0 : top;
     for (int y = 0; y < TB_VIEW_NOTE_LINES; y++) {
+        int at = top + y * cell_h;
+        if (!all && !pointer_dirty(v, index, at, at + cell_h)) {
+            continue;
+        }
         tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
             y, false, NULL, NULL);
         copy_out(v, map, pitch, top + y * cell_h, cell_h);
@@ -236,43 +313,77 @@ static void draw_note(struct tb_view *v, uint8_t *map, size_t pitch) {
     tam_vte_term_free(&t);
 }
 
-void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
-    struct tb_console *c = v->console;
-    if (c == NULL) {
-        struct tam_vte_palette pal;
-        tam_vte_palette_default(&pal);
+/* An empty display: all of it, or what the pointer left and came to. */
+static void draw_empty(struct tb_view *v, int index, uint8_t *map,
+    size_t pitch) {
+    bool all = v->stale_all[index];
+    struct tam_vte_palette pal;
+    tam_vte_palette_default(&pal);
+    if (all) {
         fill(v, pal.bg, map, pitch, 0, v->height);
-        if (v->note[0][0] != '\0') {
-            draw_note(v, map, pitch);
+    } else {
+        int tops[2] = {v->ptr_drawn_y[index], v->ptr_y};
+        for (int i = 0; i < 2; i++) {
+            if (tops[i] >= 0) {
+                int end = tops[i] + ARROW_H * v->scale;
+                fill(v, pal.bg, map, pitch, tops[i],
+                    end < v->height ? end : v->height);
+            }
         }
-        draw_status(v, map, pitch);
-        v->stale_all[index] = false;
-        return;
     }
+    if (v->note[0][0] != '\0') {
+        draw_note(v, index, all, map, pitch);
+    }
+    if (all || pointer_dirty(v, index, 0, v->status_h)) {
+        draw_status(v, map, pitch);
+    }
+}
+
+static void draw_console(struct tb_view *v, int index, uint8_t *map,
+    size_t pitch) {
+    struct tb_console *c = v->console;
     tb_console_sync(c);
     struct tam_vte_term *t = &c->term;
     bool all = v->stale_all[index] || c->all_serial > v->drawn[index];
     int cell_h = v->font.cell_h;
     int grid_top = v->status_h + v->pad;
     int grid_end = grid_top + t->rows * cell_h;
-    if (all) {
+    int foot_top = v->height - v->footer_h;
+    if (all || pointer_dirty(v, index, 0, v->status_h)) {
         draw_status(v, map, pitch);
+    }
+    if (all || pointer_dirty(v, index, v->status_h, grid_top)) {
         fill(v, t->pal.bg, map, pitch, v->status_h, grid_top);
-        fill(v, t->pal.bg, map, pitch, grid_end, v->height - v->footer_h);
+    }
+    if (all || pointer_dirty(v, index, grid_end, foot_top)) {
+        fill(v, t->pal.bg, map, pitch, grid_end, foot_top);
     }
     for (int y = 0; y < t->rows; y++) {
-        if (all || row_stale(v, index, y)) {
+        int at = grid_top + y * cell_h;
+        if (all || row_stale(v, index, y) ||
+            pointer_dirty(v, index, at, at + cell_h)) {
             tam_vte_render_row(t, &v->font, &t->pal, v->strip, v->width,
                 v->pad, y, v->focused, NULL, NULL);
-            copy_out(v, map, pitch, grid_top + y * cell_h, cell_h);
+            copy_out(v, map, pitch, at, cell_h);
         }
     }
-    if (v->footer_h > 0 && (all || c->footer_serial > v->drawn[index])) {
+    if (v->footer_h > 0 && (all || c->footer_serial > v->drawn[index] ||
+            pointer_dirty(v, index, foot_top, v->height))) {
         tam_vte_render_footer(&v->font, &t->pal, v->strip, v->width,
             v->footer_h, v->pad, t->footer_left, t->footer_right,
             v->focused);
-        copy_out(v, map, pitch, v->height - v->footer_h, v->footer_h);
+        copy_out(v, map, pitch, foot_top, v->footer_h);
     }
     v->drawn[index] = c->serial;
+}
+
+void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
+    if (v->console == NULL) {
+        draw_empty(v, index, map, pitch);
+    } else {
+        draw_console(v, index, map, pitch);
+    }
+    v->ptr_drawn_x[index] = v->ptr_x;
+    v->ptr_drawn_y[index] = v->ptr_y;
     v->stale_all[index] = false;
 }

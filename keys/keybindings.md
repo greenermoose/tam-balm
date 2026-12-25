@@ -25,8 +25,17 @@ for the mouse. Otherwise `PgUp` and `PgDn` go to the program.
 | `PgUp` and `PgDn`, with or without `Shift` | Scroll the terminal with the keyboard back and forward by half a screen | 0.0.8 |
 | Mouse wheel | The same, three lines a notch | 0.0.8 |
 
-The wheel wakes a blank display, and does nothing else. Moving the mouse
-does nothing.
+## The mouse
+
+| What you do | What happens | Since |
+| --- | --- | --- |
+| Move it | An arrow shows and crosses between displays, left to right | 0.1.1 |
+| Left click | The keyboard moves to the display under the arrow | 0.1.1 |
+| Type | The arrow hides until the mouse moves or clicks again | 0.1.1 |
+
+Moving the arrow onto a blank display wakes it. The wheel scrolls the
+terminal with the keyboard, not the one under the arrow. On a blank
+display, a click or a turn of the wheel only wakes it.
 
 Any key wakes a blank display that has the keyboard, and does nothing
 else; the `tam-balm` keys above still do their own job.

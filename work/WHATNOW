@@ -3,12 +3,14 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W10
+Updated: 2026-12-24, with W11
 
 
 STATE
 
-  0.1.0 on dev, public at github.com/greenermoose/tam-balm (dev only).
+  0.1.1 on dev adds a mouse pointer and click to focus (W11). Fred has
+  not tried it, and it is not installed.
+  0.1.0 is on dev, public at github.com/greenermoose/tam-balm (dev only).
   0.0.9, the same code, is installed in ~/.local/bin on bosgame; 0.0.8
   and 0.0.7 are kept there as tam-balm-0.0.8 and tam-balm-0.0.7.
   0.1.0 is done: Fred tried 0.0.9 on three displays, "All works" (W10).
@@ -22,16 +24,17 @@ STATE
   running (W4). An empty display says what keys to
   use (W5), after Fred typed exit and took the blank display for a hang.
   make test, make sanitize and make test-vm pass: 5.1 MB
-  with one display, 6.1 MB with three, no idle wake-ups.
+  with one display, 6.2 MB with three, no idle wake-ups.
   In the virtual machine the three-display checks read the kernel's
   state, not the picture.
 
 
 NEXT
 
-  1. The rest of the mouse (0.2.0, plans/P01-console.md): a pointer and
-     click to focus first, then selection, the status line's click, and
-     mouse reports to programs.
+  1. The rest of the mouse (0.2.0, plans/P01-console.md): selection
+     first, then the status line's click and mouse reports to programs.
+     Touchpad tapping is off (libinput's default); decide it before
+     0.5.0.
 
 
 WAITING FOR FRED
