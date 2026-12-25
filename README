@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.1.2:
+  Version 0.1.3:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -36,8 +36,8 @@ WHAT IT DOES
     or PgUp and PgDn. The status line says how far back you are, and
     typing returns to the bottom. A full-screen program, or one that asks
     for the mouse, keeps PgUp and PgDn and gets no wheel yet.
-  - Shows a mouse pointer. A left click moves the keyboard to the
-    display clicked.
+  - Shows a mouse pointer. The keyboard goes with it when it crosses to
+    another display, and a left click brings it to the display clicked.
   - Drag to mark text, double click for a word, triple click for a line;
     letting go copies it. Middle click or Ctrl+Shift+V pastes it into any
     of the terminals. In a full-screen program, or one that asks for the

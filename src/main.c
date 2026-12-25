@@ -682,13 +682,23 @@ static void pointed(struct app *a, int index) {
 }
 
 static void drag(struct app *a);
+static void follow(struct app *a, uint32_t was);
+
+/* The display the pointer is on, before it moves. */
+static uint32_t under(struct app *a, const struct tb_pointer_area *row,
+    size_t count) {
+    (void)tb_pointer_place(&a->pointer, row, count, a->desk.focus);
+    return a->pointer.id;
+}
 
 static void on_motion(void *ctx, double dx, double dy) {
     struct app *a = ctx;
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
+    uint32_t was = under(a, row, count);
     pointed(a, tb_pointer_move(&a->pointer, row, count, a->desk.focus, dx,
         dy));
+    follow(a, was);
     drag(a);
 }
 
@@ -696,7 +706,9 @@ static void on_jump(void *ctx, double fx, double fy) {
     struct app *a = ctx;
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
+    uint32_t was = under(a, row, count);
     pointed(a, tb_pointer_jump(&a->pointer, row, count, fx, fy));
+    follow(a, was);
     drag(a);
 }
 
@@ -706,6 +718,23 @@ static size_t desk_index(const struct app *a, uint32_t id) {
         i++;
     }
     return i;
+}
+
+/* The keyboard goes with the pointer when it crosses to another display.
+ * Only then: the keys that move the keyboard are not undone by a nudge of
+ * the mouse. While marking text it stays, until the button goes up. */
+static void follow(struct app *a, uint32_t was) {
+    if (a->marking != NULL || a->pointer.id == was) {
+        return;
+    }
+    size_t at = desk_index(a, a->pointer.id);
+    if (at == a->desk.count || at == a->desk.focus) {
+        return;
+    }
+    /* A held key must not go on repeating into another terminal. */
+    stop_repeat(a);
+    tb_desk_focus_on(&a->desk, at);
+    request_draw(a);
 }
 
 /* Follow the mouse while the left button marks text. */
@@ -769,6 +798,7 @@ static void release(struct app *a) {
     }
     char *text = tb_console_release(a->marking);
     a->marking = NULL;
+    follow(a, a->marking_id);
     if (text != NULL) {
         free(a->copied);
         a->copied = text;
@@ -1027,7 +1057,8 @@ static void usage(FILE *out) {
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
-        "      A left click moves the keyboard to the display clicked.\n"
+        "      The keyboard goes with the pointer to another display, and a left\n"
+        "      click brings it to the display clicked.\n"
         "      Drag to copy text; double click copies a word, triple click a\n"
         "      line. Middle click or Ctrl+Shift+V pastes. In a program that\n"
         "      uses the whole screen or the mouse, hold Shift to mark.\n"

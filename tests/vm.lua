@@ -537,20 +537,29 @@ local function check_three()
     end
     ok("Meta+period goes round three terminals")
 
-    local function click(dx)
+    local function click(dx, only_move)
         for _ = 1, 30 do
             monitor("mouse_move " .. dx .. " 0")
         end
         run("sleep 0.2")
-        monitor("mouse_button 1")
-        monitor("mouse_button 0")
-        run("sleep 0.2")
+        if not only_move then
+            monitor("mouse_button 1")
+            monitor("mouse_button 0")
+            run("sleep 0.2")
+        end
         run("rm -f /tmp/tty")
         type_text("tty > /tmp/tty\n")
         wait_for("the terminal's name", "test -s /tmp/tty")
         return ttys[run("cat /tmp/tty")]
     end
     wait_for("a mouse", "grep -qi mouse /proc/bus/input/devices")
+    assert(click(-200, true) == 1, "the keyboard did not go left with it")
+    assert(click(200, true) == 3, "the keyboard did not go right with it")
+    ok("the keyboard goes with the pointer to another display")
+    -- Keys move the keyboard away; a click where the pointer is brings it
+    -- back.
+    key("meta_l-dot")
+    assert(click(200) == 3, "a click did not bring the keyboard back")
     assert(click(-200) == 1, "a click on the left did not move the keyboard")
     assert(click(200) == 3, "a click on the right did not move the keyboard")
     assert(click(-200) == 1, "a click did not move the keyboard back")

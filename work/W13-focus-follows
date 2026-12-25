@@ -1,0 +1,29 @@
+W13 THE KEYBOARD FOLLOWS THE POINTER (0.1.3)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W12
+
+GUIDANCE
+
+  "make it so moving the mouse to another display automatically moves
+  focus along with the pointer"
+
+DONE
+
+  - Crossing to another display moves the keyboard there (follow() in
+    src/main.c). Moving within a display does not, so Meta+comma and
+    Meta+period hold. While text is being marked it waits for the button
+    to go up. Key repeat stops on the way.
+  - The VM check moves across three displays with no click. make test,
+    make sanitize and make test-vm pass.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  Not installed. Next in the mouse work is the status line's click and
+  mouse reports to programs.

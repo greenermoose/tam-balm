@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.1.2` (branch `dev`)
+- **Current version:** `0.1.3` (branch `dev`)
 - **Progress:** 0.1.0, every display, is done: Fred tried 0.0.9 on three
   displays on 2026-12-24. The mouse (0.2.0) has scrolling back, a
   pointer, click to focus, and copy and paste.
@@ -34,7 +34,7 @@ Fred decided these on 2026-12-24:
 | --- | --- | --- |
 | **0.0.1** | One display, one shell, keyboard, VT switching | Done (2026-12-24) |
 | **0.1.0** | Every display: focus, workspaces, Set, Mirror and separate modes, unplugging, blanking | Done (2026-12-24) |
-| **0.2.0** | Mouse, selection and scrollback | Started: scrollback (0.0.8), pointer and click (0.1.1), copy and paste (0.1.2) |
+| **0.2.0** | Mouse, selection and scrollback | Started: scrollback (0.0.8), pointer and click (0.1.1), copy and paste (0.1.2), focus follows the pointer (0.1.3) |
 | **0.3.0** | Hand the displays to `tam-desktop` and back; PrtSc; `pkexec` prompts | Planned |
 | **0.4.0** | Start at login, with Fred's approval, a rollback point and an undo script | Planned |
 | **0.5.0** | `slowhp`, `toughbook` and Alpine | Planned |

@@ -61,6 +61,8 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   terminals share; middle click and Ctrl+Shift+V paste. Shift marks in a
   program that has the whole screen or asks for the mouse. There is no
   clipboard shared with the desktop.
+  Done in 0.1.3: the keyboard goes with the pointer when it crosses to
+  another display (Fred, 2026-12-24), not while text is being marked.
 - **0.3.0, handoff.** `tam-desktop` runs only on a real VT, so `tam-balm`
   releases the displays, starts it, and returns with its shells intact.
 - **0.4.0, at login.** For Fred's user only. Closing the last terminal
