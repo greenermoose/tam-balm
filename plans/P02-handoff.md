@@ -1,6 +1,6 @@
 # P02: To the desktop and back
 
-- **Status:** in progress, at 0.2.1. Every slice still to do can start now.
+- **Status:** in progress, at 0.2.2. Every slice still to do can start now.
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
 - **Versions:** 0.2.1 to 0.3.0, and `tam-stem` 0.3.19.
@@ -28,7 +28,7 @@ From a plain text login nothing changes: `TAM_BALM_SOCKET` is not set.
 
 ## Slices
 
-One slice for each session. Take the first that is ready. 0.2.3 and 0.2.4
+One slice for each session. Take the first that is ready. 0.2.4 and 0.2.5
 depend on nothing here; if one lands early, it takes the next free version
 and the rows in ROADMAP.md are renumbered in the same commit.
 
@@ -40,7 +40,7 @@ and the rows in ROADMAP.md are renumbered in the same commit.
   `tests/vm.lua`.
 - **Work:** `SIGUSR1` makes `tam-balm` give everything back with
   `tb_seat_close()`; a second one takes it again with `tb_seat_open()`.
-  The signal is only for the test, and 0.2.2 removes it.
+  The signal is only for the test, and 0.2.3 removes it.
 - **Traps:**
   - A new `tb_card` counts its generations from the start, so
     `tb_desk_set_displays()` may take a new display for the old one and
@@ -61,7 +61,14 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 - **Done when:** those pass, and twenty handoffs in a row leave the same
   number of open files and the same memory.
 
-### 0.2.2: The socket, and running the desktop
+### 0.2.2: Click and hover on the workspace numbers
+
+- **Status:** done, 2026-12-25. Asked for by Fred; not part of the handoff.
+  The planned slices after it moved up one version.
+- **Work:** a left click on a workspace's number in the status line shows it,
+  as `Meta+<number>` does. The number under the pointer is drawn lighter.
+
+### 0.2.3: The socket, and running the desktop
 
 - **Needs:** 0.2.1.
 - **Files:** `src/handoff.c`, `src/main.c`, `src/console.c` for the
@@ -94,7 +101,7 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 
 ### tam-stem 0.3.19: `tam-desktop` asks tam-balm
 
-- **Needs:** 0.2.2 on `dev`. Work in the `tam-stem` repository.
+- **Needs:** 0.2.3 on `dev`. Work in the `tam-stem` repository.
 - **Files:** `src/desktop/session/console.lua`,
   `tests/test_console_desktop.lua`, `src/desktop/session/desktop` for the
   help text.
@@ -107,7 +114,7 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 - **Done when:** its tests pass, and `make test-vm` here passes with the
   real `tam-desktop` and a stand-in `tam-pane-session`.
 
-### 0.2.3: PrtSc
+### 0.2.4: PrtSc
 
 - **Files:** new `src/shot.c`, `src/keys.c`, `src/keyboard.c`, a unit test,
   README.
@@ -122,7 +129,7 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 - **Done when:** a unit test reads the PNG back, pixel for pixel, and the
   VM's file matches QEMU's own picture of the screen.
 
-### 0.2.4: Passwords for `pkexec`
+### 0.2.5: Passwords for `pkexec`
 
 - **Files:** `tests/vm.lua`, `tests/vm/setup.sh`; code only if it fails.
 - **Work:** find out what already works. `pkexec` and `pkttyagent` ask on

@@ -128,3 +128,7 @@ way to the display, and each of the two buffers remembers where it has
 it. Moving redraws only the rows the arrow left and came to. The card's
 cursor plane would cost less, but `libtam-kms` drives only the primary
 plane.
+
+The status line is drawn with the pointer's place in hand, so the
+workspace number under it is highlighted with no state of its own: any
+move on to or off the line draws the line again.

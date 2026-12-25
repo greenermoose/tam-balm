@@ -198,16 +198,31 @@ bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row) {
     return inside;
 }
 
-bool tb_view_on_mode(const struct tb_view *v, int x, int y) {
-    if (v->mode == NULL || v->ask[0] != '\0' || y < 0 || y >= v->status_h ||
-        x < v->pad) {
-        return false;
+/* The column of the status line at pixel x, y; -1 when that is not on it, or
+ * a question is there instead. draw_status() lays the line out: three
+ * columns a workspace, two spaces, the mode. */
+static int status_col(const struct tb_view *v, int x, int y) {
+    if (v->ask[0] != '\0' || y < 0 || y >= v->status_h || x < v->pad) {
+        return -1;
     }
-    /* As draw_status() lays it out: three columns a workspace, then two. */
-    int first = 3 * (int)v->workspaces + 2;
     int col = (x - v->pad) / v->font.cell_w;
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
-    return col >= first && col < first + (int)strlen(v->mode) && col < cols;
+    return col < cols ? col : -1;
+}
+
+unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y) {
+    int col = status_col(v, x, y);
+    return col >= 0 && col < 3 * (int)v->workspaces ? (unsigned)col / 3 + 1
+        : 0;
+}
+
+bool tb_view_on_mode(const struct tb_view *v, int x, int y) {
+    int col = status_col(v, x, y);
+    if (v->mode == NULL || col < 0) {
+        return false;
+    }
+    int first = 3 * (int)v->workspaces + 2;
+    return col >= first && col < first + (int)strlen(v->mode);
 }
 
 static bool row_stale(const struct tb_view *v, int index, int y) {
@@ -285,8 +300,9 @@ static void say(struct tam_vte_term *t, const char *format, ...) {
     }
 }
 
-/* The workspaces, the one shown standing out, the mode, and how far back a
- * scrolled screen is; or the question. */
+/* The workspaces, the one shown standing out and the one under the pointer
+ * lighter, the mode, and how far back a scrolled screen is; or the
+ * question. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     struct tam_vte_term t;
@@ -299,8 +315,12 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
         say(&t, "\033[30;43m\033[2K %s", v->ask);
     } else {
         say(&t, "\033[100m\033[2K"); /* the whole row gray */
+        /* Moving the pointer on or off the line draws it again. */
+        unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
         for (unsigned i = 1; i <= v->workspaces; i++) {
-            say(&t, "%s %u \033[27m", i == v->workspace ? "\033[7m" : "", i);
+            const char *look = i == v->workspace ? "\033[7m"
+                : i == over ? "\033[97;48;5;243m" : "";
+            say(&t, "%s %u \033[27;39;100m", look, i);
         }
         if (v->mode != NULL) {
             say(&t, "  %s", v->mode);

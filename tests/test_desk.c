@@ -83,6 +83,31 @@ static void check_pointer(struct tb_view *v) {
     CHECK(!tb_view_stale(v, 1));
 }
 
+/* The number under the pointer stands out, and only while it is there. */
+static void check_hover(struct tb_view *v) {
+    static uint32_t plain[480 * 300], over[480 * 300];
+    size_t pitch = 480 * sizeof(plain[0]);
+    /* The second number's left edge, which the arrow at the right of the
+     * same number does not cover. */
+    int left = v->pad + 3 * v->font.cell_w, y = v->status_h / 2;
+    int x = left + 2 * v->font.cell_w;
+    CHECK(tb_view_on_workspace(v, left, y) == 2);
+    CHECK(tb_view_on_workspace(v, left - 1, y) == 1);
+    CHECK(tb_view_on_workspace(v, left, v->status_h) == 0);
+    CHECK(tb_view_on_workspace(v,
+        v->pad + 3 * (int)v->workspaces * v->font.cell_w, y) == 0);
+    v->stale_all[0] = true;
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, plain, pitch);
+    memcpy(over, plain, sizeof(plain)); /* only what changes is drawn */
+    tb_view_pointer(v, x, y);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(over[left] != plain[left]);
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(memcmp(plain, over, sizeof(plain)) == 0);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -147,6 +172,7 @@ int main(void) {
     tb_desk_workspace(&d, 1);
     CHECK(shows(&d) == 123 && opened == 7);
     check_pointer(&d.view[2]); /* over a terminal too */
+    check_hover(&d.view[2]);
     tb_desk_focus_on(&d, 0);
     CHECK(tb_desk_focused(&d) == &d.term[0] && d.view[0].focused);
     tb_desk_focus_on(&d, 9);

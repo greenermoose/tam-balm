@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.1:
+  Version 0.2.2:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -27,7 +27,9 @@ WHAT IT DOES
     closed by unplugging one.
   - Meta+1 to 9 show a workspace (one terminal per display), Meta+Tab goes
     back, Meta+comma and Meta+period move the keyboard between displays.
-  - A status line on each display shows the workspaces and the mode.
+  - A status line on each display shows the workspaces and the mode. The
+    workspace number under the pointer is highlighted, and a left click
+    on it shows that workspace.
   - Meta+Shift+M changes between Set, Mirror and Separate, with tam-pane's
     rules, and the mode is remembered.
   - Blanks a display that has been left unused for five minutes. Each

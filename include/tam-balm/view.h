@@ -75,6 +75,9 @@ bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row);
 
 /* Is there anything to draw into buffer index (0 or 1)? */
 bool tb_view_stale(struct tb_view *v, int index);
+/* The workspace whose number in the status line is at pixel x, y of the
+ * display; 0 for none. The number under the pointer stands out. */
+unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y);
 /* Is pixel x, y of the display on the mode's name in the status line? */
 bool tb_view_on_mode(const struct tb_view *v, int x, int y);
 /* Bring buffer index up to date. map holds height rows of pitch bytes. */

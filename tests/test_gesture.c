@@ -200,6 +200,24 @@ static void check_blank(void) {
     app.seat.card.count = 0;
 }
 
+/* A click on a workspace's number shows it, as its key does, and leaves the
+ * keyboard on the display clicked. */
+static void check_workspace_click(void) {
+    const struct tb_view *v = &app.desk.view[LARGE];
+    for (unsigned number = 2; number >= 1; number--) {
+        /* The middle of the number, on the status line. */
+        go(LARGE, 3 * (int)number - 2, 0);
+        tb_gesture_motion(&app, 0, -v->font.cell_h);
+        CHECK(tb_view_on_workspace(v, (int)g->pointer.x,
+            (int)g->pointer.y) == number);
+        click(BTN_LEFT, true);
+        click(BTN_LEFT, false);
+        CHECK(tb_ws_selected(&app.desk.ws, SMALL) == number &&
+            tb_ws_selected(&app.desk.ws, LARGE) == number);
+        CHECK(app.desk.focus == LARGE && g->marking == NULL);
+    }
+}
+
 static void check_mode_click(void) {
     char dir[] = "/tmp/tam-balm-gesture-XXXXXX", path[96];
     CHECK(mkdtemp(dir) != NULL);
@@ -252,6 +270,7 @@ int main(void) {
     check_program();
     check_wheel();
     check_blank();
+    check_workspace_click();
     check_mode_click();
 
     tb_keyboard_stop_repeat(&app);

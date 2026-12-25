@@ -276,8 +276,8 @@ static void release(struct tb_app *a) {
 }
 
 /* A left click gives the keyboard to the display under the pointer, and
- * there changes the mode, goes to the program that asks for the mouse, or
- * starts marking text. A right click goes to such a program or pastes. The
+ * there chooses a workspace or changes the mode on the status line, goes to
+ * the program that asks for the mouse, or starts marking text. A right click goes to such a program or pastes. The
  * middle button only goes to one: many mice make it hard to press, so
  * nothing of ours depends on it. */
 void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
@@ -323,11 +323,19 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
         return;
     }
     if (button == BTN_LEFT && g->reporting == NULL &&
-        (size_t)index < a->desk.count &&
-        tb_view_on_mode(&a->desk.view[index], (int)g->pointer.x,
-            (int)g->pointer.y)) {
-        tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_MODE});
-        return;
+        (size_t)index < a->desk.count) {
+        const struct tb_view *v = &a->desk.view[index];
+        int x = (int)g->pointer.x, y = (int)g->pointer.y;
+        unsigned number = tb_view_on_workspace(v, x, y);
+        if (number != 0) {
+            tb_keyboard_run(a, (struct tb_action){
+                .kind = TB_ACTION_WORKSPACE, .arg = number});
+            return;
+        }
+        if (tb_view_on_mode(v, x, y)) {
+            tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_MODE});
+            return;
+        }
     }
     if (report_press(a, (size_t)index, which)) {
         return;

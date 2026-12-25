@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.2.1` (branch `dev`)
+- **Current version:** `0.2.2` (branch `dev`)
 - **Progress:** PH01 is done: every display (0.1.0) and the mouse (0.2.0).
   In PH02, to the desktop and back,
   the displays can be given back and taken again (0.2.1).
@@ -59,9 +59,10 @@ And on 2026-12-25:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.2.1** | Give the displays back and take them again, with the shells alive | Done (2026-12-25) |
-| **0.2.2** | A private socket, and running `tam-desktop` on the VT (needs 0.2.1; then `tam-stem` 0.3.19) | Planned |
-| **0.2.3** | PrtSc saves a picture | Planned |
-| **0.2.4** | `pkexec` passwords: test what works, fix what does not | Planned |
+| **0.2.2** | Click and hover on the workspace numbers in the status line | Done (2026-12-25) |
+| **0.2.3** | A private socket, and running `tam-desktop` on the VT (needs 0.2.1; then `tam-stem` 0.3.19) | Planned |
+| **0.2.4** | PrtSc saves a picture | Planned |
+| **0.2.5** | `pkexec` passwords: test what works, fix what does not | Planned |
 | **0.3.0** | Fred's trial, with the checks on real hardware | Planned |
 
 ### Phase PH03: Start at login (0.3.1 to 0.4.0) — [P03-login.md](plans/P03-login.md)

@@ -3,18 +3,19 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W16
+Updated: 2026-12-25, with W17
 
 
 STATE
 
-  0.2.1 on dev: tam-balm can give the displays, input devices and session
+  0.2.2 on dev: the workspace numbers in the status line highlight under
+  the pointer and take a click (W17). Since 0.2.1 tam-balm can give the displays, input devices and session
   back and take them again, with the same shells (W16). SIGUSR1 asks, for
-  the tests only; 0.2.2 removes it. Fred tried 0.1.8, which ended PH01.
+  the tests only; 0.2.3 removes it. Fred tried 0.1.8, which ended PH01.
   make test, make sanitize and make test-vm pass. In the virtual machine it
   uses 5.2 MB with one display and 6.3 MB with three, with no idle
   wake-ups. make test-vm takes about a minute and a half.
-  Installed on bosgame is 0.1.8, in ~/.local/bin, with older versions kept
+  Installed on bosgame is 0.2.2, in ~/.local/bin, with older versions kept
   beside it as tam-balm-<version>.
   To learn the code: arch/system.md, then arch/how-it-works.md and
   arch/data-structures.md.
@@ -22,17 +23,17 @@ STATE
 
 NEXT
 
-  1. 0.2.2, plans/P02-handoff.md: the private socket, and running
+  1. 0.2.3, plans/P02-handoff.md: the private socket, and running
      tam-desktop on the VT. It goes in tb_handoff (src/handoff.c).
      Then tam-stem 0.3.19.
-  2. Also ready, for another agent: 0.2.3 (PrtSc) and 0.2.4 (passwords) in
+  2. Also ready, for another agent: 0.2.4 (PrtSc) and 0.2.5 (passwords) in
      P02, and 0.4.1 (touchpads) in P04. Claim only the paths you change;
      src/keyboard.c and tests/vm.lua are shared.
 
 
 WAITING FOR FRED
 
-  Nothing.
+  0.2.2 is installed for him to try: hover over and click the numbers.
 
 
 WATCH OUT
