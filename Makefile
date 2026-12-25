@@ -40,7 +40,7 @@ LDLIBS = $(LIBTAMS) -linput -lm
 CORE_SRCS = src/session.c src/card.c src/input.c src/console.c src/keys.c \
 	src/workspace.c src/view.c src/desk.c src/order.c src/mode.c \
 	src/idle.c src/config.c src/pointer.c src/mouse.c src/app.c src/seat.c \
-	src/keyboard.c src/gesture.c
+	src/keyboard.c src/gesture.c src/handoff.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
 	$(B)/tests/test_input $(B)/tests/test_workspace \
@@ -91,8 +91,8 @@ test-vm:
 _test-vm:
 	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
 	@$(RUN_STAGE) "Virtual machine checks" sh -c '\
-		timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm one & one=$$!; \
-		timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm three; three=$$?; \
+		timeout 300 $(LUA) tests/vm.lua $(B)/tam-balm one & one=$$!; \
+		timeout 300 $(LUA) tests/vm.lua $(B)/tam-balm three; three=$$?; \
 		wait $$one && exit $$three'
 
 install:

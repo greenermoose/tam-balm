@@ -92,6 +92,8 @@ int tb_session_open(struct tb_session *s, tam_loop_t *loop,
         s->tam = NULL;
         return -1;
     }
+    /* The VT may have changed while we were asking for control. */
+    after_blocking_call(s);
     return 0;
 }
 

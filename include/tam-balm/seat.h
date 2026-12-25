@@ -31,6 +31,7 @@ struct tb_seat {
     int uevent_fd;        /* displays plugged in and out, from the kernel */
     bool have_session, have_card, have_input;
     bool waiting_for_card;
+    bool returning;       /* we have the session, and wait for the VT */
     int blank_timer;      /* for the next display due to blank */
 };
 
@@ -41,6 +42,11 @@ void tb_seat_init(struct tb_seat *s);
 int tb_seat_open(struct tb_app *a, char *err, size_t errlen);
 /* Give everything back. The kernel's console and keyboard return. */
 void tb_seat_close(struct tb_app *a);
+
+/* After tb_seat_close(), with the terminals running: take the session again
+ * and, as soon as our VT is in front, the rest, and show it. No display need
+ * be plugged in. Ends the program when that fails. */
+void tb_seat_reopen(struct tb_app *a);
 
 /* Draw every display and light it. Ends the program when that fails: the
  * shell on the text console is better than a dark screen. */

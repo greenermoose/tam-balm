@@ -16,6 +16,7 @@
 #include "tam-balm/order.h"
 
 static void light(struct tb_app *a, bool fatal);
+static void return_to_screen(struct tb_app *a);
 static bool on_blank_due(void *data);
 
 static uint64_t now_ms(void) {
@@ -223,6 +224,10 @@ static void on_active(void *ctx, bool active) {
         tb_keyboard_leave(a);
         return;
     }
+    if (s->returning) {
+        return_to_screen(a);
+        return;
+    }
     tb_card_resume(&s->card);
     (void)resync(a);
     /* Coming back to this VT is using every display. */
@@ -266,7 +271,9 @@ static void on_card(int fd, unsigned mask, void *data) {
     (void)tam_kms_dispatch_events(fd, on_flip, a, &count, &err);
 }
 
-static int open_card(struct tb_app *a, char *err, size_t errlen) {
+/* The first card with a display to show things on; with any, one with none
+ * will do when no card has one. */
+static int open_card(struct tb_app *a, bool any, char *err, size_t errlen) {
     struct tb_seat *s = &a->seat;
     struct tb_order order;
     load_order(&order);
@@ -278,8 +285,12 @@ static int open_card(struct tb_app *a, char *err, size_t errlen) {
         snprintf(err, errlen, "no graphics card found");
         return -1;
     }
-    /* The first card with a display to show things on. */
-    for (size_t i = 0; i < count && i < 8; i++) {
+    size_t cards = count < 8 ? count : 8;
+    /* Counted on through a handoff, so that the desk never takes a new
+     * display's buffers for ones it has drawn. */
+    uint32_t generation = s->card.generation;
+    for (size_t n = 0; n < (any ? 2 * cards : cards); n++) {
+        size_t i = n % cards;
         int fd = tb_session_take(&s->session, gpus[i].path);
         if (fd < 0) {
             snprintf(err, errlen, "cannot open %.63s: %.100s",
@@ -293,9 +304,11 @@ static int open_card(struct tb_app *a, char *err, size_t errlen) {
             snprintf(err, errlen, "no display is connected");
         }
         bool changed;
-        if (tb_card_init(&s->card, fd, NULL, NULL, err, errlen) == 0 &&
-            tb_card_sync(&s->card, s->only, &order, &changed, err,
-                errlen) == 0 && s->card.count > 0) {
+        bool opened = tb_card_init(&s->card, fd, NULL, NULL, err,
+            errlen) == 0;
+        s->card.generation = generation;
+        if (opened && tb_card_sync(&s->card, s->only, &order, &changed, err,
+                errlen) == 0 && (s->card.count > 0 || n >= cards)) {
             s->card_fd = fd;
             s->card_major = gpus[i].major;
             s->card_minor = gpus[i].minor;
@@ -313,7 +326,7 @@ void tb_seat_init(struct tb_seat *s) {
     s->card_fd = s->uevent_fd = s->input.uevent_fd = -1;
 }
 
-int tb_seat_open(struct tb_app *a, char *err, size_t errlen) {
+static int open_session(struct tb_app *a, char *err, size_t errlen) {
     struct tb_seat *s = &a->seat;
     static const struct tb_session_events events = {
         .active = on_active, .resumed = on_resumed, .lost = on_lost,
@@ -322,15 +335,19 @@ int tb_seat_open(struct tb_app *a, char *err, size_t errlen) {
         return -1;
     }
     s->have_session = true;
-    if (!s->session.active) {
-        snprintf(err, errlen, "this VT is not the one on screen");
-        return -1;
-    }
+    return 0;
+}
+
+/* Take everything the session lends. With again, the terminals are already
+ * running, so no display is needed to go on. */
+static int take_devices(struct tb_app *a, bool again, char *err,
+    size_t errlen) {
+    struct tb_seat *s = &a->seat;
     /* Listen before looking, so a display plugged in between is not missed.
      * Without this there is no hotplug, but what is plugged in works. */
     struct tam_kms_error kerr;
     s->uevent_fd = tam_kms_uevent_open(&kerr);
-    if (open_card(a, err, errlen) < 0) {
+    if (open_card(a, again, err, errlen) < 0) {
         return -1;
     }
     if (place_displays(a, err, errlen) < 0) {
@@ -364,6 +381,45 @@ int tb_seat_open(struct tb_app *a, char *err, size_t errlen) {
     return 0;
 }
 
+int tb_seat_open(struct tb_app *a, char *err, size_t errlen) {
+    if (open_session(a, err, errlen) < 0) {
+        return -1;
+    }
+    if (!a->seat.session.active) {
+        snprintf(err, errlen, "this VT is not the one on screen");
+        return -1;
+    }
+    return take_devices(a, false, err, errlen);
+}
+
+/* The second half of taking the seat again, once our VT is in front. */
+static void return_to_screen(struct tb_app *a) {
+    struct tb_seat *s = &a->seat;
+    s->returning = false;
+    char err[512] = "out of memory";
+    if (take_devices(a, true, err, sizeof(err)) < 0) {
+        fprintf(stderr, "tam-balm: %s\n", err);
+        tb_app_end(a, 1);
+        return;
+    }
+    tb_input_set_leds(&s->input, a->keyboard.kbd.caps, a->keyboard.kbd.num);
+    tb_seat_show(a);
+}
+
+void tb_seat_reopen(struct tb_app *a) {
+    struct tb_seat *s = &a->seat;
+    char err[512] = "out of memory";
+    if (open_session(a, err, sizeof(err)) < 0) {
+        fprintf(stderr, "tam-balm: %s\n", err);
+        tb_app_end(a, 1);
+        return;
+    }
+    s->returning = true;
+    if (s->session.active) {
+        return_to_screen(a);
+    }
+}
+
 void tb_seat_close(struct tb_app *a) {
     struct tb_seat *s = &a->seat;
     stop_blanking(a);
@@ -388,4 +444,7 @@ void tb_seat_close(struct tb_app *a) {
         tb_session_close(&s->session);
         s->have_session = false;
     }
+    s->session.active = false;
+    s->waiting_for_card = false;
+    s->returning = false;
 }

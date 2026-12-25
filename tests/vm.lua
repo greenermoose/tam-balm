@@ -138,7 +138,7 @@ local function start(kernel, displays)
     machine = {}
     sh("cd " .. DIR .. " && rm -f mon.in mon.out ser.in ser.out && " ..
         "mkfifo mon.in mon.out ser.in ser.out")
-    sh(table.concat({ "timeout 150 qemu-system-x86_64 -enable-kvm -cpu host",
+    sh(table.concat({ "timeout 280 qemu-system-x86_64 -enable-kvm -cpu host",
         -- Without VMware's mouse port the mouse is one with a wheel.
         "-machine pc,vmport=off",
         "-m 1024 -smp 2 -nodefaults -no-reboot -display none -nic none",
@@ -207,7 +207,8 @@ end
 local NAMES = { [" "] = "spc", ["\n"] = "ret", ["/"] = "slash",
     ["."] = "dot", ["-"] = "minus", [">"] = "shift-dot",
     [";"] = "semicolon", ["$"] = "shift-4", ["_"] = "shift-minus", ["?"] = "shift-slash",
-    ["'"] = "apostrophe", ["|"] = "shift-backslash" }
+    ["'"] = "apostrophe", ["|"] = "shift-backslash",
+    ["&"] = "shift-7" }
 
 local function type_text(text)
     for char in text:gmatch(".") do
@@ -259,6 +260,11 @@ local function settled(name)
     end)
 end
 
+local function key(name)
+    monitor("sendkey " .. name .. " 10")
+    run("sleep 0.2")
+end
+
 -- The checks ------------------------------------------------------------
 
 local function ok(text)
@@ -296,6 +302,120 @@ local function blank_after(seconds)
     run("mkdir -p /home/tam/.config/tam-balm && printf '[display]\\n" ..
         "blank_after = " .. seconds .. "\\n' > " ..
         "/home/tam/.config/tam-balm/tam-balm.ini")
+end
+
+-- SIGUSR1 gives everything back, and the next one takes it again. Signals
+-- that arrive together count once, so each waits for the one before.
+local function holds(pid, what)
+    return "ls -l /proc/" .. pid .. "/fd | grep -q " .. what
+end
+
+local function give(pid)
+    run("kill -USR1 " .. pid)
+    wait_for("tam-balm to let go", "! " .. holds(pid, "'/dev/dri\\|/dev/input'"))
+end
+
+local function take(pid)
+    run("kill -USR1 " .. pid)
+    wait_for("tam-balm to take over again", holds(pid, "/dev/input/event"))
+end
+
+local function files_and_memory(pid)
+    local files = run("ls /proc/" .. pid .. "/fd | wc -l")
+    local pss = run("awk '/^Pss:/{print $2}' /proc/" .. pid ..
+        "/smaps_rollup")
+    return tonumber(files), tonumber(pss)
+end
+
+local function check_handoff()
+    write(DIR .. "/share/later.sh", "clear\n" ..
+        "until test -e /tmp/go; do sleep 0.1; done\n" ..
+        "echo written meanwhile\ntouch /tmp/said\n")
+    -- In the background, so that the login shell can be used meanwhile.
+    start_balm("tam-balm &")
+    local pid = run("pgrep -x tam-balm")
+    run("rm -f /tmp/go /tmp/said")
+    type_text("sh /share/later.sh\n")
+    local waiting = settled("waiting")
+    local shells_before = run("pgrep -P " .. pid)
+
+    give(pid)
+    wait_for_picture("the text console", "text", function(picture)
+        return not ours(picture)
+    end)
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    run("touch /tmp/go")
+    wait_for("the program to write", "test -e /tmp/said")
+    run("rm -f /tmp/back")
+    type_text("touch /tmp/back\n")
+    wait_for("the login shell to hear the keyboard", "test -e /tmp/back")
+    ok("a handoff gives the text console back")
+
+    type_text("tam-balm\n")
+    wait_for("a second tam-balm", "test $(pgrep -c -x tam-balm) = 2")
+    wait_for_picture("the second one's screen", "second", ours)
+    key("meta_l-q")
+    wait_for("the second one to end", "test $(pgrep -c -x tam-balm) = 1")
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    ok("meanwhile the session is free for another")
+
+    take(pid)
+    local back = settled("back")
+    assert(ours(back) and back ~= waiting,
+        "what was written meanwhile is not shown")
+    assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
+    ok("then the same shell is back, with what it wrote")
+
+    local led = "cat /sys/class/leds/*capslock/brightness | grep -qx 1"
+    key("caps_lock")
+    wait_for("the Caps Lock light", led)
+    give(pid)
+    take(pid)
+    wait_for("the Caps Lock light after a handoff", led)
+    key("caps_lock")
+    ok("Caps Lock keeps its light")
+
+    give(pid)
+    wait_for("the kernel's keyboard",
+        "kbd_mode -C /dev/tty1 | grep -qi unicode")
+    monitor("sendkey ctrl-alt-f2")
+    wait_for("VT 2", "test $(fgconsole) = 2")
+    run("kill -USR1 " .. pid)
+    run("sleep 1")
+    assert(run("pgrep -x tam-balm") == pid, "ended on another VT")
+    assert(select(2, run(holds(pid, "/dev/input"))) ~= 0,
+        "took the keyboard from another VT")
+    monitor("sendkey ctrl-alt-f1")
+    wait_for("tam-balm to take over", holds(pid, "/dev/input/event"))
+    assert(settled("returned") == back, "not the same picture")
+    ok("asked from another VT, it waits for its own")
+
+    give(pid)
+    take(pid)
+    local files, pss = files_and_memory(pid)
+    for _ = 1, 20 do
+        give(pid)
+        take(pid)
+    end
+    local files_after, pss_after = files_and_memory(pid)
+    print(("vm %s: 20 handoffs: %d to %d files, %d to %d kB"):format(MACHINE,
+        files, files_after, pss, pss_after))
+    assert(files_after == files, "a handoff leaks files")
+    assert(pss_after - pss < 256, "a handoff leaks memory")
+    ok("twenty handoffs leave as many files open, and as much memory")
+
+    run("sleep 1")
+    local usage = "sed 's/.*) //' /proc/" .. pid ..
+        "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. pid .. "/status"
+    local before = run(usage)
+    run("sleep 5")
+    assert(before == run(usage), "not idle after handoffs")
+    ok("and no wake-ups afterwards")
+
+    run("pkill -TERM -x tam-balm")
+    expect_text_console("and returns to the login shell")
 end
 
 local function check_all()
@@ -546,6 +666,8 @@ local function check_all()
     run("pkill -TERM -x tam-balm")
     expect_text_console("and returns to the login shell")
     run("rm /home/tam/.config/tam-balm/tam-balm.ini")
+
+    check_handoff()
 end
 
 -- Three displays --------------------------------------------------------
@@ -576,11 +698,6 @@ local function make_mouse_program()
     write(DIR .. "/share/mouse.sh", table.concat({ "stty raw -echo",
         "printf '\\033[?1002h\\033[?1006h'", "cat > /tmp/mouse",
         "printf '\\033[?1002l\\033[?1006l'", "stty sane" }, "\n") .. "\n")
-end
-
-local function key(name)
-    monitor("sendkey " .. name .. " 10")
-    run("sleep 0.2")
 end
 
 -- The size of the terminal that has the keyboard.
@@ -671,6 +788,24 @@ local function check_three()
     shells(pid, 6)
     ok("Meta+2 starts three more and Meta+Tab goes back")
 
+    local function where()
+        run("rm -f /tmp/tty")
+        type_text("tty > /tmp/tty\n")
+        wait_for("the terminal's name", "test -s /tmp/tty")
+        return run("cat /tmp/tty")
+    end
+    key("meta_l-dot")
+    key("meta_l-2")
+    local at, children = where(), run("pgrep -P " .. pid)
+    give(pid)
+    take(pid)
+    wait_for_lit(3, "three lit displays after a handoff")
+    assert(where() == at, "a handoff moved the keyboard or the workspace")
+    assert(run("pgrep -P " .. pid) == children, "the shells changed")
+    ok("a handoff keeps the workspaces, the focus and the shells")
+    key("meta_l-tab")
+    key("meta_l-comma")
+
     monitor("sendkey ctrl-alt-f2")
     wait_for("VT 2", "test $(fgconsole) = 2")
     monitor("sendkey ctrl-alt-f1")
@@ -710,6 +845,25 @@ local function check_three()
     wait_for_lit(3, "three lit displays after none")
     hear("after having no display")
     ok("unplugging every display keeps the programs running")
+
+    give(pid)
+    plug(0, false)
+    take(pid)
+    wait_for_lit(2, "two lit displays after a handoff")
+    shells(pid, 6)
+    hear("after a display left during a handoff")
+    give(pid)
+    plug(1, false)
+    plug(2, false)
+    take(pid)
+    shells(pid, 6)
+    for n = 0, 2 do
+        plug(n, true)
+    end
+    wait_for_lit(3, "three lit displays after a handoff to none")
+    hear("after a handoff to no display")
+    shells(pid, 6)
+    ok("displays may leave during a handoff, even all of them")
 
     key("meta_l-q")
     shells(pid, 5)

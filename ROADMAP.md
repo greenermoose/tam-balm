@@ -3,9 +3,10 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.2.0` (branch `dev`)
+- **Current version:** `0.2.1` (branch `dev`)
 - **Progress:** PH01 is done: every display (0.1.0) and the mouse (0.2.0).
-  Next is PH02, to the desktop and back.
+  In PH02, to the desktop and back,
+  the displays can be given back and taken again (0.2.1).
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -17,7 +18,7 @@ displays and gives each program a full-screen terminal.
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.0.1 to 0.2.0 | A text console on every display, with a mouse | [P01-console.md](plans/P01-console.md) | Done (2026-12-25) |
-| **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | Planned |
+| **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | In progress |
 | **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | Planned |
 | **PH04** | 0.4.1 to 0.5.0 | Laptops and Alpine | [P04-machines.md](plans/P04-machines.md) | Planned |
 
@@ -57,7 +58,7 @@ And on 2026-12-25:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.1** | Give the displays back and take them again, with the shells alive | Planned |
+| **0.2.1** | Give the displays back and take them again, with the shells alive | Done (2026-12-25) |
 | **0.2.2** | A private socket, and running `tam-desktop` on the VT (needs 0.2.1; then `tam-stem` 0.3.19) | Planned |
 | **0.2.3** | PrtSc saves a picture | Planned |
 | **0.2.4** | `pkexec` passwords: test what works, fix what does not | Planned |

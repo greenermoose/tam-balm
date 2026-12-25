@@ -4,7 +4,7 @@ What is outside the program is in [system.md](system.md).
 
 ## The parts
 
-`src/main.c` reads the options, starts and ends. In between, four files
+`src/main.c` reads the options, starts and ends. In between, five files
 share one `struct tb_app`:
 
 - `src/seat.c` takes the session, the card, the displays and the input
@@ -13,6 +13,8 @@ share one `struct tb_app`:
   or the program's.
 - `src/gesture.c` does the same for the mouse.
 - `src/app.c` draws, and listens to the terminals' programs.
+- `src/handoff.c` gives the seat back and takes it again while the
+  terminals run on. For now only `SIGUSR1` asks, for the tests.
 
 The other files know nothing of them or of the event loop, except
 `session.c` and `input.c`, which listen on it for their own devices.

@@ -12,6 +12,7 @@
 
 #include "tam-balm/app.h"
 #include "tam-balm/config.h"
+#include "tam-balm/handoff.h"
 #include "tam-balm/mode.h"
 
 #if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 37
@@ -28,6 +29,11 @@ struct options {
 
 static void on_signal(int signo, void *data) {
     tb_app_end(data, 128 + signo);
+}
+
+static void on_handoff(int signo, void *data) {
+    (void)signo;
+    tb_handoff_toggle(data);
 }
 
 /* Full path of a command in $PATH, or NULL. The caller frees it. */
@@ -216,11 +222,13 @@ int main(int argc, char **argv) {
     char err[512] = "out of memory";
     /* Blocked here, delivered through the loop, so we always clean up. */
     static const int signals[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
+    /* SIGUSR1 gives the displays back or takes them: for the tests only. */
     sigset_t set;
     sigemptyset(&set);
     for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); i++) {
         sigaddset(&set, signals[i]);
     }
+    sigaddset(&set, SIGUSR1);
     sigset_t before;
     sigprocmask(SIG_BLOCK, &set, &before);
     signal(SIGPIPE, SIG_IGN);
@@ -230,6 +238,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; ok && i < sizeof(signals) / sizeof(signals[0]); i++) {
         ok = tam_loop_add_signal(app.loop, signals[i], on_signal, &app) == 0;
     }
+    ok = ok && tam_loop_add_signal(app.loop, SIGUSR1, on_handoff, &app) == 0;
     if (ok && start(&app, err, sizeof(err)) == 0) {
         if (tam_loop_run(app.loop) < 0) {
             snprintf(err, sizeof(err), "event loop: %s", strerror(errno));

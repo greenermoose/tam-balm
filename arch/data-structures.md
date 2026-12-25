@@ -74,5 +74,13 @@ back.
   and the copied text.
 - `tb_seat_close()` gives back the devices, the displays and the session.
   It does not touch a console.
+
+## Away from the screen
+
+`handoff.c` calls `tb_seat_close()` while the terminals run on, and
+`tb_seat_reopen()` later. With `have_session` false nothing is held. With
+`returning` true only the session is, until our VT comes to the front.
+The card's count of generations outlives both, so that the desk never
+takes new buffers for drawn ones.
 - Paths and copied text returned by a function are the caller's to free;
   the headers say so for each.

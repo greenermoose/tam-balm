@@ -1,7 +1,6 @@
 # P02: To the desktop and back
 
-- **Status:** not started. Every slice below can start now except 0.2.2,
-  which needs 0.2.1.
+- **Status:** in progress, at 0.2.1. Every slice still to do can start now.
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
 - **Versions:** 0.2.1 to 0.3.0, and `tam-stem` 0.3.19.
@@ -35,8 +34,10 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 
 ### 0.2.1: Give the displays back and take them again
 
+- **Status:** done, 2026-12-25.
 - **Files:** `src/seat.c`, new `src/handoff.c` and
-  `include/tam-balm/handoff.h`, `src/main.c`, `tests/vm.lua`.
+  `include/tam-balm/handoff.h`, `src/main.c`, `src/session.c`, `Makefile`,
+  `tests/vm.lua`.
 - **Work:** `SIGUSR1` makes `tam-balm` give everything back with
   `tb_seat_close()`; a second one takes it again with `tb_seat_open()`.
   The signal is only for the test, and 0.2.2 removes it.
@@ -49,7 +50,9 @@ and the rows in ROADMAP.md are renumbered in the same commit.
   - `tb_seat_open()` fails when another VT is in front. That is right at
     the start and wrong here: the user may be elsewhere when the desktop
     ends. Take the session, then wait for the VT to come back.
-  - Displays may have been plugged in or out in between.
+  - Displays may have been plugged in or out in between. All of them may
+    be gone: then `tam-balm` takes the card all the same and waits.
+  - Opening the input devices again forgets the lock lights; set them.
 - **Tests:** in the VM, on one and three displays: the text console is back
   and answers; the shells keep their process ids; output written meanwhile
   is there afterwards; mode, workspaces and focus are the same. Then a

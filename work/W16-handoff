@@ -1,0 +1,30 @@
+W16 GIVE THE DISPLAYS BACK AND TAKE THEM AGAIN (0.2.1)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-balm." (a plan first, then "Start
+  the plan")
+
+DONE
+
+  - SIGUSR1 gives the seat back, the next one takes it again
+    (src/handoff.c, tb_seat_reopen). On another VT it takes the session
+    and waits. With no display plugged in it stays and waits for one.
+  - The card's generation count and the lock lights survive.
+  - tb_session_open now reads signals queued during the call.
+  - VM checks on one and three displays, with twenty handoffs in a row.
+    With the generation fault put back, the one-display check fails.
+  - make test, make sanitize, make test-vm pass.
+
+FAILED
+
+  - The first VM runs failed in the checks: type_text dropped "&", and
+    Ctrl+Alt+F2 was sent before the kernel's keyboard was back.
+
+HANDOFF
+
+  Next is 0.2.2 in plans/P02-handoff.md. Nothing installed.
