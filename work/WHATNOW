@@ -10,7 +10,8 @@ STATE
 
   0.1.4 on dev is the rest of the mouse: programs that ask for it get
   it, and a click on the mode in the status line changes it (W14). It is
-  installed in ~/.local/bin on bosgame, at Fred's request. In the virtual machine it uses 5.2 MB with one display.
+  installed in ~/.local/bin on bosgame, at Fred's request.
+  In the virtual machine it uses 5.2 MB with one display.
   0.1.3 moves the keyboard with the pointer to another display
   (W13).
   0.1.2 on dev copies and pastes with the mouse, and fixes a pointer in
