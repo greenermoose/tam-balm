@@ -14,7 +14,7 @@ STATE
   make test, make sanitize and make test-vm pass. In the virtual machine it
   uses 5.1 MB with one display and 6.2 MB with three, with no idle
   wake-ups. make test-vm takes about a minute.
-  Installed on bosgame is 0.1.7, in ~/.local/bin, with older versions kept
+  Installed on bosgame is 0.1.8, in ~/.local/bin, with older versions kept
   beside it as tam-balm-<version>.
   To learn the code: arch/system.md, then arch/how-it-works.md and
   arch/data-structures.md.
@@ -33,7 +33,7 @@ NEXT
 
 WAITING FOR FRED
 
-  "Install 0.1.8", then the trial in plans/P01-console.md: six things to
+  The trial of 0.1.8 in plans/P01-console.md: six things to
   try with the mouse.
 
 
