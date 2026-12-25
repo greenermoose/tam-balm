@@ -7,7 +7,8 @@ Continues: W13
 
 GUIDANCE
 
-  "Plan: do the next work slice of tam-balm", then "Start the plan".
+  "Plan: do the next work slice of tam-balm", then "Start the plan" and
+  "install 0.1.4".
 
 DONE
 
@@ -25,4 +26,4 @@ FAILED
 
 HANDOFF
 
-  Not installed. 0.2.0 is complete once Fred has tried it.
+  Installed on bosgame; 0.1.3 kept beside it. 0.2.0 is complete once Fred has tried it.
