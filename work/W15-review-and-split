@@ -1,4 +1,4 @@
-W15 REVIEW, SPLIT AND SLICES (0.1.5 to 0.1.8)
+W15 REVIEW, SPLIT AND SLICES (0.1.5 to 0.2.0)
 
 Date: 2026-12-25
 AI harness: Claude Code 2.1.358
@@ -31,6 +31,8 @@ DONE
   - 0.1.8: a right click pastes, and the middle button does nothing. It
     still goes to a program that asks for the mouse. Checked by
     test_gesture and in the virtual machine.
+  - 0.2.0: Fred tried 0.1.8, "Everything in the trial works." Only the
+    number changes.
 
 FAILED
 
@@ -42,5 +44,4 @@ FAILED
 HANDOFF
 
   0.1.8 is installed on bosgame at Fred's request; 0.1.7 kept beside it.
-  Fred's trial of the mouse on 0.1.8 makes it 0.2.0.
-  The next slice, 0.2.1, need not wait for it.
+  PH01 is done. The next slice is 0.2.1, in plans/P02-handoff.md.

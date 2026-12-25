@@ -8,11 +8,13 @@ Updated: 2026-12-25, with W15
 
 STATE
 
-  0.1.8 on dev: a text console on every display, with the mouse. A right
-  click pastes; the middle button is not used (Fred, 2026-12-25). The
-  review R1 is done and its findings are fixed (W15).
+  0.2.0 on dev: a text console on every display, with the mouse. Fred tried
+  0.1.8 on 2026-12-25, "Everything in the trial works"; 0.2.0 is the same
+  code with a new number, and ends PH01.
+  A right click pastes; the middle button is not used (Fred, 2026-12-25).
+  The review R1 is done and its findings are fixed (W15).
   make test, make sanitize and make test-vm pass. In the virtual machine it
-  uses 5.1 MB with one display and 6.2 MB with three, with no idle
+  uses 5.2 MB with one display and 6.3 MB with three, with no idle
   wake-ups. make test-vm takes about a minute.
   Installed on bosgame is 0.1.8, in ~/.local/bin, with older versions kept
   beside it as tam-balm-<version>.
@@ -22,19 +24,16 @@ STATE
 
 NEXT
 
-  1. When Fred has tried the mouse, mark 0.2.0 done: VERSION, README,
-     ROADMAP and P01.
-  2. 0.2.1, plans/P02-handoff.md: give the displays back and take them
-     again. It does not have to wait for the trial.
-  3. Also ready, for another agent: 0.2.3 (PrtSc) and 0.2.4 (passwords) in
+  1. 0.2.1, plans/P02-handoff.md: give the displays back and take them
+     again.
+  2. Also ready, for another agent: 0.2.3 (PrtSc) and 0.2.4 (passwords) in
      P02, and 0.4.1 (touchpads) in P04. Claim only the paths you change;
      src/keyboard.c and tests/vm.lua are shared.
 
 
 WAITING FOR FRED
 
-  The trial of 0.1.8 in plans/P01-console.md: six things to
-  try with the mouse.
+  Nothing.
 
 
 WATCH OUT

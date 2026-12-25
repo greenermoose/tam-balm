@@ -1,8 +1,8 @@
 # P01: The console
 
-- **Status:** 0.1.8. All of it is built; 0.2.0 waits for Fred's trial of
-  the mouse, below. Fred tried 0.0.1 on one 2560 x 1440 display (amdgpu)
-  and 0.0.9 on three displays on 2026-12-24: "All works".
+- **Status:** done, 2026-12-25, with 0.2.0. Fred tried 0.1.8 with the mouse:
+  "Everything in the trial works." Before that, 0.0.1 on one 2560 x 1440
+  display (amdgpu) and 0.0.9 on three displays on 2026-12-24: "All works".
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.2.0. What follows is in [P02](P02-handoff.md),
@@ -63,7 +63,7 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
 
 ## Fred's trial for 0.2.0
 
-One trial, of 0.1.8, with a real mouse and three displays. The virtual
+Done, 2026-12-25: all six work. One trial, of 0.1.8, with a real mouse and three displays. The virtual
 machine has checked that each of these works; Fred says whether it feels
 right.
 
