@@ -166,7 +166,8 @@ static void dispatch(struct tb_input *in) {
                 libinput_event_pointer_get_seat_button_count(button);
             if (held == (pressed ? 1u : 0u)) {
                 in->events->button(in->ctx,
-                    libinput_event_pointer_get_button(button), pressed);
+                    libinput_event_pointer_get_button(button), pressed,
+                    libinput_event_pointer_get_time(button));
             }
         }
         libinput_event_destroy(ev);

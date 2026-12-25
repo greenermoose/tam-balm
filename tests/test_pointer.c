@@ -42,5 +42,14 @@ int main(void) {
     CHECK(tb_pointer_jump(&p, three, 3, 0.5, 0) == 1);
     CHECK(p.x == 400 && p.y == 0);
     CHECK(tb_pointer_jump(&p, three, 3, 1, 1) == 2 && p.x == 479);
+    /* Clicks on one cell, soon after each other, count up to three. */
+    struct tb_clicks k = {0};
+    CHECK(tb_clicks_count(&k, 1000, 30, 4, 2) == 1);
+    CHECK(tb_clicks_count(&k, 1300, 30, 4, 2) == 2);
+    CHECK(tb_clicks_count(&k, 1600, 30, 4, 2) == 3);
+    CHECK(tb_clicks_count(&k, 1900, 30, 4, 2) == 1);
+    CHECK(tb_clicks_count(&k, 2400, 30, 4, 2) == 1); /* too late */
+    CHECK(tb_clicks_count(&k, 2500, 30, 5, 2) == 1); /* elsewhere */
+    CHECK(tb_clicks_count(&k, 2600, 31, 5, 2) == 1);
     CHECK_DONE("test_pointer");
 }

@@ -3,13 +3,15 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W11
+Updated: 2026-12-24, with W12
 
 
 STATE
 
-  0.1.1 on dev adds a mouse pointer and click to focus (W11). Fred has
-  not tried it, and it is not installed.
+  0.1.2 on dev copies and pastes with the mouse, and fixes a pointer in
+  0.1.1 that could stay on screen where it no longer was (W12). 0.1.1
+  added the pointer and click to focus (W11). Fred has tried neither,
+  and neither is installed.
   0.1.0 is on dev, public at github.com/greenermoose/tam-balm (dev only).
   0.0.9, the same code, is installed in ~/.local/bin on bosgame; 0.0.8
   and 0.0.7 are kept there as tam-balm-0.0.8 and tam-balm-0.0.7.
@@ -31,15 +33,15 @@ STATE
 
 NEXT
 
-  1. The rest of the mouse (0.2.0, plans/P01-console.md): selection
-     first, then the status line's click and mouse reports to programs.
-     Touchpad tapping is off (libinput's default); decide it before
-     0.5.0.
+  1. The rest of the mouse (0.2.0, plans/P01-console.md): the status
+     line's click, then mouse reports to programs (send_mouse in
+     tam-last shows the encoding). Touchpad tapping is off (libinput's
+     default); decide it before 0.5.0.
 
 
 WAITING FOR FRED
 
-  Nothing.
+  A trial of 0.1.2 with a real mouse, once he asks to install it.
 
 
 WATCH OUT
@@ -56,4 +58,6 @@ WATCH OUT
   - A monitor that drops and returns between two reads looks unchanged
     and is not set up again. Watch for one staying dark on real hardware.
   - make test-vm runs each machine under a 150 s limit; both together now
-    take about 185 s of the 360 s allowed.
+    take about 80 s of the 360 s allowed.
+  - type_text in tests/vm.lua drops any character it has no key name
+    for, without a word.

@@ -201,7 +201,8 @@ end
 
 local NAMES = { [" "] = "spc", ["\n"] = "ret", ["/"] = "slash",
     ["."] = "dot", ["-"] = "minus", [">"] = "shift-dot",
-    [";"] = "semicolon", ["$"] = "shift-4", ["_"] = "shift-minus", ["?"] = "shift-slash" }
+    [";"] = "semicolon", ["$"] = "shift-4", ["_"] = "shift-minus", ["?"] = "shift-slash",
+    ["'"] = "apostrophe", ["|"] = "shift-backslash" }
 
 local function type_text(text)
     for char in text:gmatch(".") do
@@ -346,6 +347,48 @@ local function check_all()
     wait_for_picture("typing to hide the pointer", "hidden",
         function(p) return p == plain end)
     ok("the pointer moves, leaves no trail, and typing hides it")
+
+    -- The same command on every line, so it does not matter which one the
+    -- mouse is on. The pointer keeps its height while it goes sideways.
+    local function sweep(dx)
+        for _ = 1, 30 do
+            monitor("mouse_move " .. dx .. " 0")
+        end
+        run("sleep 0.2")
+    end
+    local function button(state)
+        monitor("mouse_button " .. state)
+        run("sleep 0.2")
+    end
+    local function fill_screen()
+        run("rm -f /tmp/pasted")
+        type_text("clear; yes 'touch /tmp/pasted' | head -n 99\n")
+        run("sleep 1")
+    end
+    local function pasted(what)
+        monitor("sendkey ret 10")
+        wait_for(what, "test -e /tmp/pasted")
+        ok(what)
+    end
+    fill_screen()
+    monitor("mouse_move 0 100") -- off the status line
+    sweep(-200)
+    button(1)
+    sweep(200)
+    button(0)
+    monitor("sendkey ctrl-shift-v 10")
+    pasted("a drag copies and Ctrl+Shift+V pastes")
+
+    fill_screen()
+    sweep(-200)
+    for _ = 1, 3 do
+        monitor("mouse_button 1")
+        monitor("mouse_button 0")
+    end
+    run("sleep 0.2")
+    button(4)
+    button(0)
+    pasted("a triple click copies a line and a middle click pastes")
 
     local picture = screenshot("typed")
     for round = 1, 5 do

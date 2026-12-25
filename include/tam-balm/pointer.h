@@ -32,4 +32,17 @@ int tb_pointer_move(struct tb_pointer *p,
 int tb_pointer_jump(struct tb_pointer *p,
     const struct tb_pointer_area *areas, size_t count, double fx, double fy);
 
+/* Double and triple clicks. */
+#define TB_CLICK_MS 400 /* as in tam-last */
+
+struct tb_clicks {
+    uint32_t time, id;
+    int col, row, count;
+};
+
+/* A click at time, in milliseconds, on a cell of the display id. Returns 1,
+ * 2 or 3, going round, as it follows others on the same cell. */
+int tb_clicks_count(struct tb_clicks *k, uint32_t time, uint32_t id, int col,
+    int row);
+
 #endif

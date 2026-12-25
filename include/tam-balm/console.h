@@ -10,6 +10,7 @@
 
 #include <tam_vte_keys.h>
 #include <tam_vte_pty.h>
+#include <tam_vte_select.h>
 #include <tam_vte_term.h>
 
 struct tb_console_config {
@@ -32,6 +33,13 @@ struct tb_console {
     int wheel_rest;     /* wheel movement not yet worth a line */
     bool footer_fitted; /* term.footer_on when the size was last chosen */
     bool closed;        /* the program closed its terminal */
+    /* The text marked with the mouse, shown on every display that shows
+     * this terminal, and where the button went down, in lines from the
+     * oldest one kept. */
+    struct tam_vte_sel sel;
+    char *sel_text;     /* what was under it, to notice it changing */
+    int press_x, press_y;
+    bool pressed;       /* the button is still down */
 };
 
 int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
@@ -60,6 +68,26 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
  * the user. Scrolls three lines a notch, unless the program has the whole
  * screen or asks for the mouse. Returns true when the screen changed. */
 bool tb_console_wheel(struct tb_console *c, int v120);
+
+/* The left button went down on the cell at column x of row y, both on the
+ * screen. A word or a line is marked at once; characters only when the mouse
+ * reaches another cell, so that a click marks nothing. Returns true when the
+ * screen changed. */
+bool tb_console_press(struct tb_console *c, int x, int y,
+    enum tam_vte_sel_kind kind);
+/* The mouse is now over that cell, the button still down. Returns as above. */
+bool tb_console_drag(struct tb_console *c, int x, int y);
+/* The button went up. Returns the marked text, which the caller frees, or
+ * NULL when nothing is marked. */
+char *tb_console_release(struct tb_console *c);
+/* Take the mark away. Returns true when there was one. */
+bool tb_console_unmark(struct tb_console *c);
+/* May the mouse mark text without Shift? Not while the program has the whole
+ * screen or asks for the mouse. */
+bool tb_console_markable(const struct tb_console *c);
+
+/* Give the program text as pasted. Returns true when the screen changed. */
+bool tb_console_paste(struct tb_console *c, const char *text);
 
 /* Number the changes made since the last call. */
 void tb_console_sync(struct tb_console *c);

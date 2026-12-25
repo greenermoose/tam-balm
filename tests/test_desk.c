@@ -71,6 +71,16 @@ static void check_pointer(struct tb_view *v) {
     CHECK(tb_view_stale(v, 0));
     tb_view_draw(v, 0, pointed, pitch);
     CHECK(memcmp(plain, pointed, sizeof(plain)) == 0);
+
+    /* The pointer goes back to where the hidden buffer still has it. That
+     * buffer must be shown all the same. */
+    tb_view_draw(v, 1, pointed, pitch);
+    tb_view_pointer(v, 2, 2);
+    tb_view_draw(v, 0, pointed, pitch);
+    tb_view_pointer(v, -1, -1);
+    CHECK(tb_view_stale(v, 1));
+    tb_view_draw(v, 1, pointed, pitch);
+    CHECK(!tb_view_stale(v, 1));
 }
 
 int main(void) {

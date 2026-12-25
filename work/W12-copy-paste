@@ -1,0 +1,33 @@
+W12 COPY AND PASTE WITH THE MOUSE (0.1.2)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W11
+
+GUIDANCE
+
+  "Plan: do the next work slice of tam-balm". Then: "Start the plan".
+
+DONE
+
+  - Drag, double and triple click mark and copy; middle click and
+    Ctrl+Shift+V paste (src/console.c, src/main.c), with libtam's
+    selection. A mark goes when the text under it changes.
+  - Fixed in 0.1.1: when the pointer returned to where the hidden buffer
+    already had it, nothing was shown and the old pointer stayed
+    (src/view.c, tests/test_desk.c).
+  - Unit tests, and VM checks of drag and paste and of triple click and
+    middle click. make test, make sanitize and make test-vm pass.
+
+FAILED
+
+  - make test-vm failed at "no trail behind the pointer", with 0.1.1
+    too, though W11 saw it pass: the fault above depends on timing.
+  - A press in the margin left of the text started no mark; the VM check
+    found it, and the margins now belong to their rows.
+
+HANDOFF
+
+  Not installed and not tried on real displays. Next in the mouse work is
+  the status line's click and mouse reports to programs.

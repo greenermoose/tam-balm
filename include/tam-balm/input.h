@@ -24,8 +24,10 @@ typedef void (*tb_input_wheel_fn)(void *ctx, int v120);
 typedef void (*tb_input_motion_fn)(void *ctx, double dx, double dy);
 /* A tablet or touch screen says where: fractions from its top left. */
 typedef void (*tb_input_jump_fn)(void *ctx, double fx, double fy);
-/* A mouse button, numbered as in linux/input-event-codes.h. */
-typedef void (*tb_input_button_fn)(void *ctx, uint32_t button, bool pressed);
+/* A mouse button, numbered as in linux/input-event-codes.h, and when, in
+ * milliseconds. */
+typedef void (*tb_input_button_fn)(void *ctx, uint32_t button, bool pressed,
+    uint32_t time);
 
 struct tb_input_events {
     tb_input_key_fn key;

@@ -83,3 +83,15 @@ int tb_pointer_jump(struct tb_pointer *p,
     p->shown = true;
     return put(p, areas, count, fx * total, (1 - fy) * tallest);
 }
+
+int tb_clicks_count(struct tb_clicks *k, uint32_t time, uint32_t id, int col,
+    int row) {
+    bool again = k->count > 0 && time - k->time <= TB_CLICK_MS &&
+        id == k->id && col == k->col && row == k->row;
+    k->count = again ? k->count % 3 + 1 : 1;
+    k->time = time;
+    k->id = id;
+    k->col = col;
+    k->row = row;
+    return k->count;
+}

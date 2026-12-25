@@ -200,6 +200,76 @@ int main(void) {
     tb_console_close(&c);
     CHECK(waitpid(-1, &status, 0) > 0);
 
+    /* Marking with the mouse. */
+    char *const words[] = {"/bin/sh", "-c", "stty -echo; "
+        "printf 'alpha beta\\ngamma\\n'; read a; printf '\\033[H\\033[2K"
+        "other\\033[4;1H'; read b; printf '\\033[?2004hgo\\n'; "
+        "exec cat -v", NULL};
+    cfg.argv = words;
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    CHECK(wait_for(&c, "gamma"));
+    tb_view_attach(&v, &c);
+    tb_view_draw(&v, 0, map[0], PITCH);
+
+    /* Pixels to cells, with the nearest cell outside the terminal. */
+    int col = -1, row = -1;
+    CHECK(tb_view_cell(&v, v.pad + v.font.cell_w * 2,
+        v.status_h + v.pad + v.font.cell_h, &col, &row));
+    CHECK(col == 2 && row == 1);
+    CHECK(!tb_view_cell(&v, 0, 0, &col, &row) && col == 0 && row == 0);
+    CHECK(tb_view_cell(&v, 0, v.status_h + v.pad, &col, &row) && col == 0);
+    CHECK(!tb_view_cell(&v, WIDTH - 1, HEIGHT - 1, &col, &row));
+    CHECK(col == c.term.cols - 1 && row == c.term.rows - 1);
+
+    /* A click marks nothing; dragging does, and it is drawn. */
+    CHECK(!tb_console_press(&c, 0, 0, TAM_VTE_SEL_CHAR));
+    CHECK(!tb_console_drag(&c, 0, 0));
+    CHECK(tb_console_release(&c) == NULL && !c.sel.active);
+    CHECK(!tb_console_press(&c, 6, 0, TAM_VTE_SEL_CHAR));
+    CHECK(tb_console_drag(&c, 2, 1) && tb_view_stale(&v, 0));
+    tb_view_draw(&v, 0, map[1], PITCH);
+    CHECK(!same_picture(map[0], map[1]));
+    char *text = tb_console_release(&c);
+    CHECK(text != NULL && strcmp(text, "beta\ngam") == 0);
+    free(text);
+    CHECK(!tb_console_drag(&c, 4, 1)); /* the button is up */
+    CHECK(tb_console_unmark(&c) && tb_view_stale(&v, 0));
+    tb_view_draw(&v, 0, map[1], PITCH);
+    CHECK(same_picture(map[0], map[1]));
+
+    /* A word and a line. */
+    CHECK(tb_console_press(&c, 7, 0, TAM_VTE_SEL_WORD));
+    text = tb_console_release(&c);
+    CHECK(text != NULL && strcmp(text, "beta") == 0);
+    free(text);
+    CHECK(tb_console_press(&c, 7, 0, TAM_VTE_SEL_LINE));
+    text = tb_console_release(&c);
+    CHECK(text != NULL && strcmp(text, "alpha beta") == 0);
+    free(text);
+
+    /* Writing over the marked text takes the mark away. */
+    CHECK(c.sel.active);
+    type(&c, TAM_VTE_KEY_LEFTSHIFT);
+    CHECK(c.sel.active); /* Shift alone is not typing */
+    CHECK(tam_vte_pty_queue(&c.pty, "\n", 1) == 0);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "other") && !c.sel.active);
+
+    /* Typing does too. */
+    CHECK(tb_console_press(&c, 0, 0, TAM_VTE_SEL_WORD));
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(!c.sel.active);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "go"));
+
+    /* Pasted text is put in brackets it cannot close. */
+    (void)tb_console_paste(&c, "one\033[201~two\n");
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "^[[200~one [201~two"));
+    tb_view_attach(&v, NULL);
+    tb_console_close(&c);
+    CHECK(waitpid(-1, &status, 0) > 0);
+
     cfg.argv = forever;
 
     /* A second, smaller display: the terminal takes the size both can hold,

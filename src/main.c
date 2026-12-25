@@ -64,6 +64,10 @@ struct app {
     struct tb_input input;
     struct tb_desk desk;
     struct tb_pointer pointer;
+    struct tb_clicks clicks;
+    struct tb_console *marking; /* the left button is down on it */
+    uint32_t marking_id;        /* the display it went down on */
+    char *copied;               /* what was last marked, or NULL */
     struct slot slots[TB_WS_TERMINALS];
     struct tam_vte_kbd kbd;
     bool have_session, have_card, have_input;
@@ -195,6 +199,9 @@ static void on_opened(void *ctx, size_t index) {
  * that it is reaped. */
 static void close_terminal(struct app *a, size_t index, int status) {
     stop_sync(&a->slots[index]);
+    if (a->marking == &a->desk.term[index]) {
+        a->marking = NULL;
+    }
     tam_loop_unwatch(a->loop, a->desk.term[index].pty.master);
     if (tb_desk_close(&a->desk, index) == 0) {
         a->exit_status = status;
@@ -429,6 +436,7 @@ static void on_active(void *ctx, bool active) {
         tb_card_pause(&a->card);
         tb_desk_ask(&a->desk, false); /* not to be answered later */
         a->pointer.shown = false;
+        a->marking = NULL; /* we will not hear the button go up */
         stop_repeat(a);
         stop_blanking(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
@@ -520,6 +528,23 @@ static void save_mode(const struct app *a) {
     free(path);
 }
 
+/* Put what was last marked into the terminal with the keyboard. */
+static void paste(struct app *a) {
+    /* As with a key, waking the display is all it does. */
+    bool blank = a->desk.focus < a->card.count &&
+        a->card.outputs[a->desk.focus].blank;
+    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (blank || c == NULL || c->closed || a->desk.asking ||
+        a->copied == NULL) {
+        return;
+    }
+    if (tb_console_paste(c, a->copied)) {
+        request_draw(a);
+    }
+    flush_console(a, c);
+}
+
 static void run_action(struct app *a, struct tb_action action) {
     /* What the action changes, the user is looking at. */
     struct tb_console *was[TB_WS_MAX_OUTPUTS];
@@ -558,6 +583,9 @@ static void run_action(struct app *a, struct tb_action action) {
     case TB_ACTION_QUIT:
         tb_desk_ask(&a->desk, true);
         break;
+    case TB_ACTION_PASTE:
+        paste(a);
+        return;
     case TB_ACTION_NONE:
         break;
     }
@@ -653,12 +681,15 @@ static void pointed(struct app *a, int index) {
     request_draw(a);
 }
 
+static void drag(struct app *a);
+
 static void on_motion(void *ctx, double dx, double dy) {
     struct app *a = ctx;
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
     pointed(a, tb_pointer_move(&a->pointer, row, count, a->desk.focus, dx,
         dy));
+    drag(a);
 }
 
 static void on_jump(void *ctx, double fx, double fy) {
@@ -666,14 +697,95 @@ static void on_jump(void *ctx, double fx, double fy) {
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
     pointed(a, tb_pointer_jump(&a->pointer, row, count, fx, fy));
+    drag(a);
 }
 
-/* A left click gives the keyboard to the display under the pointer. */
-static void on_button(void *ctx, uint32_t button, bool pressed) {
+static size_t desk_index(const struct app *a, uint32_t id) {
+    size_t i = 0;
+    while (i < a->desk.count && a->desk.id[i] != id) {
+        i++;
+    }
+    return i;
+}
+
+/* Follow the mouse while the left button marks text. */
+static void drag(struct app *a) {
+    struct tb_console *c = a->marking;
+    if (c == NULL) {
+        return;
+    }
+    size_t from = desk_index(a, a->marking_id);
+    size_t at = desk_index(a, a->pointer.id);
+    /* The display went, or shows something else now. */
+    if (from == a->desk.count || at == a->desk.count ||
+        a->desk.view[from].console != c) {
+        return;
+    }
+    int x = (int)a->pointer.x, y = (int)a->pointer.y;
+    struct tb_view *v = &a->desk.view[at];
+    if (v->console != c) {
+        /* Past the side it left by. */
+        v = &a->desk.view[from];
+        x = at < from ? 0 : v->width - 1;
+    }
+    int col = 0, row = 0;
+    (void)tb_view_cell(v, x, y, &col, &row);
+    if (tb_console_drag(c, col, row)) {
+        request_draw(a);
+    }
+}
+
+/* The left button went down on the display at index. */
+static void press(struct app *a, size_t index, uint32_t time) {
+    struct tb_view *v = &a->desk.view[index];
+    struct tb_console *c = v->console;
+    int col, row;
+    if (!tb_view_cell(v, (int)a->pointer.x, (int)a->pointer.y, &col, &row)) {
+        return;
+    }
+    int clicks = tb_clicks_count(&a->clicks, time, a->desk.id[index], col,
+        row);
+    if (!tb_console_markable(c) &&
+        (tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT) == 0) {
+        if (tb_console_unmark(c)) {
+            request_draw(a);
+        }
+        return;
+    }
+    static const enum tam_vte_sel_kind kinds[] = {
+        TAM_VTE_SEL_CHAR, TAM_VTE_SEL_WORD, TAM_VTE_SEL_LINE,
+    };
+    a->marking = c;
+    a->marking_id = a->desk.id[index];
+    if (tb_console_press(c, col, row, kinds[clicks - 1])) {
+        request_draw(a);
+    }
+}
+
+/* The left button went up: keep what it marked. */
+static void release(struct app *a) {
+    if (a->marking == NULL) {
+        return;
+    }
+    char *text = tb_console_release(a->marking);
+    a->marking = NULL;
+    if (text != NULL) {
+        free(a->copied);
+        a->copied = text;
+    }
+}
+
+/* A left click gives the keyboard to the display under the pointer and
+ * starts marking text there; a middle click pastes. */
+static void on_button(void *ctx, uint32_t button, bool pressed,
+    uint32_t time) {
     struct app *a = ctx;
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
     if (!pressed) {
+        if (button == BTN_LEFT) {
+            release(a);
+        }
         return;
     }
     int index = tb_pointer_place(&a->pointer, row, count, a->desk.focus);
@@ -685,9 +797,19 @@ static void on_button(void *ctx, uint32_t button, bool pressed) {
     bool blank = (size_t)index < a->card.count &&
         a->card.outputs[index].blank;
     if (!blank && button == BTN_LEFT) {
+        /* A new click takes away any mark, wherever it was. */
+        for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+            if (a->desk.open[n] && tb_console_unmark(&a->desk.term[n])) {
+                request_draw(a);
+            }
+        }
         tb_desk_focus_on(&a->desk, (size_t)index);
+        press(a, (size_t)index, time);
     }
     pointed(a, index);
+    if (!blank && button == BTN_MIDDLE) {
+        paste(a);
+    }
 }
 
 /* The wheel scrolls the terminal with the keyboard, wherever the pointer
@@ -701,6 +823,8 @@ static void on_wheel(void *ctx, int v120) {
     /* As with a key, waking the display is all it does. */
     if (!blank && c != NULL && tb_console_wheel(c, v120)) {
         request_draw(a);
+        /* What is marked grows with what scrolls under the mouse. */
+        drag(a);
     }
 }
 
@@ -863,6 +987,7 @@ static void stop(struct app *a) {
         }
     }
     tb_desk_free(&a->desk);
+    free(a->copied);
     if (a->uevent_fd >= 0) {
         tam_loop_unwatch(a->loop, a->uevent_fd);
         close(a->uevent_fd);
@@ -903,6 +1028,9 @@ static void usage(FILE *out) {
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
         "      A left click moves the keyboard to the display clicked.\n"
+        "      Drag to copy text; double click copies a word, triple click a\n"
+        "      line. Middle click or Ctrl+Shift+V pastes. In a program that\n"
+        "      uses the whole screen or the mouse, hold Shift to mark.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"

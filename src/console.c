@@ -60,6 +60,7 @@ void tb_console_close(struct tb_console *c) {
         tam_vte_term_free(&c->term);
     }
     free(c->row_serial);
+    free(c->sel_text);
     memset(c, 0, sizeof(*c));
     c->pty.master = -1;
 }
@@ -73,6 +74,9 @@ void tb_console_resize(struct tb_console *c, int cols, int rows, int width,
         tam_vte_term_resize(&c->term, cols, rows) != 0) {
         return;
     }
+    /* Lines may have been cut differently. */
+    (void)tb_console_unmark(c);
+    c->pressed = false;
     c->all_serial = ++c->serial;
     tam_vte_pty_resize(&c->pty, cols, rows, width, height);
 }
@@ -87,6 +91,98 @@ static void drop_requests(struct tb_console *c) {
     if (c->term.notify.pending) {
         tam_vte_term_notify_clear(&c->term);
     }
+}
+
+static void redraw(struct tb_console *c) {
+    c->all_serial = ++c->serial;
+}
+
+bool tb_console_unmark(struct tb_console *c) {
+    bool was = c->sel.active;
+    tam_vte_sel_clear(&c->sel);
+    free(c->sel_text);
+    c->sel_text = NULL;
+    if (was) {
+        redraw(c);
+    }
+    return was;
+}
+
+/* Keep what is under the mark, to compare with after the program writes. */
+static void remember(struct tb_console *c) {
+    free(c->sel_text);
+    c->sel_text = tam_vte_sel_extract(&c->term, &c->sel, NULL);
+}
+
+/* A mark stays on lines that scroll away. When the text under it is no longer
+ * what was marked, because it was written over, the screen was cleared or the
+ * oldest lines were dropped, the mark would be wrong: take it away. */
+static void check_mark(struct tb_console *c) {
+    if (!c->sel.active) {
+        return;
+    }
+    char *now = tam_vte_sel_extract(&c->term, &c->sel, NULL);
+    if (now == NULL || c->sel_text == NULL || strcmp(now, c->sel_text) != 0) {
+        (void)tb_console_unmark(c);
+        c->pressed = false;
+    }
+    free(now);
+}
+
+/* The line, counted from the oldest kept, shown in row y of the screen. */
+static int line_of(const struct tb_console *c, int y) {
+    const struct tam_vte_term *t = &c->term;
+    return t->alt_screen ? y : t->sb_len - t->view_offset + y;
+}
+
+bool tb_console_press(struct tb_console *c, int x, int y,
+    enum tam_vte_sel_kind kind) {
+    bool changed = tb_console_unmark(c);
+    c->pressed = true;
+    c->press_x = x;
+    c->press_y = line_of(c, y);
+    if (kind != TAM_VTE_SEL_CHAR) {
+        tam_vte_sel_start(&c->sel, &c->term, x, c->press_y, kind);
+        remember(c);
+        redraw(c);
+        changed = true;
+    }
+    return changed;
+}
+
+bool tb_console_drag(struct tb_console *c, int x, int y) {
+    if (!c->pressed) {
+        return false;
+    }
+    int line = line_of(c, y);
+    if (!c->sel.active) {
+        if (x == c->press_x && line == c->press_y) {
+            return false;
+        }
+        tam_vte_sel_start(&c->sel, &c->term, c->press_x, c->press_y,
+            TAM_VTE_SEL_CHAR);
+    } else if (x == c->sel.bx && line == c->sel.by) {
+        return false;
+    }
+    tam_vte_sel_update(&c->sel, &c->term, x, line);
+    remember(c);
+    redraw(c);
+    return true;
+}
+
+char *tb_console_release(struct tb_console *c) {
+    if (!c->pressed) {
+        return NULL;
+    }
+    c->pressed = false;
+    tam_vte_sel_end(&c->sel);
+    size_t len = 0;
+    char *text = tam_vte_sel_extract(&c->term, &c->sel, &len);
+    if (len == 0) {
+        free(text);
+        return NULL;
+    }
+    return text;
 }
 
 bool tb_console_read(struct tb_console *c) {
@@ -104,6 +200,7 @@ bool tb_console_read(struct tb_console *c) {
                 c->term.reply_len = 0;
             }
             drop_requests(c);
+            check_mark(c);
         } else if (n < 0 && errno == EINTR) {
             continue;
         } else if (n < 0 && errno == EAGAIN) {
@@ -185,6 +282,37 @@ static bool scroll(struct tb_console *c, int lines) {
     return c->term.view_offset != was;
 }
 
+bool tb_console_markable(const struct tb_console *c) {
+    return can_scroll(c);
+}
+
+bool tb_console_paste(struct tb_console *c, const char *text) {
+    size_t len = strlen(text);
+    bool bracketed = c->term.bracketed_paste;
+    bool scrolled = c->term.view_offset != 0;
+    /* As in tam-last: nothing in the text may end the brackets early. */
+    char *safe = strdup(text);
+    if (safe == NULL || len == 0) {
+        free(safe);
+        return false;
+    }
+    for (size_t i = 0; bracketed && i < len; i++) {
+        if (safe[i] == '\033') {
+            safe[i] = ' ';
+        }
+    }
+    tam_vte_term_reset_view(&c->term);
+    if (bracketed) {
+        (void)tam_vte_pty_queue(&c->pty, "\033[200~", 6);
+    }
+    (void)tam_vte_pty_queue(&c->pty, safe, len);
+    if (bracketed) {
+        (void)tam_vte_pty_queue(&c->pty, "\033[201~", 6);
+    }
+    free(safe);
+    return scrolled;
+}
+
 bool tb_console_wheel(struct tb_console *c, int v120) {
     if (!can_scroll(c)) {
         c->wheel_rest = 0;
@@ -202,6 +330,7 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     struct tam_vte_key_modes modes = key_modes(c, kbd);
     unsigned mods = tam_vte_kbd_mods(kbd);
     bool scrolled = c->term.view_offset != 0;
+    bool marked = false;
     if ((code == TAM_VTE_KEY_PAGEUP || code == TAM_VTE_KEY_PAGEDOWN) &&
         (mods == 0 || mods == TAM_VTE_MOD_SHIFT) && can_scroll(c)) {
         /* Half a screen, as in tam-last. The release is ours too. */
@@ -216,9 +345,12 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     } else {
         if (!tam_vte_key_is_modifier(code)) {
             tam_vte_term_reset_view(&c->term);
+            /* Typing takes the mark away. */
+            marked = tb_console_unmark(c);
+            c->pressed = false;
         }
         if (ev == TAM_VTE_KEY_PRESS && compose_key(c, code, mods, &modes)) {
-            return scrolled;
+            return scrolled || marked;
         }
     }
     char seq[TAM_VTE_KEY_SEQ_MAX];
@@ -226,7 +358,7 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     if (n > 0) {
         (void)tam_vte_pty_queue(&c->pty, seq, n);
     }
-    return scrolled && c->term.view_offset == 0;
+    return marked || (scrolled && c->term.view_offset == 0);
 }
 
 void tb_console_sync(struct tb_console *c) {

@@ -45,6 +45,7 @@ int tb_view_open(struct tb_view *v, const struct tb_view_config *cfg,
     v->height = cfg->height;
     v->scale = cfg->dpi >= 144 ? (cfg->dpi + 48) / 96 : 1;
     v->ptr_x = v->ptr_y = -1;
+    v->ptr_shown_x = v->ptr_shown_y = -1;
     v->ptr_drawn_x[0] = v->ptr_drawn_x[1] = -1;
     v->ptr_drawn_y[0] = v->ptr_drawn_y[1] = -1;
     mark_all(v);
@@ -135,6 +136,13 @@ static bool pointer_moved(const struct tb_view *v, int index) {
         v->ptr_y != v->ptr_drawn_y[index];
 }
 
+/* Must this buffer go to the screen for the pointer's sake? It may have the
+ * pointer right already while the one on screen does not. */
+static bool pointer_stale(const struct tb_view *v, int index) {
+    return pointer_moved(v, index) || v->ptr_x != v->ptr_shown_x ||
+        v->ptr_y != v->ptr_shown_y;
+}
+
 static bool covers(const struct tb_view *v, int top, int y0, int y1) {
     return top >= 0 && top < y1 && top + ARROW_H * v->scale > y0;
 }
@@ -173,6 +181,22 @@ int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows) {
     return *cols >= 1 && *rows >= 1 ? 0 : -1;
 }
 
+bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row) {
+    if (v->console == NULL) {
+        return false;
+    }
+    const struct tam_vte_term *t = &v->console->term;
+    int left = x - v->pad, top = y - v->status_h - v->pad;
+    /* The margins at the sides belong to their row, so that a drag can
+     * start there. */
+    bool inside = top >= 0 && top < t->rows * v->font.cell_h;
+    int c = left < 0 ? 0 : left / v->font.cell_w;
+    int r = top < 0 ? 0 : top / v->font.cell_h;
+    *col = c < t->cols ? c : t->cols - 1;
+    *row = r < t->rows ? r : t->rows - 1;
+    return inside;
+}
+
 static bool row_stale(const struct tb_view *v, int index, int y) {
     return v->console->row_serial[y] > v->drawn[index];
 }
@@ -180,10 +204,10 @@ static bool row_stale(const struct tb_view *v, int index, int y) {
 bool tb_view_stale(struct tb_view *v, int index) {
     struct tb_console *c = v->console;
     if (c == NULL) {
-        return v->stale_all[index] || pointer_moved(v, index);
+        return v->stale_all[index] || pointer_stale(v, index);
     }
     tb_console_sync(c);
-    if (v->stale_all[index] || pointer_moved(v, index) ||
+    if (v->stale_all[index] || pointer_stale(v, index) ||
         c->all_serial > v->drawn[index] ||
         (v->footer_h > 0 && c->footer_serial > v->drawn[index])) {
         return true;
@@ -363,7 +387,7 @@ static void draw_console(struct tb_view *v, int index, uint8_t *map,
         if (all || row_stale(v, index, y) ||
             pointer_dirty(v, index, at, at + cell_h)) {
             tam_vte_render_row(t, &v->font, &t->pal, v->strip, v->width,
-                v->pad, y, v->focused, NULL, NULL);
+                v->pad, y, v->focused, &c->sel, NULL);
             copy_out(v, map, pitch, at, cell_h);
         }
     }
@@ -383,7 +407,7 @@ void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
     } else {
         draw_console(v, index, map, pitch);
     }
-    v->ptr_drawn_x[index] = v->ptr_x;
-    v->ptr_drawn_y[index] = v->ptr_y;
+    v->ptr_drawn_x[index] = v->ptr_shown_x = v->ptr_x;
+    v->ptr_drawn_y[index] = v->ptr_shown_y = v->ptr_y;
     v->stale_all[index] = false;
 }

@@ -29,6 +29,10 @@ struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
         code == TAM_VTE_KEY_Q) {
         return (struct tb_action){TB_ACTION_QUIT, 0};
     }
+    if (mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT) &&
+        code == TAM_VTE_KEY_V) {
+        return (struct tb_action){TB_ACTION_PASTE, 0};
+    }
     if (mods != TAM_VTE_MOD_META) {
         return none;
     }

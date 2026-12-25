@@ -41,6 +41,7 @@ struct tb_view {
     int scale;             /* of the pointer's picture */
     int ptr_x, ptr_y;      /* the pointer's tip; -1: not here */
     int ptr_drawn_x[2], ptr_drawn_y[2]; /* where each buffer has it */
+    int ptr_shown_x, ptr_shown_y; /* where the last one drawn has it */
     uint64_t drawn[2];     /* the terminal's serial in each buffer */
     bool stale_all[2];
 };
@@ -66,6 +67,11 @@ void tb_view_note(struct tb_view *v,
 /* The columns and rows that fit, with or without a footer. Returns -1 when
  * not even one cell does. */
 int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows);
+
+/* The terminal's cell at pixel x, y of the display, or the nearest one.
+ * Returns true when the pixel is level with one of its rows; false, leaving col and row
+ * alone, on an empty display. */
+bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row);
 
 /* Is there anything to draw into buffer index (0 or 1)? */
 bool tb_view_stale(struct tb_view *v, int index);
