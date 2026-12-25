@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.0.8:
+  Version 0.0.9:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -36,6 +36,7 @@ WHAT IT DOES
     or PgUp and PgDn. The status line says how far back you are, and
     typing returns to the bottom. A full-screen program, or one that asks
     for the mouse, keeps PgUp and PgDn and gets no wheel yet.
+  - Meta+Shift+Q asks, then closes every terminal and quits.
   - Runs tam-clam, or another program with -e.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.

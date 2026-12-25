@@ -25,6 +25,10 @@ struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
         code == TAM_VTE_KEY_M) {
         return (struct tb_action){TB_ACTION_MODE, 0};
     }
+    if (mods == (TAM_VTE_MOD_META | TAM_VTE_MOD_SHIFT) &&
+        code == TAM_VTE_KEY_Q) {
+        return (struct tb_action){TB_ACTION_QUIT, 0};
+    }
     if (mods != TAM_VTE_MOD_META) {
         return none;
     }
@@ -43,4 +47,11 @@ struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
         return (struct tb_action){TB_ACTION_FOCUS_NEXT, 0};
     }
     return none;
+}
+
+enum tb_answer tb_keys_answer(uint32_t code) {
+    if (code == TAM_VTE_KEY_ENTER || code == TAM_VTE_KEY_KPENTER) {
+        return TB_ANSWER_YES;
+    }
+    return tam_vte_key_is_modifier(code) ? TB_ANSWER_NONE : TB_ANSWER_NO;
 }

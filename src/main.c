@@ -403,6 +403,7 @@ static void on_active(void *ctx, bool active) {
     struct app *a = ctx;
     if (!active) {
         tb_card_pause(&a->card);
+        tb_desk_ask(&a->desk, false); /* not to be answered later */
         stop_repeat(a);
         stop_blanking(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
@@ -529,6 +530,9 @@ static void run_action(struct app *a, struct tb_action action) {
             save_mode(a);
         }
         break;
+    case TB_ACTION_QUIT:
+        tb_desk_ask(&a->desk, true);
+        break;
     case TB_ACTION_NONE:
         break;
     }
@@ -568,7 +572,8 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     tam_vte_kbd_key(kbd, code, true);
     stop_repeat(a);
     struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
-    if (action.kind != TB_ACTION_NONE) {
+    if (action.kind != TB_ACTION_NONE &&
+        (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT)) {
         a->ours[code / 8] |= bit;
         run_action(a, action);
         return;
@@ -580,6 +585,20 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
     if (blank) {
         a->ours[code / 8] |= bit;
+        return;
+    }
+    enum tb_answer answer =
+        a->desk.asking ? tb_keys_answer(code) : TB_ANSWER_NONE;
+    if (answer != TB_ANSWER_NONE) {
+        /* The answer is for us, not for the program. */
+        a->ours[code / 8] |= bit;
+        if (answer == TB_ANSWER_YES) {
+            a->exit_status = 0;
+            tam_loop_quit(a->loop, 0);
+        } else {
+            tb_desk_ask(&a->desk, false);
+            request_draw(a);
+        }
         return;
     }
     if (code == TAM_VTE_KEY_CAPSLOCK || code == TAM_VTE_KEY_NUMLOCK) {
@@ -800,8 +819,8 @@ static void usage(FILE *out) {
         "      Meta+comma and Meta+period move the keyboard between\n"
         "      displays.\n"
         "      Meta+Shift+M changes mode: set, mirror, separate.\n"
-        "      Meta+Q closes a terminal. Closing the last one returns to\n"
-        "      the login shell.\n"
+        "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
+        "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"

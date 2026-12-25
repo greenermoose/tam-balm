@@ -58,6 +58,16 @@ void tb_desk_refit(struct tb_desk *d) {
 
 /* Set each status line, and tell each empty display's reader what to do. */
 static void notes(struct tb_desk *d) {
+    char ask[TB_VIEW_ASK_MAX] = "";
+    if (d->asking) {
+        unsigned open = 0;
+        for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+            open += d->open[n];
+        }
+        snprintf(ask, sizeof(ask), "Quit and close %u %s? Enter quits, "
+            "any other key stays.", open,
+            open == 1 ? "terminal" : "terminals");
+    }
     for (size_t i = 0; i < d->count; i++) {
         char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX] = {{0}};
         if (d->view[i].console == NULL) {
@@ -70,9 +80,10 @@ static void notes(struct tb_desk *d) {
                     : "The keyboard is on another display.");
             }
             snprintf(note[d->count > 1 ? 3 : 2], sizeof(note[0]),
-                "Closing the last terminal returns to the shell.");
+                "Meta+Shift+Q quits tam-balm.");
         }
         tb_view_note(&d->view[i], note);
+        tb_view_ask(&d->view[i], ask);
         tb_view_status(&d->view[i], tb_ws_count(&d->ws),
             tb_ws_selected(&d->ws, i), tb_ws_mode_name(d->ws.mode));
     }
@@ -101,6 +112,11 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
     tb_desk_refit(d);
     notes(d);
     return result;
+}
+
+void tb_desk_ask(struct tb_desk *d, bool asking) {
+    d->asking = asking;
+    notes(d);
 }
 
 static void show_started(struct tb_desk *d) {

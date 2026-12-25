@@ -46,7 +46,12 @@ int main(void) {
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, TAM_VTE_MOD_CTRL).kind ==
         TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, TAM_VTE_MOD_META |
-        TAM_VTE_MOD_SHIFT).kind == TB_ACTION_NONE);
+        TAM_VTE_MOD_SHIFT).kind == TB_ACTION_QUIT);
+    CHECK(tb_keys_answer(TAM_VTE_KEY_ENTER) == TB_ANSWER_YES);
+    CHECK(tb_keys_answer(TAM_VTE_KEY_KPENTER) == TB_ANSWER_YES);
+    CHECK(tb_keys_answer(TAM_VTE_KEY_ESC) == TB_ANSWER_NO);
+    CHECK(tb_keys_answer(TAM_VTE_KEY_Y) == TB_ANSWER_NO);
+    CHECK(tb_keys_answer(TAM_VTE_KEY_LEFTSHIFT) == TB_ANSWER_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_F1, 0).kind == TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_F1, TAM_VTE_MOD_ALT).kind ==
         TB_ACTION_NONE);

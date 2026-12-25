@@ -7,7 +7,8 @@
   changing and saving the mode (0.0.6) and blanking (0.0.7) are done.
   0.1.0 waits for Fred's trial on real displays. Ahead of that trial,
   0.0.8 takes the first part of 0.2.0: scrolling back with the wheel and
-  PgUp/PgDn.
+  PgUp/PgDn. 0.0.9 adds a quit key that asks first, Meta+Shift+Q (Fred,
+  2026-12-24).
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.

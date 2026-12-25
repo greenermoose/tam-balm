@@ -3,14 +3,16 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W8
+Updated: 2026-12-24, with W9
 
 
 STATE
 
-  0.0.8 on dev, public at github.com/greenermoose/tam-balm (dev only).
+  0.0.9 on dev, public at github.com/greenermoose/tam-balm (dev only).
   0.0.8 is installed in ~/.local/bin on bosgame; 0.0.7 is kept there as
   tam-balm-0.0.7.
+  0.0.9 adds Meta+Shift+Q to quit, after asking (W9); not installed. Fred
+  could not find the way out: nine terminals were open.
   The wheel and PgUp/PgDn scroll back (W8), tried only in the virtual
   machine.
   Each display has a status line, and Meta+Shift+M changes and saves the

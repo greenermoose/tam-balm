@@ -30,6 +30,7 @@ struct tb_desk {
     uint32_t was_id[TB_WS_MAX_OUTPUTS];
     size_t was_term[TB_WS_MAX_OUTPUTS], was_count, was_focus;
     bool started;
+    bool asking;         /* whether to quit */
     char *const *argv;
     /* A terminal started. */
     void (*opened)(void *ctx, size_t index);
@@ -65,6 +66,8 @@ bool tb_desk_cycle(struct tb_desk *d);
 void tb_desk_focus(struct tb_desk *d, int step);
 /* Close a terminal and leave its displays empty. Returns how many are left. */
 size_t tb_desk_close(struct tb_desk *d, size_t index);
+/* Ask on every display whether to quit, or stop asking. */
+void tb_desk_ask(struct tb_desk *d, bool asking);
 /* Choose terminal sizes again, after a program asked for a footer. */
 void tb_desk_refit(struct tb_desk *d);
 

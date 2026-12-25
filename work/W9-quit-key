@@ -1,0 +1,29 @@
+W9 QUIT KEY (0.0.9)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W8
+
+GUIDANCE
+
+  Fred: "How do you quit and get back to bash? I tried exiting all three
+  terminals I could see, but that didn't go back to bash." Then: "yes, add
+  a quit key with confirmation".
+
+DONE
+
+  - Meta+Shift+Q asks on every status line, with the number of terminals.
+    Enter quits; any other key stays.
+  - An empty display now names that key.
+  - make test, make sanitize and make test-vm pass. The VM check asks,
+    cancels, asks again and quits.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  Not installed. Marking which workspaces still have terminals was
+  suggested and not asked for.

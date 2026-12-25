@@ -9,6 +9,7 @@ terminal, encoded as `tam-last` encodes it.
 | --- | --- | --- |
 | `Ctrl+Alt+F1` to `Ctrl+Alt+F12` | Switch to another VT | 0.0.1 |
 | `Meta+Q` | Close the terminal with the keyboard. Closing the last one returns to the login shell | 0.0.1 |
+| `Meta+Shift+Q` | Quit: asks first; `Enter` closes every terminal and returns to the login shell, any other key stays | 0.0.9 |
 | `Meta+1` to `Meta+9` | Show a workspace, starting a shell in each empty terminal it covers | 0.0.3 |
 | `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
 | `Meta+Shift+M` | Change mode: Set, Mirror, Separate, and round again. Nothing with one display | 0.0.6 |

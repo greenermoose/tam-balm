@@ -70,6 +70,10 @@ Scrolling back is libtam's scrollback. `src/console.c` takes PgUp, PgDn and
 the wheel while the program has neither the whole screen nor the mouse,
 and the status line says how far back the view is.
 
+Meta+Shift+Q asks on every status line whether to quit. While it asks,
+Enter quits, any other key stays and reaches no program, and only a VT
+switch still works, which also drops the question.
+
 ## Workspaces (`src/workspace.c`)
 
 Which of nine terminals each display shows, in the Set, Mirror and

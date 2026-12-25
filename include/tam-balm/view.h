@@ -15,6 +15,7 @@ struct tb_console;
 
 #define TB_VIEW_NOTE_LINES 4
 #define TB_VIEW_NOTE_MAX 64
+#define TB_VIEW_ASK_MAX 96
 
 struct tb_view_config {
     const char *font_path; /* NULL: the first usable monospace font */
@@ -34,6 +35,7 @@ struct tb_view {
     int strip_h;
     struct tb_console *console; /* NULL: an empty display */
     bool focused;
+    char ask[TB_VIEW_ASK_MAX]; /* a question; empty: none */
     /* What an empty display says, one line each. */
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX];
     uint64_t drawn[2];     /* the terminal's serial in each buffer */
@@ -51,6 +53,8 @@ void tb_view_focus(struct tb_view *v, bool focused);
  * and the mode's name, which must stay valid. */
 void tb_view_status(struct tb_view *v, unsigned workspaces,
     unsigned workspace, const char *mode);
+/* A question to put where the status line is; empty takes it away. */
+void tb_view_ask(struct tb_view *v, const char *question);
 /* What to say while empty; lines too long for the display are cut. */
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]);

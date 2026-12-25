@@ -13,7 +13,8 @@ enum tb_action_kind {
     TB_ACTION_BACK,      /* the workspace shown before */
     TB_ACTION_FOCUS_PREV,
     TB_ACTION_FOCUS_NEXT,
-    TB_ACTION_MODE       /* the next of Set, Mirror and Separate */
+    TB_ACTION_MODE,      /* the next of Set, Mirror and Separate */
+    TB_ACTION_QUIT       /* ask first, then close every terminal */
 };
 
 struct tb_action {
@@ -23,5 +24,13 @@ struct tb_action {
 
 /* What a key press does under the held modifiers (TAM_VTE_MOD_*). */
 struct tb_action tb_keys_action(uint32_t code, unsigned mods);
+
+/* What a key press means while tam-balm asks whether to quit. */
+enum tb_answer {
+    TB_ANSWER_NONE = 0, /* a modifier: still asking */
+    TB_ANSWER_YES,      /* Enter */
+    TB_ANSWER_NO        /* any other key */
+};
+enum tb_answer tb_keys_answer(uint32_t code);
 
 #endif

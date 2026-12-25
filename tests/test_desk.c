@@ -91,6 +91,13 @@ int main(void) {
     CHECK(strcmp(d.view[2].note[1], "Meta+1 opens one.") == 0);
     CHECK(strstr(d.view[2].note[2], "Meta+period") != NULL);
     CHECK(d.view[0].note[0][0] == '\0');
+    /* The question is on every display, and goes away again. */
+    tb_desk_ask(&d, true);
+    CHECK(d.view[0].ask[0] != '\0' &&
+        strcmp(d.view[0].ask, d.view[2].ask) == 0);
+    CHECK(strstr(d.view[0].ask, "Enter quits") != NULL);
+    tb_desk_ask(&d, false);
+    CHECK(d.view[0].ask[0] == '\0' && d.view[2].ask[0] == '\0');
     static uint32_t pixels[480 * 300];
     tb_view_draw(&d.view[2], 0, pixels, 480 * sizeof(pixels[0]));
     size_t ink = 0;

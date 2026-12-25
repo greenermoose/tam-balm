@@ -341,6 +341,20 @@ local function check_all()
     wait_for("typing after the VT switches", "test -s /tmp/typed")
     ok("five VT switches, with the same picture after each")
 
+    local staying = screenshot("staying")
+    monitor("sendkey meta_l-shift-q 10")
+    wait_for_picture("the question", "asking",
+        function(p) return p ~= staying end)
+    monitor("sendkey esc 10")
+    wait_for_picture("the question to go", "stayed",
+        function(p) return p == staying end)
+    monitor("sendkey meta_l-shift-q 10")
+    wait_for_picture("the question again", "asking",
+        function(p) return p ~= staying end)
+    monitor("sendkey ret 10")
+    expect_text_console("Meta+Shift+Q asks, then returns to the login shell")
+
+    start_balm("tam-balm")
     monitor("sendkey meta_l-q")
     expect_text_console("Meta+Q returns to the login shell")
 

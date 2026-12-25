@@ -88,6 +88,13 @@ void tb_view_status(struct tb_view *v, unsigned workspaces,
     }
 }
 
+void tb_view_ask(struct tb_view *v, const char *question) {
+    if (strncmp(v->ask, question, sizeof(v->ask) - 1) != 0) {
+        snprintf(v->ask, sizeof(v->ask), "%s", question);
+        mark_all(v);
+    }
+}
+
 void tb_view_note(struct tb_view *v,
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX]) {
     if (memcmp(v->note, note, sizeof(v->note)) != 0) {
@@ -167,6 +174,16 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     /* No cursor, no wrapping, the whole row gray. */
     int n = snprintf(line, sizeof(line), "\033[?25l\033[?7l\033[100m\033[2K");
     tam_vte_term_feed(&t, line, (size_t)n);
+    if (v->ask[0] != '\0') {
+        /* Black on yellow across the line, so it is not missed. */
+        n = snprintf(line, sizeof(line), "\033[30;43m\033[2K %s", v->ask);
+        tam_vte_term_feed(&t, line, (size_t)n);
+        tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
+            0, false, NULL, NULL);
+        copy_out(v, map, pitch, 0, v->status_h);
+        tam_vte_term_free(&t);
+        return;
+    }
     for (unsigned i = 1; i <= v->workspaces; i++) {
         n = snprintf(line, sizeof(line), "%s %u \033[27m",
             i == v->workspace ? "\033[7m" : "", i);
