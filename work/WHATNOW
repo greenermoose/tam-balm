@@ -9,9 +9,9 @@ Updated: 2026-12-24, with W9
 STATE
 
   0.0.9 on dev, public at github.com/greenermoose/tam-balm (dev only).
-  0.0.8 is installed in ~/.local/bin on bosgame; 0.0.7 is kept there as
-  tam-balm-0.0.7.
-  0.0.9 adds Meta+Shift+Q to quit, after asking (W9); not installed. Fred
+  0.0.9 is installed in ~/.local/bin on bosgame; 0.0.8 and 0.0.7 are kept
+  there as tam-balm-0.0.8 and tam-balm-0.0.7.
+  0.0.9 adds Meta+Shift+Q to quit, after asking (W9). Fred
   could not find the way out: nine terminals were open.
   The wheel and PgUp/PgDn scroll back (W8), tried only in the virtual
   machine.
@@ -38,7 +38,7 @@ NEXT
 
 WAITING FOR FRED
 
-  - Try 0.0.8 on the three displays: do all light, in the right order?
+  - Try 0.0.9 on the three displays: do all light, in the right order?
     Unplug and replug one, and switch one off and on.
     Press Meta+Shift+M: Mirror, Separate, then Set.
     Leave one unused for five minutes: does it blank, stay blank and
