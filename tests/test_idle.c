@@ -52,7 +52,7 @@ static void check_config(void) {
     char dir[] = "/tmp/tam-balm-config-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     setenv("XDG_CONFIG_HOME", dir, 1);
-    char *path = tb_config_path();
+    char *path = tb_path(TAM_XDG_CONFIG, "tam-balm.ini");
     CHECK(path != NULL &&
         strcmp(path + strlen(dir), "/tam-balm/tam-balm.ini") == 0);
     free(path);

@@ -8,21 +8,6 @@
 
 #include <tam.h>
 
-char *tb_mode_path(void) {
-    char *base = tam_xdg_base(TAM_XDG_STATE);
-    if (base == NULL) {
-        return NULL;
-    }
-    static const char leaf[] = "/tam-balm/mode";
-    size_t len = strlen(base) + sizeof(leaf);
-    char *path = malloc(len);
-    if (path != NULL) {
-        snprintf(path, len, "%s%s", base, leaf);
-    }
-    free(base);
-    return path;
-}
-
 enum tb_ws_mode tb_mode_load(const char *path) {
     enum tb_ws_mode mode = TB_WS_SET;
     size_t len = 0;

@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include "check.h"
+#include "tam-balm/config.h"
 #include "tam-balm/mode.h"
 
 static void put(const char *path, const char *text, size_t len) {
@@ -20,7 +21,7 @@ int main(void) {
     char dir[] = "/tmp/tam-balm-mode-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     setenv("XDG_STATE_HOME", dir, 1);
-    char *path = tb_mode_path();
+    char *path = tb_path(TAM_XDG_STATE, "mode");
     CHECK(path != NULL && strncmp(path, dir, strlen(dir)) == 0 &&
         strcmp(path + strlen(dir), "/tam-balm/mode") == 0);
 

@@ -268,7 +268,6 @@ static void on_signal(int signo, void *data) {
     tam_loop_quit(a->loop, 0);
 }
 
-static void draw(void *data);
 
 static uint64_t now_ms(void) {
     struct timespec t = {0};
@@ -323,6 +322,15 @@ static void use_displays(struct app *a, unsigned mask) {
     }
 }
 
+/* The user is using what the display at index shows. Returns true when that
+ * display was blank: whatever they did only wakes it, because nobody should
+ * act on a screen they cannot see. */
+static bool only_wakes(struct app *a, size_t index) {
+    bool blank = index < a->card.count && a->card.outputs[index].blank;
+    use_displays(a, tb_desk_sharing(&a->desk, index));
+    return blank;
+}
+
 /* With fatal, a failure ends the program; without, what is lit stays. */
 static void light(struct app *a, bool fatal) {
     char err[256];
@@ -369,11 +377,7 @@ static int place_displays(struct app *a, char *err, size_t errlen) {
         errlen);
     for (size_t i = a->card.count; i-- > 0;) {
         uint32_t id = a->card.outputs[i].connector_id;
-        size_t j = 0;
-        while (j < a->desk.count && a->desk.id[j] != id) {
-            j++;
-        }
-        if (j == a->desk.count) {
+        if (tb_desk_index(&a->desk, id) == a->desk.count) {
             tb_card_drop(&a->card, id);
         }
     }
@@ -539,7 +543,7 @@ static bool on_repeat_start(void *data) {
 }
 
 static void save_mode(const struct app *a) {
-    char *path = tb_mode_path();
+    char *path = tb_path(TAM_XDG_STATE, "mode");
     if (tb_mode_save(path, a->desk.ws.mode) < 0) {
         fprintf(stderr, "tam-balm: cannot save the mode: %s\n",
             strerror(errno));
@@ -549,12 +553,9 @@ static void save_mode(const struct app *a) {
 
 /* Put what was last marked into the terminal with the keyboard. */
 static void paste(struct app *a) {
-    /* As with a key, waking the display is all it does. */
-    bool blank = a->desk.focus < a->card.count &&
-        a->card.outputs[a->desk.focus].blank;
-    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
+    bool woke = only_wakes(a, a->desk.focus);
     struct tb_console *c = tb_desk_focused(&a->desk);
-    if (blank || c == NULL || c->closed || a->desk.asking ||
+    if (woke || c == NULL || c->closed || a->desk.asking ||
         a->copied == NULL) {
         return;
     }
@@ -655,12 +656,7 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
         run_action(a, action);
         return;
     }
-    /* A key that wakes a blank display does only that: its program must
-     * not get what was typed without seeing the screen. */
-    bool blank = a->desk.focus < a->card.count &&
-        a->card.outputs[a->desk.focus].blank;
-    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
-    if (blank) {
+    if (only_wakes(a, a->desk.focus)) {
         a->ours[code / 8] |= bit;
         return;
     }
@@ -691,55 +687,35 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     }
 }
 
-/* The pointer is on the display at index, or was moved to it. */
-static void pointed(struct app *a, int index) {
-    if (index < 0) {
-        return;
-    }
-    use_displays(a, tb_desk_sharing(&a->desk, (size_t)index));
-    request_draw(a);
-}
-
 static void drag(struct app *a);
 static void follow(struct app *a, uint32_t was);
 static void motion(struct app *a);
 
-/* The display the pointer is on, before it moves. */
-static uint32_t under(struct app *a, const struct tb_pointer_area *row,
-    size_t count) {
-    (void)tb_pointer_place(&a->pointer, row, count, a->desk.focus);
-    return a->pointer.id;
+/* The mouse moved by x and y, or jumped to a place given as fractions of the
+ * whole row. */
+static void point(struct app *a, bool jump, double x, double y) {
+    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, row);
+    int index = tb_pointer_place(&a->pointer, row, count, a->desk.focus);
+    if (index < 0) {
+        return;
+    }
+    uint32_t was = a->pointer.id;
+    index = jump ? tb_pointer_jump(&a->pointer, row, count, x, y)
+        : tb_pointer_move(&a->pointer, row, count, a->desk.focus, x, y);
+    use_displays(a, tb_desk_sharing(&a->desk, (size_t)index));
+    request_draw(a);
+    follow(a, was);
+    drag(a);
+    motion(a);
 }
 
 static void on_motion(void *ctx, double dx, double dy) {
-    struct app *a = ctx;
-    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
-    size_t count = areas(a, row);
-    uint32_t was = under(a, row, count);
-    pointed(a, tb_pointer_move(&a->pointer, row, count, a->desk.focus, dx,
-        dy));
-    follow(a, was);
-    drag(a);
-    motion(a);
+    point(ctx, false, dx, dy);
 }
 
 static void on_jump(void *ctx, double fx, double fy) {
-    struct app *a = ctx;
-    struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
-    size_t count = areas(a, row);
-    uint32_t was = under(a, row, count);
-    pointed(a, tb_pointer_jump(&a->pointer, row, count, fx, fy));
-    follow(a, was);
-    drag(a);
-    motion(a);
-}
-
-static size_t desk_index(const struct app *a, uint32_t id) {
-    size_t i = 0;
-    while (i < a->desk.count && a->desk.id[i] != id) {
-        i++;
-    }
-    return i;
+    point(ctx, true, fx, fy);
 }
 
 /* The keyboard goes with the pointer when it crosses to another display.
@@ -750,7 +726,7 @@ static void follow(struct app *a, uint32_t was) {
     if (a->marking != NULL || a->reporting != NULL || a->pointer.id == was) {
         return;
     }
-    size_t at = desk_index(a, a->pointer.id);
+    size_t at = tb_desk_index(&a->desk, a->pointer.id);
     if (at == a->desk.count || at == a->desk.focus) {
         return;
     }
@@ -765,8 +741,8 @@ static void follow(struct app *a, uint32_t was) {
  * else now. */
 static bool cell_of(struct app *a, const struct tb_console *c, uint32_t id,
     int *col, int *row) {
-    size_t from = desk_index(a, id);
-    size_t at = desk_index(a, a->pointer.id);
+    size_t from = tb_desk_index(&a->desk, id);
+    size_t at = tb_desk_index(&a->desk, a->pointer.id);
     if (from == a->desk.count || at == a->desk.count ||
         a->desk.view[from].console != c) {
         return false;
@@ -843,7 +819,7 @@ static void motion(struct app *a) {
             return;
         }
     } else {
-        size_t at = desk_index(a, a->pointer.id);
+        size_t at = tb_desk_index(&a->desk, a->pointer.id);
         if (a->marking != NULL || a->desk.asking || at == a->desk.count ||
             !hears_mouse(a, a->desk.view[at].console) ||
             !over_cell(a, at, &col, &row)) {
@@ -978,14 +954,15 @@ static void on_button(void *ctx, uint32_t button, bool pressed,
         return;
     }
     a->pointer.shown = true;
-    /* As with a key, waking the display is all it does. */
-    bool blank = (size_t)index < a->card.count &&
-        a->card.outputs[index].blank;
-    if (!blank && button == BTN_LEFT) {
+    request_draw(a);
+    if (only_wakes(a, (size_t)index)) {
+        return;
+    }
+    if (button == BTN_LEFT) {
         /* A new click takes away any mark, wherever it was. */
         for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
-            if (a->desk.open[n] && tb_console_unmark(&a->desk.term[n])) {
-                request_draw(a);
+            if (a->desk.open[n]) {
+                (void)tb_console_unmark(&a->desk.term[n]);
             }
         }
         /* Not while a program has a button down: the keyboard stays. */
@@ -993,8 +970,7 @@ static void on_button(void *ctx, uint32_t button, bool pressed,
             tb_desk_focus_on(&a->desk, (size_t)index);
         }
     }
-    pointed(a, index);
-    if (blank || which == TB_MOUSE_NO_BUTTON) {
+    if (which == TB_MOUSE_NO_BUTTON) {
         return;
     }
     if (button == BTN_LEFT && a->reporting == NULL &&
@@ -1036,14 +1012,13 @@ static void report_wheel(struct app *a, struct tb_console *c, int v120) {
  * is, or goes to its program when that asks for the mouse. */
 static void on_wheel(void *ctx, int v120) {
     struct app *a = ctx;
-    bool blank = a->desk.focus < a->card.count &&
-        a->card.outputs[a->desk.focus].blank;
-    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
+    if (only_wakes(a, a->desk.focus)) {
+        return;
+    }
     struct tb_console *c = tb_desk_focused(&a->desk);
-    /* As with a key, waking the display is all it does. */
-    if (!blank && hears_mouse(a, c)) {
+    if (hears_mouse(a, c)) {
         report_wheel(a, c, v120);
-    } else if (!blank && c != NULL && tb_console_wheel(c, v120)) {
+    } else if (c != NULL && tb_console_wheel(c, v120)) {
         request_draw(a);
         /* What is marked grows with what scrolls under the mouse. */
         drag(a);
@@ -1070,15 +1045,12 @@ static char *find_command(const char *name) {
 }
 
 static void load_order(struct tb_order *order) {
-    char *base = tam_xdg_base(TAM_XDG_CONFIG);
-    char *path = base != NULL ? tam_path_join(base, "tam-balm/displays")
-                              : NULL;
+    char *path = tb_path(TAM_XDG_CONFIG, "displays");
     if (tb_order_load(order, path) < 0) {
         fprintf(stderr, "tam-balm: cannot read %s: %s\n", path,
             strerror(errno));
     }
     free(path);
-    free(base);
 }
 
 static int open_card(struct app *a, const struct options *opt, char *err,
@@ -1101,10 +1073,16 @@ static int open_card(struct app *a, const struct options *opt, char *err,
                 gpus[i].path, strerror(errno));
             continue;
         }
+        if (opt->display != NULL) {
+            snprintf(err, errlen, "no connected display is called %s",
+                opt->display);
+        } else {
+            snprintf(err, errlen, "no display is connected");
+        }
+        bool changed;
         if (tb_card_init(&a->card, fd, NULL, NULL, err, errlen) == 0 &&
-            (opt->display != NULL
-                ? tb_card_open_output(&a->card, opt->display, err, errlen)
-                : tb_card_open_all(&a->card, &order, err, errlen)) == 0) {
+            tb_card_sync(&a->card, opt->display, &order, &changed, err,
+                errlen) == 0 && a->card.count > 0) {
             a->card_fd = fd;
             a->card_major = gpus[i].major;
             a->card_minor = gpus[i].minor;
@@ -1348,13 +1326,13 @@ int main(int argc, char **argv) {
     }
     tb_desk_init(&app.desk, opt.argv, on_opened, &app);
     struct tb_config config;
-    char *config_path = tb_config_path();
+    char *config_path = tb_path(TAM_XDG_CONFIG, "tam-balm.ini");
     if (tb_config_load(&config, config_path) < 0) {
         fprintf(stderr, "tam-balm: %s is not all understood\n", config_path);
     }
     free(config_path);
     app.blank_after = (uint64_t)config.blank_after * 1000;
-    char *mode_path = tb_mode_path();
+    char *mode_path = tb_path(TAM_XDG_STATE, "mode");
     tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
     free(mode_path);
     char err[512] = "out of memory";

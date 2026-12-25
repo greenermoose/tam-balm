@@ -22,7 +22,8 @@ typedef void (*tb_input_key_fn)(void *ctx, uint32_t code, bool pressed);
 typedef void (*tb_input_wheel_fn)(void *ctx, int v120);
 /* A mouse moved, by so many pixels. */
 typedef void (*tb_input_motion_fn)(void *ctx, double dx, double dy);
-/* A tablet or touch screen says where: fractions from its top left. */
+/* A device that says where it points, such as a virtual machine's mouse:
+ * fractions from its top left. */
 typedef void (*tb_input_jump_fn)(void *ctx, double fx, double fy);
 /* A mouse button, numbered as in linux/input-event-codes.h, and when, in
  * milliseconds. */

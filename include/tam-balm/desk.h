@@ -77,6 +77,9 @@ void tb_desk_refit(struct tb_desk *d);
  * when that is nothing. */
 unsigned tb_desk_sharing(const struct tb_desk *d, size_t index);
 
+/* Where the display called id is in the row; count when it is not there. */
+size_t tb_desk_index(const struct tb_desk *d, uint32_t id);
+
 /* The terminal with the keyboard, or NULL on an empty display. */
 struct tb_console *tb_desk_focused(struct tb_desk *d);
 

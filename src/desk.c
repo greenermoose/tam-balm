@@ -135,10 +135,9 @@ int tb_desk_start(struct tb_desk *d, size_t focus, char *err, size_t errlen) {
 /* Where the keyboard goes among the displays there are now. */
 static size_t follow(const struct tb_desk *d) {
     for (size_t j = d->was_focus + 1; j-- > 0 && j < d->was_count;) {
-        for (size_t i = 0; i < d->count; i++) {
-            if (d->id[i] == d->was_id[j]) {
-                return i;
-            }
+        size_t i = tb_desk_index(d, d->was_id[j]);
+        if (i < d->count) {
+            return i;
         }
     }
     return 0;
@@ -293,6 +292,14 @@ unsigned tb_desk_sharing(const struct tb_desk *d, size_t index) {
         }
     }
     return mask;
+}
+
+size_t tb_desk_index(const struct tb_desk *d, uint32_t id) {
+    size_t i = 0;
+    while (i < d->count && d->id[i] != id) {
+        i++;
+    }
+    return i;
 }
 
 struct tb_console *tb_desk_focused(struct tb_desk *d) {

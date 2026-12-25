@@ -2,25 +2,16 @@
 #include "tam-balm/config.h"
 
 #include <errno.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include <tam.h>
-
 #define FILE_MAX 4096
 
-char *tb_config_path(void) {
-    char *base = tam_xdg_base(TAM_XDG_CONFIG);
-    if (base == NULL) {
-        return NULL;
-    }
-    static const char leaf[] = "/tam-balm/tam-balm.ini";
-    size_t len = strlen(base) + sizeof(leaf);
-    char *path = malloc(len);
-    if (path != NULL) {
-        snprintf(path, len, "%s%s", base, leaf);
-    }
+char *tb_path(tam_xdg_kind_t kind, const char *leaf) {
+    char *base = tam_xdg_base(kind);
+    char *dir = base != NULL ? tam_path_join(base, "tam-balm") : NULL;
+    char *path = dir != NULL ? tam_path_join(dir, leaf) : NULL;
+    free(dir);
     free(base);
     return path;
 }

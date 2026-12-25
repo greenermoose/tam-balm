@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "tam-balm/view.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -271,44 +272,47 @@ static void fill(struct tb_view *v, uint32_t color, uint8_t *map,
     }
 }
 
-/* The workspaces, the one shown standing out, and the mode. */
+/* Write on a small screen of our own, so it looks like any other text. */
+static void say(struct tam_vte_term *t, const char *format, ...) {
+    char text[TB_VIEW_ASK_MAX + 32];
+    va_list args;
+    va_start(args, format);
+    int n = vsnprintf(text, sizeof(text), format, args);
+    va_end(args);
+    if (n > 0) {
+        tam_vte_term_feed(t, text,
+            (size_t)n < sizeof(text) ? (size_t)n : sizeof(text) - 1);
+    }
+}
+
+/* The workspaces, the one shown standing out, the mode, and how far back a
+ * scrolled screen is; or the question. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     struct tam_vte_term t;
     if (tam_vte_term_init(&t, cols, 1) < 0) {
         return;
     }
-    char line[256];
-    /* No cursor, no wrapping, the whole row gray. */
-    int n = snprintf(line, sizeof(line), "\033[?25l\033[?7l\033[100m\033[2K");
-    tam_vte_term_feed(&t, line, (size_t)n);
+    say(&t, "\033[?25l\033[?7l"); /* no cursor, no wrapping */
     if (v->ask[0] != '\0') {
         /* Black on yellow across the line, so it is not missed. */
-        n = snprintf(line, sizeof(line), "\033[30;43m\033[2K %s", v->ask);
-        tam_vte_term_feed(&t, line, (size_t)n);
-        tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
-            0, false, NULL, NULL);
-        copy_out(v, map, pitch, 0, v->status_h);
-        tam_vte_term_free(&t);
-        return;
-    }
-    for (unsigned i = 1; i <= v->workspaces; i++) {
-        n = snprintf(line, sizeof(line), "%s %u \033[27m",
-            i == v->workspace ? "\033[7m" : "", i);
-        tam_vte_term_feed(&t, line, (size_t)n);
-    }
-    if (v->mode != NULL) {
-        n = snprintf(line, sizeof(line), "  %s", v->mode);
-        tam_vte_term_feed(&t, line, (size_t)n);
-    }
-    /* So a screen that is scrolled back does not look hung. Every change of
-     * the distance redraws the whole display, and this line with it. */
-    const struct tam_vte_term *shown =
-        v->console != NULL ? &v->console->term : NULL;
-    if (shown != NULL && !shown->alt_screen && shown->view_offset > 0) {
-        n = snprintf(line, sizeof(line), "  %d %s back", shown->view_offset,
-            shown->view_offset == 1 ? "line" : "lines");
-        tam_vte_term_feed(&t, line, (size_t)n);
+        say(&t, "\033[30;43m\033[2K %s", v->ask);
+    } else {
+        say(&t, "\033[100m\033[2K"); /* the whole row gray */
+        for (unsigned i = 1; i <= v->workspaces; i++) {
+            say(&t, "%s %u \033[27m", i == v->workspace ? "\033[7m" : "", i);
+        }
+        if (v->mode != NULL) {
+            say(&t, "  %s", v->mode);
+        }
+        /* So a screen that is scrolled back does not look hung. Every change
+         * of the distance redraws the whole display, and this with it. */
+        const struct tam_vte_term *shown =
+            v->console != NULL ? &v->console->term : NULL;
+        if (shown != NULL && !shown->alt_screen && shown->view_offset > 0) {
+            say(&t, "  %d %s back", shown->view_offset,
+                shown->view_offset == 1 ? "line" : "lines");
+        }
     }
     tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad, 0,
         false, NULL, NULL);
@@ -316,8 +320,7 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     tam_vte_term_free(&t);
 }
 
-/* The note, centered, over an empty display already filled. It is laid out
- * on a screen of its own, so it looks like any other text. */
+/* The note, centered, over an empty display already filled. */
 static void draw_note(struct tb_view *v, int index, bool all, uint8_t *map,
     size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
@@ -326,14 +329,12 @@ static void draw_note(struct tb_view *v, int index, bool all, uint8_t *map,
     if (tam_vte_term_init(&t, cols, TB_VIEW_NOTE_LINES) < 0) {
         return;
     }
-    tam_vte_term_feed(&t, "\033[?25l", 6);
+    say(&t, "\033[?25l");
     for (int i = 0; i < TB_VIEW_NOTE_LINES; i++) {
         int len = (int)strlen(v->note[i]);
         len = len > cols ? cols : len;
-        char line[TB_VIEW_NOTE_MAX + 32];
-        int n = snprintf(line, sizeof(line), "\033[%d;%dH%.*s", i + 1,
-            (cols - len) / 2 + 1, len, v->note[i]);
-        tam_vte_term_feed(&t, line, (size_t)n);
+        say(&t, "\033[%d;%dH%.*s", i + 1, (cols - len) / 2 + 1, len,
+            v->note[i]);
     }
     int top = (v->height - TB_VIEW_NOTE_LINES * cell_h) / 2;
     top = top < 0 ? 0 : top;
@@ -344,7 +345,7 @@ static void draw_note(struct tb_view *v, int index, bool all, uint8_t *map,
         }
         tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
             y, false, NULL, NULL);
-        copy_out(v, map, pitch, top + y * cell_h, cell_h);
+        copy_out(v, map, pitch, at, cell_h);
     }
     tam_vte_term_free(&t);
 }

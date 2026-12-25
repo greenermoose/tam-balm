@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "tam-balm/keys.h"
 
+#include <stddef.h>
+
 #include <tam_vte_keys.h>
 
 static unsigned function_key(uint32_t code) {
@@ -13,44 +15,41 @@ static unsigned function_key(uint32_t code) {
     return code == TAM_VTE_KEY_F12 ? 12 : 0;
 }
 
+#define META TAM_VTE_MOD_META
+#define SHIFT TAM_VTE_MOD_SHIFT
+#define CTRL TAM_VTE_MOD_CTRL
+
+static const struct {
+    unsigned mods; /* exactly these */
+    uint32_t code;
+    enum tb_action_kind kind;
+} bindings[] = {
+    {META, TAM_VTE_KEY_Q, TB_ACTION_CLOSE},
+    {META, TAM_VTE_KEY_TAB, TB_ACTION_BACK},
+    {META, TAM_VTE_KEY_COMMA, TB_ACTION_FOCUS_PREV},
+    {META, TAM_VTE_KEY_DOT, TB_ACTION_FOCUS_NEXT},
+    {META | SHIFT, TAM_VTE_KEY_M, TB_ACTION_MODE},
+    {META | SHIFT, TAM_VTE_KEY_Q, TB_ACTION_QUIT},
+    {CTRL | SHIFT, TAM_VTE_KEY_V, TB_ACTION_PASTE},
+};
+
 struct tb_action tb_keys_action(uint32_t code, unsigned mods) {
-    struct tb_action none = {TB_ACTION_NONE, 0};
     unsigned fn = function_key(code);
     /* AltGr counts as Alt here, so no layout can take away the way out. */
     unsigned alt = TAM_VTE_MOD_ALT | TAM_VTE_MOD_ALTGR;
-    if (fn != 0 && (mods & TAM_VTE_MOD_CTRL) != 0 && (mods & alt) != 0) {
+    if (fn != 0 && (mods & CTRL) != 0 && (mods & alt) != 0) {
         return (struct tb_action){TB_ACTION_SWITCH_VT, fn};
     }
-    if (mods == (TAM_VTE_MOD_META | TAM_VTE_MOD_SHIFT) &&
-        code == TAM_VTE_KEY_M) {
-        return (struct tb_action){TB_ACTION_MODE, 0};
-    }
-    if (mods == (TAM_VTE_MOD_META | TAM_VTE_MOD_SHIFT) &&
-        code == TAM_VTE_KEY_Q) {
-        return (struct tb_action){TB_ACTION_QUIT, 0};
-    }
-    if (mods == (TAM_VTE_MOD_CTRL | TAM_VTE_MOD_SHIFT) &&
-        code == TAM_VTE_KEY_V) {
-        return (struct tb_action){TB_ACTION_PASTE, 0};
-    }
-    if (mods != TAM_VTE_MOD_META) {
-        return none;
-    }
-    if (code >= TAM_VTE_KEY_1 && code <= TAM_VTE_KEY_9) {
+    if (mods == META && code >= TAM_VTE_KEY_1 && code <= TAM_VTE_KEY_9) {
         return (struct tb_action){TB_ACTION_WORKSPACE,
             code - TAM_VTE_KEY_1 + 1};
     }
-    switch (code) {
-    case TAM_VTE_KEY_Q:
-        return (struct tb_action){TB_ACTION_CLOSE, 0};
-    case TAM_VTE_KEY_TAB:
-        return (struct tb_action){TB_ACTION_BACK, 0};
-    case TAM_VTE_KEY_COMMA:
-        return (struct tb_action){TB_ACTION_FOCUS_PREV, 0};
-    case TAM_VTE_KEY_DOT:
-        return (struct tb_action){TB_ACTION_FOCUS_NEXT, 0};
+    for (size_t i = 0; i < sizeof(bindings) / sizeof(bindings[0]); i++) {
+        if (bindings[i].mods == mods && bindings[i].code == code) {
+            return (struct tb_action){bindings[i].kind, 0};
+        }
     }
-    return none;
+    return (struct tb_action){TB_ACTION_NONE, 0};
 }
 
 enum tb_answer tb_keys_answer(uint32_t code) {

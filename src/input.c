@@ -110,66 +110,86 @@ static void track_device(struct tb_input *in, struct libinput_device *dev) {
     }
 }
 
+/* The same key on two keyboards is one key, and so with buttons: only the
+ * first press and the last release count. held says how many are down. */
+static bool counts(uint32_t held, bool pressed) {
+    return held == (pressed ? 1u : 0u);
+}
+
+static void on_event(struct tb_input *in, struct libinput_event *ev) {
+    enum libinput_event_type type = libinput_event_get_type(ev);
+    switch (type) {
+    case LIBINPUT_EVENT_DEVICE_ADDED: {
+        struct libinput_device *dev = libinput_event_get_device(ev);
+        track_device(in, dev);
+        light_leds(in, dev);
+        break;
+    }
+    case LIBINPUT_EVENT_KEYBOARD_KEY: {
+        struct libinput_event_keyboard *key =
+            libinput_event_get_keyboard_event(ev);
+        bool pressed = libinput_event_keyboard_get_key_state(key) ==
+            LIBINPUT_KEY_STATE_PRESSED;
+        if (counts(libinput_event_keyboard_get_seat_key_count(key),
+                pressed)) {
+            in->events->key(in->ctx, libinput_event_keyboard_get_key(key),
+                pressed);
+        }
+        break;
+    }
+    case LIBINPUT_EVENT_POINTER_MOTION: {
+        struct libinput_event_pointer *p =
+            libinput_event_get_pointer_event(ev);
+        in->events->motion(in->ctx, libinput_event_pointer_get_dx(p),
+            libinput_event_pointer_get_dy(p));
+        break;
+    }
+    case LIBINPUT_EVENT_POINTER_MOTION_ABSOLUTE: {
+        struct libinput_event_pointer *p =
+            libinput_event_get_pointer_event(ev);
+        in->events->jump(in->ctx,
+            libinput_event_pointer_get_absolute_x_transformed(p,
+                ABSOLUTE_RANGE) / ABSOLUTE_RANGE,
+            libinput_event_pointer_get_absolute_y_transformed(p,
+                ABSOLUTE_RANGE) / ABSOLUTE_RANGE);
+        break;
+    }
+    case LIBINPUT_EVENT_POINTER_BUTTON: {
+        struct libinput_event_pointer *p =
+            libinput_event_get_pointer_event(ev);
+        bool pressed = libinput_event_pointer_get_button_state(p) ==
+            LIBINPUT_BUTTON_STATE_PRESSED;
+        if (counts(libinput_event_pointer_get_seat_button_count(p),
+                pressed)) {
+            in->events->button(in->ctx,
+                libinput_event_pointer_get_button(p), pressed,
+                libinput_event_pointer_get_time(p));
+        }
+        break;
+    }
+    case LIBINPUT_EVENT_POINTER_SCROLL_WHEEL: {
+        struct libinput_event_pointer *p =
+            libinput_event_get_pointer_event(ev);
+        if (libinput_event_pointer_has_axis(p,
+                LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL)) {
+            in->events->wheel(in->ctx,
+                (int)libinput_event_pointer_get_scroll_value_v120(p,
+                    LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
 static void dispatch(struct tb_input *in) {
     if (libinput_dispatch(in->li) != 0) {
         return;
     }
     struct libinput_event *ev;
     while ((ev = libinput_get_event(in->li)) != NULL) {
-        struct libinput_device *dev = libinput_event_get_device(ev);
-        enum libinput_event_type type = libinput_event_get_type(ev);
-        if (type == LIBINPUT_EVENT_DEVICE_ADDED) {
-            track_device(in, dev);
-            light_leds(in, dev);
-        } else if (type == LIBINPUT_EVENT_KEYBOARD_KEY) {
-            struct libinput_event_keyboard *key =
-                libinput_event_get_keyboard_event(ev);
-            bool pressed = libinput_event_keyboard_get_key_state(key) ==
-                LIBINPUT_KEY_STATE_PRESSED;
-            /* The same key on two keyboards is one key: report its first
-             * press and its last release. */
-            uint32_t held = libinput_event_keyboard_get_seat_key_count(key);
-            if (held == (pressed ? 1u : 0u)) {
-                in->events->key(in->ctx, libinput_event_keyboard_get_key(key),
-                    pressed);
-            }
-        } else if (type == LIBINPUT_EVENT_POINTER_SCROLL_WHEEL) {
-            struct libinput_event_pointer *wheel =
-                libinput_event_get_pointer_event(ev);
-            if (libinput_event_pointer_has_axis(wheel,
-                    LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL)) {
-                in->events->wheel(in->ctx,
-                    (int)libinput_event_pointer_get_scroll_value_v120(wheel,
-                        LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
-            }
-        } else if (type == LIBINPUT_EVENT_POINTER_MOTION) {
-            struct libinput_event_pointer *move =
-                libinput_event_get_pointer_event(ev);
-            in->events->motion(in->ctx,
-                libinput_event_pointer_get_dx(move),
-                libinput_event_pointer_get_dy(move));
-        } else if (type == LIBINPUT_EVENT_POINTER_MOTION_ABSOLUTE) {
-            struct libinput_event_pointer *move =
-                libinput_event_get_pointer_event(ev);
-            in->events->jump(in->ctx,
-                libinput_event_pointer_get_absolute_x_transformed(move,
-                    ABSOLUTE_RANGE) / ABSOLUTE_RANGE,
-                libinput_event_pointer_get_absolute_y_transformed(move,
-                    ABSOLUTE_RANGE) / ABSOLUTE_RANGE);
-        } else if (type == LIBINPUT_EVENT_POINTER_BUTTON) {
-            struct libinput_event_pointer *button =
-                libinput_event_get_pointer_event(ev);
-            bool pressed = libinput_event_pointer_get_button_state(button) ==
-                LIBINPUT_BUTTON_STATE_PRESSED;
-            /* As with a key on two keyboards. */
-            uint32_t held =
-                libinput_event_pointer_get_seat_button_count(button);
-            if (held == (pressed ? 1u : 0u)) {
-                in->events->button(in->ctx,
-                    libinput_event_pointer_get_button(button), pressed,
-                    libinput_event_pointer_get_time(button));
-            }
-        }
+        on_event(in, ev);
         libinput_event_destroy(ev);
     }
 }

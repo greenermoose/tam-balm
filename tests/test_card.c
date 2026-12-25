@@ -240,8 +240,18 @@ static void check_order_file(void) {
     CHECK(rmdir(file) == 0 && unlink(link) == 0 && rmdir(dir) == 0);
 }
 
+/* As at the start: 0 when there is a display to use. */
+static int open_displays(struct tb_card *c, const char *only,
+    const struct tb_order *order) {
+    char err[256];
+    bool changed;
+    return tb_card_sync(c, only, order, &changed, err, sizeof(err)) == 0 &&
+        c->count > 0 ? 0 : -1;
+}
+
 int main(void) {
     char err[256] = "";
+    struct tb_order order = {0};
     /* A plain file stands in for the card, so mappings are real. */
     FILE *file = tmpfile();
     CHECK(file != NULL && ftruncate(fileno(file), 64 * 1024) == 0);
@@ -250,10 +260,9 @@ int main(void) {
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
 
-    CHECK(tb_card_open_output(&c, "DP-9", err, sizeof(err)) < 0);
-    CHECK(strstr(err, "DP-9") != NULL && f.live_buffers == 0);
-    /* By default the display with the most pixels, in its preferred mode. */
-    CHECK(tb_card_open_output(&c, NULL, err, sizeof(err)) == 0);
+    CHECK(open_displays(&c, "DP-9", &order) < 0 && f.live_buffers == 0);
+    /* One display by name, in its preferred mode. */
+    CHECK(open_displays(&c, "DP-2", &order) == 0 && c.count == 1);
     struct tb_output *o = &c.outputs[0];
     CHECK(strcmp(o->name, "DP-2") == 0 && o->mode.hdisplay == 48);
     CHECK(tb_output_dpi(o) == 96); /* 160 x 90 mm is not a real size */
@@ -312,11 +321,11 @@ int main(void) {
     tb_card_free(&c);
     CHECK(f.live_buffers == 0 && f.live_fbs == 0 && f.live_blobs == 0);
 
-    /* With the large one unplugged, the other is used, at its true size. */
+    /* The one that is plugged in, at its true size. */
     f.b_connected = false;
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
-    CHECK(tb_card_open_output(&c, NULL, err, sizeof(err)) == 0);
+    CHECK(open_displays(&c, NULL, &order) == 0 && c.count == 1);
     CHECK(strcmp(c.outputs[0].name, "DP-1") == 0);
     struct tb_output laptop = {.mm_width = 344, .mm_height = 194,
         .mode = {.hdisplay = 1920, .vdisplay = 1080}};
@@ -324,14 +333,13 @@ int main(void) {
     tb_card_free(&c);
     /* Every display, left to right: listed names first, then the rest. */
     f.b_connected = true;
-    struct tb_order order;
     static const char list[] = "# mine\n\n  DP-2 \nDP-9\nDP-1\n";
     tb_order_parse(&order, list, sizeof(list) - 1);
     CHECK(order.count == 3 && strcmp(order.names[0], "DP-2") == 0);
     check_order_file();
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
-    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(open_displays(&c, NULL, &order) == 0);
     CHECK(c.count == 2 && strcmp(c.outputs[0].name, "DP-2") == 0 &&
         strcmp(c.outputs[1].name, "DP-1") == 0);
     CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
@@ -368,7 +376,7 @@ int main(void) {
     order.count = 0;
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
-    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(open_displays(&c, NULL, &order) == 0);
     CHECK(c.count == 2 && strcmp(c.outputs[0].name, "DP-1") == 0);
     tb_card_free(&c);
     /* Plugging and unplugging while running: DP-1 is left of DP-2. */
@@ -376,7 +384,7 @@ int main(void) {
     bool changed = true;
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
-    CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);
+    CHECK(open_displays(&c, NULL, &order) == 0);
     CHECK(tb_card_light(&c, err, sizeof(err)) == TB_LIGHT_OK);
     uint32_t a_fb = c.outputs[0].buf[0].fb.fb_id;
     uint32_t a_gen = c.outputs[0].generation;

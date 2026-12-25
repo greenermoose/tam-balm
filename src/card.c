@@ -86,82 +86,63 @@ static const struct tam_kms_mode *usable(
 }
 
 static int add_output(struct tb_card *c,
-    const struct tam_kms_connector *conn, const struct tam_kms_mode *mode,
-    char *err, size_t errlen);
+    const struct tam_kms_connector *conn,
+    const struct tam_kms_mode *mode, char *err, size_t errlen) {
+    struct tb_output *o = &c->outputs[c->count];
+    memset(o, 0, sizeof(*o));
+    o->connector_id = conn->id;
+    o->generation = ++c->generation;
+    /* So an event meant for earlier buffers matches nothing here. */
+    o->flip_serial = o->generation << 16;
+    snprintf(o->name, sizeof(o->name), "%s", conn->name);
+    o->mm_width = conn->mm_width;
+    o->mm_height = conn->mm_height;
+    o->mode = *mode;
+    struct tam_kms_error kerr;
+    bool ok = tam_kms_blob_create_mode_with(c->fd, &o->mode, &o->mode_blob,
+        &kerr, c->ioctl_fn, c->ioctl_ctx) == TAM_KMS_OK;
+    for (int i = 0; i < 2 && ok; i++) {
+        ok = tam_kms_dumb_create_with(c->fd, o->mode.hdisplay,
+            o->mode.vdisplay, &o->buf[i], &kerr, c->ioctl_fn,
+            c->ioctl_ctx) == TAM_KMS_OK;
+    }
+    if (!ok) {
+        snprintf(err, errlen, "cannot set up display %s: %s (%s)", o->name,
+            kerr.message, strerror(kerr.system_errno));
+        free_output(c, o);
+        return -1;
+    }
+    c->count++;
+    return 0;
+}
+
+struct wanted {
+    const struct tam_kms_connector *conn;
+    const struct tam_kms_mode *mode;
+};
 
 /* The connectors we can show something on, left to right: one pass for each
  * listed name, then one for everything else. */
-static size_t wanted(const struct tb_card *c, const char *only,
-    const struct tb_order *order,
-    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS]) {
+static size_t find_wanted(const struct tb_card *c, const char *only,
+    const struct tb_order *order, struct wanted list[TB_CARD_MAX_OUTPUTS]) {
     bool taken[TAM_KMS_MAX_CONNECTORS] = {false};
     size_t n = 0;
     for (size_t pass = 0; pass <= order->count; pass++) {
         for (size_t i = 0; i < c->snap->connector_count &&
                  n < TB_CARD_MAX_OUTPUTS; i++) {
             const struct tam_kms_connector *conn = &c->snap->connectors[i];
-            if (taken[i] || usable(conn) == NULL ||
+            const struct tam_kms_mode *mode = usable(conn);
+            if (taken[i] || mode == NULL ||
                 (only != NULL && strcmp(only, conn->name) != 0) ||
                 (pass < order->count &&
                     strcmp(order->names[pass], conn->name) != 0)) {
                 continue;
             }
             taken[i] = true;
-            list[n++] = conn;
+            list[n++] = (struct wanted){conn, mode};
         }
     }
     return n;
-}
-
-int tb_card_open_output(struct tb_card *c, const char *name, char *err,
-    size_t errlen) {
-    if (c->count >= TB_CARD_MAX_OUTPUTS) {
-        snprintf(err, errlen, "too many displays");
-        return -1;
-    }
-    if (refresh(c, err, errlen) < 0) {
-        return -1;
-    }
-    const struct tam_kms_connector *best = NULL;
-    const struct tam_kms_mode *best_mode = NULL;
-    size_t best_pixels = 0;
-    for (size_t i = 0; i < c->snap->connector_count; i++) {
-        const struct tam_kms_connector *conn = &c->snap->connectors[i];
-        const struct tam_kms_mode *mode = usable(conn);
-        if (mode == NULL ||
-            (name != NULL && strcmp(name, conn->name) != 0)) {
-            continue;
-        }
-        size_t pixels = (size_t)mode->hdisplay * mode->vdisplay;
-        if (pixels > best_pixels) {
-            best = conn;
-            best_mode = mode;
-            best_pixels = pixels;
-        }
-    }
-    if (best == NULL) {
-        snprintf(err, errlen, "%s%s", name != NULL ? "no connected display "
-            "is called " : "no display is connected", name != NULL ? name : "");
-        return -1;
-    }
-
-    return add_output(c, best, best_mode, err, errlen);
-}
-
-int tb_card_open_all(struct tb_card *c, const struct tb_order *order,
-    char *err, size_t errlen) {
-    if (refresh(c, err, errlen) < 0) {
-        return -1;
-    }
-    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS];
-    size_t n = wanted(c, NULL, order, list);
-    snprintf(err, errlen, "no display is connected");
-    for (size_t i = 0; i < n; i++) {
-        if (add_output(c, list[i], usable(list[i]), err, errlen) < 0) {
-            fprintf(stderr, "tam-balm: %s\n", err);
-        }
-    }
-    return c->count > 0 ? 0 : -1;
 }
 
 /* The same picture timings, whatever the kernel calls them. */
@@ -176,8 +157,8 @@ int tb_card_sync(struct tb_card *c, const char *only,
     if (refresh(c, err, errlen) < 0) {
         return -1;
     }
-    const struct tam_kms_connector *list[TB_CARD_MAX_OUTPUTS];
-    size_t n = wanted(c, only, order, list);
+    struct wanted list[TB_CARD_MAX_OUTPUTS];
+    size_t n = find_wanted(c, only, order, list);
     struct tb_output old[TB_CARD_MAX_OUTPUTS];
     size_t old_count = c->count;
     memcpy(old, c->outputs, sizeof(old));
@@ -188,8 +169,8 @@ int tb_card_sync(struct tb_card *c, const char *only,
     for (size_t i = 0; i < n; i++) {
         from[i] = -1;
         for (size_t j = 0; j < old_count; j++) {
-            if (old[j].connector_id == list[i]->id &&
-                same_mode(&old[j].mode, usable(list[i]))) {
+            if (old[j].connector_id == list[i].conn->id &&
+                same_mode(&old[j].mode, list[i].mode)) {
                 from[i] = (int)j;
                 kept[j] = true;
             }
@@ -206,7 +187,8 @@ int tb_card_sync(struct tb_card *c, const char *only,
         if (from[i] >= 0) {
             *changed |= (size_t)from[i] != c->count;
             c->outputs[c->count++] = old[from[i]];
-        } else if (add_output(c, list[i], usable(list[i]), err, errlen) == 0) {
+        } else if (add_output(c, list[i].conn, list[i].mode, err,
+                       errlen) == 0) {
             *changed = true;
         } else {
             fprintf(stderr, "tam-balm: %s\n", err);
@@ -226,37 +208,6 @@ void tb_card_drop(struct tb_card *c, uint32_t connector_id) {
         c->count--;
         return;
     }
-}
-
-static int add_output(struct tb_card *c,
-    const struct tam_kms_connector *best,
-    const struct tam_kms_mode *best_mode, char *err, size_t errlen) {
-    struct tb_output *o = &c->outputs[c->count];
-    memset(o, 0, sizeof(*o));
-    o->connector_id = best->id;
-    o->generation = ++c->generation;
-    /* So an event meant for earlier buffers matches nothing here. */
-    o->flip_serial = o->generation << 16;
-    snprintf(o->name, sizeof(o->name), "%s", best->name);
-    o->mm_width = best->mm_width;
-    o->mm_height = best->mm_height;
-    o->mode = *best_mode;
-    struct tam_kms_error kerr;
-    bool ok = tam_kms_blob_create_mode_with(c->fd, &o->mode, &o->mode_blob,
-        &kerr, c->ioctl_fn, c->ioctl_ctx) == TAM_KMS_OK;
-    for (int i = 0; i < 2 && ok; i++) {
-        ok = tam_kms_dumb_create_with(c->fd, o->mode.hdisplay,
-            o->mode.vdisplay, &o->buf[i], &kerr, c->ioctl_fn,
-            c->ioctl_ctx) == TAM_KMS_OK;
-    }
-    if (!ok) {
-        snprintf(err, errlen, "cannot set up display %s: %s (%s)", o->name,
-            kerr.message, strerror(kerr.system_errno));
-        free_output(c, o);
-        return -1;
-    }
-    c->count++;
-    return 0;
 }
 
 int tb_card_draw_index(const struct tb_card *c, const struct tb_output *o) {
@@ -344,10 +295,29 @@ static bool become_master(struct tb_card *c) {
         DRM_IOCTL_SET_MASTER, NULL) == 0 && is_master(c));
 }
 
+static const struct tam_kms_route *route_for(
+    const struct tam_kms_routing *routing, uint32_t connector_id) {
+    for (size_t i = 0; i < routing->count; i++) {
+        if (routing->routes[i].connector_id == connector_id) {
+            return &routing->routes[i];
+        }
+    }
+    return NULL;
+}
+
+/* Did the program before us leave a night light on this controller? */
+static bool has_gamma(const struct tam_kms_snapshot *snap, uint32_t crtc_id) {
+    for (size_t i = 0; i < snap->crtc_count; i++) {
+        if (snap->crtcs[i].id == crtc_id) {
+            return snap->crtcs[i].props.gamma_lut != 0;
+        }
+    }
+    return false;
+}
+
 static int modeset(struct tb_card *c, unsigned solve_flags,
     struct tam_kms_error *kerr) {
     struct tam_kms_desired_output want[TB_CARD_MAX_OUTPUTS];
-    struct tam_kms_output_config cfg[TB_CARD_MAX_OUTPUTS];
     for (size_t i = 0; i < c->count; i++) {
         want[i].connector_id = c->outputs[i].connector_id;
         want[i].prev_crtc_id = c->outputs[i].crtc_id;
@@ -360,34 +330,20 @@ static int modeset(struct tb_card *c, unsigned solve_flags,
         (solved != TAM_KMS_NO_CRTC || routing.count == 0)) {
         return -1;
     }
+    struct tam_kms_output_config cfg[TB_CARD_MAX_OUTPUTS];
+    const struct tam_kms_route *route[TB_CARD_MAX_OUTPUTS];
     size_t n = 0;
-    bool routed[TB_CARD_MAX_OUTPUTS] = {false};
     for (size_t i = 0; i < c->count; i++) {
-        struct tb_output *o = &c->outputs[i];
-        for (size_t r = 0; r < routing.count; r++) {
-            routed[i] |= routing.routes[r].connector_id == o->connector_id;
-        }
+        const struct tb_output *o = &c->outputs[i];
         /* A blank one keeps its place in the routing, but is off. */
-        if (!routed[i] || o->blank) {
-            continue;
+        route[i] = o->blank ? NULL : route_for(&routing, o->connector_id);
+        if (route[i] != NULL) {
+            cfg[n] = config_for(o, o->front);
+            cfg[n].crtc_id = route[i]->crtc_id;
+            cfg[n].primary_plane_id = route[i]->primary_plane_id;
+            cfg[n].has_gamma_lut = has_gamma(c->snap, route[i]->crtc_id);
+            n++;
         }
-        cfg[n] = config_for(o, o->front);
-        for (size_t r = 0; r < routing.count; r++) {
-            const struct tam_kms_route *route = &routing.routes[r];
-            if (route->connector_id != o->connector_id) {
-                continue;
-            }
-            cfg[n].crtc_id = route->crtc_id;
-            cfg[n].primary_plane_id = route->primary_plane_id;
-            /* Undo a night light left by the program before us. */
-            for (size_t k = 0; k < c->snap->crtc_count; k++) {
-                const struct tam_kms_crtc *crtc = &c->snap->crtcs[k];
-                if (crtc->id == route->crtc_id && crtc->props.gamma_lut != 0) {
-                    cfg[n].has_gamma_lut = true;
-                }
-            }
-        }
-        n++;
     }
     if (tam_kms_build_modeset(c->snap, cfg, n, c->req, kerr) !=
             TAM_KMS_OK ||
@@ -395,14 +351,12 @@ static int modeset(struct tb_card *c, unsigned solve_flags,
             c->ioctl_ctx) != TAM_KMS_OK) {
         return -1;
     }
-    n = 0;
     for (size_t i = 0; i < c->count; i++) {
         struct tb_output *o = &c->outputs[i];
-        o->lit = routed[i] && !o->blank;
+        o->lit = route[i] != NULL;
         if (o->lit) {
-            o->crtc_id = cfg[n].crtc_id;
-            o->plane_id = cfg[n].primary_plane_id;
-            n++;
+            o->crtc_id = route[i]->crtc_id;
+            o->plane_id = route[i]->primary_plane_id;
         }
     }
     return 0;

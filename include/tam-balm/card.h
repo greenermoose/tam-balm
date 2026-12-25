@@ -56,24 +56,15 @@ int tb_card_init(struct tb_card *c, int fd, tam_kms_ioctl_fn ioctl_fn,
 /* Free the buffers. Leaves the last picture up until the card is closed. */
 void tb_card_free(struct tb_card *c);
 
-/* Find a connected display and make its buffers: the one called name, or
- * the one with the most pixels when name is NULL. Returns 0 or -1. */
-int tb_card_open_output(struct tb_card *c, const char *name, char *err,
-    size_t errlen);
-
-/* Make buffers for every connected display, left to right: the names in
- * order first, then the rest as the kernel lists them. A display that cannot
- * be set up is reported on stderr and left out. Returns 0, or -1 when there
- * is none. */
-int tb_card_open_all(struct tb_card *c, const struct tb_order *order,
-    char *err, size_t errlen);
-
-/* Read the displays again and make the outputs match: every usable one, in
- * the order tb_card_open_all() uses, or only the one called only when that
- * is not NULL. An output whose display and mode are unchanged keeps its
- * buffers. Sets changed when any was added, dropped, remade or moved. May
- * leave no output at all. Returns -1, changing nothing, when the displays
- * cannot be read. Call tb_card_light() afterwards. */
+/* Read the displays and make the outputs match, at the start and whenever
+ * one is plugged in or out. There is one for every usable display, left to
+ * right: the names in order first, then the rest as the kernel lists them;
+ * or only for the display called only, when that is not NULL. An output
+ * whose display and mode are unchanged keeps its buffers. Sets changed when
+ * any was added, dropped, remade or moved. May leave no output at all. One
+ * that cannot be set up is left out and reported on stderr, with the last
+ * reason in err. Returns -1, changing nothing, when the displays cannot be
+ * read. Call tb_card_light() afterwards. */
 int tb_card_sync(struct tb_card *c, const char *only,
     const struct tb_order *order, bool *changed, char *err, size_t errlen);
 /* Give up the output for this connector. */
