@@ -1,6 +1,6 @@
 # P01: The console
 
-- **Status:** 0.1.7. All of it is built; 0.2.0 waits for Fred's trial of
+- **Status:** 0.1.8. All of it is built; 0.2.0 waits for Fred's trial of
   the mouse, below. Fred tried 0.0.1 on one 2560 x 1440 display (amdgpu)
   and 0.0.9 on three displays on 2026-12-24: "All works".
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
@@ -47,7 +47,7 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   Done in 0.1.1: the pointer and click to focus. The displays' bottom
   edges count as level, since a text console is told no positions.
   Done in 0.1.2: drag, double and triple click copy to a buffer the nine
-  terminals share; middle click and Ctrl+Shift+V paste. Shift marks in a
+  terminals share; a click and Ctrl+Shift+V paste. Shift marks in a
   program that has the whole screen or asks for the mouse. There is no
   clipboard shared with the desktop.
   Done in 0.1.3: the keyboard goes with the pointer when it crosses to
@@ -57,15 +57,18 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   wheel. Shift keeps the mouse for `tam-balm`.
 - **0.1.5 to 0.1.7, review.** Four faults fixed, less code, and `main.c`
   split into its parts ([R1](../reviews/R1-whole-program.md)).
+- **0.1.8, right click pastes.** Decided by Fred, 2026-12-25: the middle
+  button is hard to press on many mice, so `tam-balm` uses it for nothing.
+  It still goes to a program that asks for the mouse, as the right one does.
 
 ## Fred's trial for 0.2.0
 
-One trial, of 0.1.7, with a real mouse and three displays. The virtual
+One trial, of 0.1.8, with a real mouse and three displays. The virtual
 machine has checked that each of these works; Fred says whether it feels
 right.
 
 1. Move the mouse to another display and type: the text goes there.
-2. Drag over text, off the side onto another display and back; middle click
+2. Drag over text, off the side onto another display and back; right click
    pastes it.
 3. Double click a word, triple click a line.
 4. Scroll back with the wheel, also in the middle of a drag.

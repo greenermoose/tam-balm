@@ -277,8 +277,9 @@ static void release(struct tb_app *a) {
 
 /* A left click gives the keyboard to the display under the pointer, and
  * there changes the mode, goes to the program that asks for the mouse, or
- * starts marking text. A middle click goes to such a program or pastes. A
- * right click only goes to one. */
+ * starts marking text. A right click goes to such a program or pastes. The
+ * middle button only goes to one: many mice make it hard to press, so
+ * nothing of ours depends on it. */
 void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
     uint32_t time) {
     struct tb_app *a = ctx;
@@ -333,7 +334,7 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
     }
     if (button == BTN_LEFT) {
         press(a, (size_t)index, time);
-    } else if (button == BTN_MIDDLE) {
+    } else if (button == BTN_RIGHT) {
         tb_keyboard_paste(a);
     }
 }

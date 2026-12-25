@@ -106,7 +106,7 @@ static void usage(FILE *out) {
         "      The keyboard goes with the pointer to another display, and a left\n"
         "      click brings it to the display clicked.\n"
         "      Drag to copy text; double click copies a word, triple click a\n"
-        "      line. Middle click or Ctrl+Shift+V pastes. In a program that\n"
+        "      line. Right click or Ctrl+Shift+V pastes. In a program that\n"
         "      uses the whole screen or the mouse, hold Shift to mark.\n"
         "      A program that asks for the mouse gets the buttons, movement\n"
         "      and wheel. A click on the mode in the status line changes it.\n"

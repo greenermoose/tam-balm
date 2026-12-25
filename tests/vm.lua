@@ -402,9 +402,15 @@ local function check_all()
         monitor("mouse_button 0")
     end
     run("sleep 0.2")
-    button(4)
+    button(4) -- the middle one, which does nothing
     button(0)
-    pasted("a triple click copies a line and a middle click pastes")
+    monitor("sendkey ret 10")
+    run("sleep 0.5")
+    local _, untouched = run("test ! -e /tmp/pasted")
+    assert(untouched == 0, "the middle button pasted")
+    button(2)
+    button(0)
+    pasted("a triple click copies a line and a right click pastes")
 
     -- A program that asks for the mouse, and writes down what it hears.
     run("rm -f /tmp/mouse")

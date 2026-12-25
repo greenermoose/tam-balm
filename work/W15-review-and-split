@@ -1,4 +1,4 @@
-W15 REVIEW, SPLIT AND SLICES (0.1.5 to 0.1.7)
+W15 REVIEW, SPLIT AND SLICES (0.1.5 to 0.1.8)
 
 Date: 2026-12-25
 AI harness: Claude Code 2.1.358
@@ -15,6 +15,8 @@ GUIDANCE
   work slices that other agents can do."
   Fred: "we should have a command rather than a keybinding", and "finding
   ways to minimize the burden on me".
+  Fred, trying 0.1.7: "Do not use middle click for anything. Make right
+  mouse click do the paste that you were having middle click do."
 
 DONE
 
@@ -26,6 +28,9 @@ DONE
     caught each.
   - arch/system.md and arch/data-structures.md; the other notes corrected.
   - Plans P02 to P04, and a version for each slice.
+  - 0.1.8: a right click pastes, and the middle button does nothing. It
+    still goes to a program that asks for the mouse. Checked by
+    test_gesture and in the virtual machine.
 
 FAILED
 
@@ -36,6 +41,6 @@ FAILED
 
 HANDOFF
 
-  Installed on bosgame at Fred's request; 0.1.4 kept beside it. Fred's
-  trial of the mouse on 0.1.7 makes it 0.2.0.
+  0.1.7 is installed on bosgame at Fred's request; 0.1.4 kept beside it.
+  Fred's trial of the mouse on 0.1.8 makes it 0.2.0.
   The next slice, 0.2.1, need not wait for it.

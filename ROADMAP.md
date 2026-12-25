@@ -3,9 +3,9 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.1.7` (branch `dev`)
+- **Current version:** `0.1.8` (branch `dev`)
 - **Progress:** every display (0.1.0) is done. The mouse (0.2.0) is built
-  and waits for Fred's trial of 0.1.7.
+  and waits for Fred's trial of 0.1.8.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -37,6 +37,8 @@ And on 2026-12-25:
 - The desktop starts from a command, not a key: `tam-desktop`, or Desktop in
   the `go` menu.
 - Fred tests as little as possible: one short list at the end of a phase.
+- `tam-balm` uses the middle mouse button for nothing: it is hard to press on
+  many mice. A right click pastes.
 
 ## Phases and milestones
 
@@ -48,6 +50,7 @@ And on 2026-12-25:
 | **0.1.0** | Every display: focus, workspaces, Set, Mirror and separate modes, unplugging, blanking | Done (2026-12-24) |
 | **0.1.4** | The mouse: pointer, focus, copy and paste, scrolling, status line, reports to programs | Done (2026-12-24) |
 | **0.1.7** | Review: four faults fixed, less code, `main.c` split, mouse rules under unit test | Done (2026-12-25) |
+| **0.1.8** | Right click pastes; the middle button is not used | Done (2026-12-25) |
 | **0.2.0** | Fred's trial of the mouse | In progress |
 
 ### Phase PH02: To the desktop and back (0.2.1 to 0.3.0) — [P02-handoff.md](plans/P02-handoff.md)

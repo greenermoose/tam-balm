@@ -2,6 +2,7 @@
 /* The mouse's rules, on two displays of different heights, with real
  * programs and neither a graphics card nor a mouse. */
 #include <linux/input-event-codes.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -85,6 +86,35 @@ static void check_marking(void) {
     CHECK(g->pointer.id == app.desk.id[SMALL]);
     CHECK(c->sel.active && c->sel.by == row && c->sel.bx == 0);
     click(BTN_LEFT, false);
+}
+
+/* Read what the terminal's program sends back until it has been quiet for
+ * a moment. */
+static void hear_echo(struct tb_console *c) {
+    struct pollfd p = {.fd = c->pty.master, .events = POLLIN};
+    while (poll(&p, 1, 200) > 0 && tb_console_read(c)) {
+    }
+}
+
+/* A right click pastes, once, into the terminal with the keyboard. The
+ * middle button does nothing here: it is hard to press on many mice. */
+static void check_paste(void) {
+    struct tb_console *c = &app.desk.term[SMALL];
+    feed(SMALL, "\033[H\033[2Jword");
+    go(SMALL, 0, 0);
+    click(BTN_LEFT, true);
+    go(SMALL, 3, 0);
+    click(BTN_LEFT, false);
+    CHECK(strcmp(g->copied, "word") == 0);
+    feed(SMALL, "\033[H\033[2J");
+    click(BTN_MIDDLE, true);
+    click(BTN_MIDDLE, false);
+    hear_echo(c);
+    CHECK(c->term.cx == 0);
+    click(BTN_RIGHT, true);
+    click(BTN_RIGHT, false);
+    hear_echo(c);
+    CHECK(c->term.cx == 4);
 }
 
 static void check_program(void) {
@@ -218,6 +248,7 @@ int main(void) {
 
     check_focus();
     check_marking();
+    check_paste();
     check_program();
     check_wheel();
     check_blank();
