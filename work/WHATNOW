@@ -9,7 +9,8 @@ Updated: 2026-12-24, with W8
 STATE
 
   0.0.8 on dev, public at github.com/greenermoose/tam-balm (dev only).
-  0.0.7 stays installed in ~/.local/bin on bosgame, for Fred's trial.
+  0.0.8 is installed in ~/.local/bin on bosgame; 0.0.7 is kept there as
+  tam-balm-0.0.7.
   The wheel and PgUp/PgDn scroll back (W8), tried only in the virtual
   machine.
   Each display has a status line, and Meta+Shift+M changes and saves the
@@ -35,11 +36,12 @@ NEXT
 
 WAITING FOR FRED
 
-  - Try 0.0.7 on the three displays: do all light, in the right order?
+  - Try 0.0.8 on the three displays: do all light, in the right order?
     Unplug and replug one, and switch one off and on.
     Press Meta+Shift+M: Mirror, Separate, then Set.
     Leave one unused for five minutes: does it blank, stay blank and
     wake, without the other displays flickering or rearranging?
+    At a prompt, do the wheel and PgUp scroll back, the right way round?
 
 
 WATCH OUT
