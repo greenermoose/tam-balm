@@ -3,69 +3,54 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-24, with W14
+Updated: 2026-12-25, with W15
 
 
 STATE
 
-  0.1.4 on dev is the rest of the mouse: programs that ask for it get
-  it, and a click on the mode in the status line changes it (W14). It is
-  installed in ~/.local/bin on bosgame, at Fred's request.
-  In the virtual machine it uses 5.2 MB with one display.
-  0.1.3 moves the keyboard with the pointer to another display
-  (W13).
-  0.1.2 on dev copies and pastes with the mouse, and fixes a pointer in
-  0.1.1 that could stay on screen where it no longer was (W12). 0.1.1
-  added the pointer and click to focus (W11). Fred has tried neither.
-  0.1.0 is on dev, public at github.com/greenermoose/tam-balm (dev only).
-  Beside the installed one are kept tam-balm-0.1.3, 0.1.2, 0.0.9 (the 0.1.0 code), 0.0.8 and
-  0.0.7.
-  0.1.0 is done: Fred tried 0.0.9 on three displays, "All works" (W10).
-  0.0.9 adds Meta+Shift+Q to quit, after asking (W9). Fred
-  could not find the way out: nine terminals were open.
-  The wheel and PgUp/PgDn scroll back (W8).
-  Each display has a status line, and Meta+Shift+M changes and saves the
-  mode (W6). An unused display blanks after five minutes, each by its
-  own time (W7).
-  Every display shows a terminal, in Set mode, also when plugged in while
-  running (W4). An empty display says what keys to
-  use (W5), after Fred typed exit and took the blank display for a hang.
-  make test, make sanitize and make test-vm pass: 5.2 MB
-  with one display, 6.2 MB with three, no idle wake-ups.
-  In the virtual machine the three-display checks read the kernel's
-  state, not the picture.
+  0.1.7 on dev: a text console on every display, with the mouse. The
+  review R1 is done and its findings are fixed (W15).
+  make test, make sanitize and make test-vm pass. In the virtual machine it
+  uses 5.1 MB with one display and 6.2 MB with three, with no idle
+  wake-ups. make test-vm takes about a minute.
+  Installed on bosgame is 0.1.4, in ~/.local/bin, with older versions kept
+  beside it as tam-balm-<version>.
+  To learn the code: arch/system.md, then arch/how-it-works.md and
+  arch/data-structures.md.
 
 
 NEXT
 
-  1. When Fred has tried the mouse, mark 0.2.0 done (ROADMAP, P01,
-     VERSION), as 0.1.0 was.
-  2. 0.3.0, plans/P01-console.md: hand the displays to tam-desktop and
-     back with the shells intact, PrtSc, pkexec prompts.
+  1. When Fred has tried the mouse, mark 0.2.0 done: VERSION, README,
+     ROADMAP and P01.
+  2. 0.2.1, plans/P02-handoff.md: give the displays back and take them
+     again. It does not have to wait for the trial.
+  3. Also ready, for another agent: 0.2.3 (PrtSc) and 0.2.4 (passwords) in
+     P02, and 0.4.1 (touchpads) in P04. Claim only the paths you change;
+     src/keyboard.c and tests/vm.lua are shared.
 
 
 WAITING FOR FRED
 
-  A trial of 0.1.4 with a real mouse: a program that
-  uses the mouse, a click on the mode, the wheel while dragging and
-  Shift-marking in a full-screen program. Touchpad tapping is off; decide
-  before 0.5.0.
+  "Install 0.1.7", then the trial in plans/P01-console.md: six things to
+  try with the mouse.
 
 
 WATCH OUT
 
-  - QEMU's default PC gives the machine a VMware mouse with no wheel;
-    tests/vm.lua turns vmport off.
-  - With --display, tam-balm turns off the other displays.
-  - Starting in Separate mode, every display shows terminal 1.
   - Never run it from an agent session: it takes over a real display. Use
     make test-vm.
-  - Fred's desktop is also at stake on a shared card: leave drawing to the
-    test machine.
+  - Fred tests only at the end of a phase. Whatever a machine can check goes
+    in make test or make test-vm.
   - Needs libtam 0.37.0 with install-kms and install-tam-session.
-  - A monitor that drops and returns between two reads looks unchanged
-    and is not set up again. Watch for one staying dark on real hardware.
-  - make test-vm runs each machine under a 150 s limit; both together now
-    take about 95 s of the 360 s allowed.
-  - type_text in tests/vm.lua drops any character it has no key name
-    for, without a word.
+  - With --display, tam-balm turns off the other displays.
+  - Starting in Separate mode, every display shows terminal 1.
+  - A monitor that drops and returns between two reads looks unchanged and
+    is not set up again. Watch for one staying dark on real hardware.
+  - Two faults fixed in 0.1.5 have no test of their own: udevd's messages
+    overflowing, and a display that fails at the start (R1).
+  - In tests/vm.lua: QEMU's default PC has a VMware mouse with no wheel, so
+    vmport is off; type_text drops any character it has no key name for,
+    without a word; compare pictures only after settled().
+  - In the virtual machine the three-display checks read the kernel's
+    state, not the picture.

@@ -1,0 +1,40 @@
+W15 REVIEW, SPLIT AND SLICES (0.1.5 to 0.1.7)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: 7d5e4ff, a25e959, adcab90
+
+GUIDANCE
+
+  Fred: "Plan: review tam-balm. Do we have a good plan? Is all code done
+  so far excellent? Add details to arch/, including a diagram of how
+  tam-balm fits in with the rest of a running system. Refactor code if
+  there are any ways to make it more concise, correct, and easier to
+  maintain. Then make sure that we have milestones and version numbers for
+  work slices that other agents can do."
+  Fred: "we should have a command rather than a keybinding", and "finding
+  ways to minimize the burden on me".
+
+DONE
+
+  - The review, with eight findings: reviews/R1-whole-program.md.
+  - 0.1.5 fixes four faults and a race in make test-vm, whose two machines
+    now run side by side. 0.1.6 removes repeated code. 0.1.7 splits main.c
+    into app, seat, keyboard and gesture, with tests/test_gesture.c.
+  - test_gesture was tried against four faults put back on purpose, and
+    caught each.
+  - arch/system.md and arch/data-structures.md; the other notes corrected.
+  - Plans P02 to P04, and a version for each slice.
+
+FAILED
+
+  - make test-vm failed at the start on unchanged code, three times out of
+    three. The fault was in the check, not the program.
+  - The overflow of udevd's messages has no test: nothing here makes the
+    kernel drop them.
+
+HANDOFF
+
+  Nothing is installed. Fred's trial of the mouse on 0.1.7 makes it 0.2.0.
+  The next slice, 0.2.1, need not wait for it.

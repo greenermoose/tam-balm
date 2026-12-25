@@ -3,7 +3,7 @@
 This file lists every piece of code tam-balm takes from another project.
 An idea taken without its code goes in `ideas/`, not here.
 
-Nothing from outside Tamlinux yet. One piece came from a sibling project:
+Nothing from outside Tamlinux yet. Two pieces came from a sibling project:
 
 ## Input hotplug listener
 

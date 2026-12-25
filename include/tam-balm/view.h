@@ -69,8 +69,8 @@ void tb_view_note(struct tb_view *v,
 int tb_view_fit(struct tb_view *v, bool footer, int *cols, int *rows);
 
 /* The terminal's cell at pixel x, y of the display, or the nearest one.
- * Returns true when the pixel is level with one of its rows; false, leaving col and row
- * alone, on an empty display. */
+ * Returns true when the pixel is level with one of its rows; false, leaving
+ * col and row alone, on an empty display. */
 bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row);
 
 /* Is there anything to draw into buffer index (0 or 1)? */

@@ -1,5 +1,22 @@
 # How it works
 
+What is outside the program is in [system.md](system.md).
+
+## The parts
+
+`src/main.c` reads the options, starts and ends. In between, four files
+share one `struct tb_app`:
+
+- `src/seat.c` takes the session, the card, the displays and the input
+  devices, and gives them back. It lights, blanks and follows displays.
+- `src/keyboard.c` decides whether a key is ours, an answer to a question
+  or the program's.
+- `src/gesture.c` does the same for the mouse.
+- `src/app.c` draws, and listens to the terminals' programs.
+
+The other files know nothing of them or of the event loop, except
+`session.c` and `input.c`, which listen on it for their own devices.
+
 ## The login session (`src/session.c`)
 
 logind lends `tam-balm` the VT, the graphics card and the input devices

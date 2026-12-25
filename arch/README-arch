@@ -29,6 +29,8 @@ KEEPING IT TRUE
 
 IN THIS REPOSITORY
 
-  principles.md     the rules every change follows
-  how-it-works.md   sessions, displays, input and drawing, as built
-  dependencies.md   every library used, and why
+  principles.md        the rules every change follows
+  system.md            how tam-balm fits in a running system, with diagrams
+  how-it-works.md      sessions, displays, input and drawing, as built
+  data-structures.md   the main structs, and who may change them
+  dependencies.md      every library used, and why
