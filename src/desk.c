@@ -84,8 +84,10 @@ static void notes(struct tb_desk *d) {
         }
         tb_view_note(&d->view[i], note);
         tb_view_ask(&d->view[i], ask);
+        /* One display has no mode to choose, so none is shown. */
         tb_view_status(&d->view[i], tb_ws_count(&d->ws),
-            tb_ws_selected(&d->ws, i), tb_ws_mode_name(d->ws.mode));
+            tb_ws_selected(&d->ws, i),
+            d->count > 1 ? tb_ws_mode_name(d->ws.mode) : NULL);
     }
 }
 

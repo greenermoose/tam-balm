@@ -301,7 +301,7 @@ static void say(struct tam_vte_term *t, const char *format, ...) {
 }
 
 /* The workspaces, the one shown standing out and the one under the pointer
- * lighter, the mode, and how far back a scrolled screen is; or the
+ * lighter, the mode, lighter too under the pointer, and how far back a scrolled screen is; or the
  * question. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
@@ -323,7 +323,9 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
             say(&t, "%s %u \033[27;39;100m", look, i);
         }
         if (v->mode != NULL) {
-            say(&t, "  %s", v->mode);
+            say(&t, "  %s%s\033[39;100m",
+                tb_view_on_mode(v, v->ptr_x, v->ptr_y)
+                    ? "\033[97;48;5;243m" : "", v->mode);
         }
         /* So a screen that is scrolled back does not look hung. Every change
          * of the distance redraws the whole display, and this with it. */

@@ -1,4 +1,4 @@
-W17 CLICK AND HOVER ON THE WORKSPACE NUMBERS (0.2.2)
+W17 CLICK AND HOVER ON THE WORKSPACE NUMBERS (0.2.2, 0.2.3)
 
 Date: 2026-12-25
 AI harness: Claude Code 2.1.358
@@ -8,15 +8,20 @@ GUIDANCE
 
   Fred: "yes, add click and hover on the workspace numbers, bump the
   version"
+  Fred: "hover should work over set, too. It's not clear you can click on
+  that without some hover effect."
+  Fred: "Don't bother showing mode at all on a single display."
 
 DONE
 
   - A left click on a number in the status line does what Meta+number
     does (tb_view_on_workspace, src/gesture.c).
   - The number under the pointer is drawn lighter (draw_status).
+  - 0.2.3: the mode name is drawn lighter too. With one display it
+    is no longer shown.
   - Unit tests for the hit test, the highlight and the click.
   - make test, make sanitize, make test-vm pass.
-  - Installed on bosgame. The planned slices are now 0.2.3 to 0.2.5.
+  - Installed on bosgame. The planned slices are now 0.2.4 to 0.2.6.
 
 FAILED
 
@@ -25,4 +30,4 @@ FAILED
 
 HANDOFF
 
-  Next is 0.2.3 in plans/P02-handoff.md. Fred has not yet tried 0.2.2.
+  Next is 0.2.4 in plans/P02-handoff.md. Fred has not yet tried 0.2.3.

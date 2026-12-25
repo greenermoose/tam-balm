@@ -83,7 +83,8 @@ static void check_pointer(struct tb_view *v) {
     CHECK(!tb_view_stale(v, 1));
 }
 
-/* The number under the pointer stands out, and only while it is there. */
+/* What a click would act on stands out under the pointer, and only while it
+ * is there. */
 static void check_hover(struct tb_view *v) {
     static uint32_t plain[480 * 300], over[480 * 300];
     size_t pitch = 480 * sizeof(plain[0]);
@@ -101,6 +102,17 @@ static void check_hover(struct tb_view *v) {
     tb_view_draw(v, 0, plain, pitch);
     memcpy(over, plain, sizeof(plain)); /* only what changes is drawn */
     tb_view_pointer(v, x, y);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(over[left] != plain[left]);
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(memcmp(plain, over, sizeof(plain)) == 0);
+
+    /* The mode's name too: its first letter's cell, the pointer further
+     * along it. */
+    left = v->pad + (3 * (int)v->workspaces + 2) * v->font.cell_w;
+    CHECK(tb_view_on_mode(v, left, y));
+    tb_view_pointer(v, left + 2 * v->font.cell_w, y);
     tb_view_draw(v, 0, over, pitch);
     CHECK(over[left] != plain[left]);
     tb_view_pointer(v, -1, -1);
@@ -260,6 +272,9 @@ int main(void) {
     CHECK(plug(&d, "2", err, sizeof(err)) == 0);
     CHECK(!tb_desk_cycle(&d) && d.ws.mode == TB_WS_SET);
     CHECK(d.view[0].workspaces == 9);
+    /* One display has no mode to choose: none shown, nothing to click. */
+    CHECK(d.view[0].mode == NULL && !tb_view_on_mode(&d.view[0],
+        d.view[0].pad + 29 * d.view[0].font.cell_w, 0));
     CHECK(shows(&d) == 2 && d.focus == 0 && d.view[0].focused);
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 123 && d.focus == 1); /* still on the same display */

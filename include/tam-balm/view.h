@@ -29,7 +29,7 @@ struct tb_view {
     int width, height, pad;
     int status_h;          /* the status line, at the top */
     unsigned workspaces, workspace; /* what it says */
-    const char *mode;      /* NULL until told */
+    const char *mode;      /* NULL: none shown */
     int footer_h;          /* 0 without a footer */
     uint32_t *strip;       /* one row, or the footer, being drawn */
     int strip_h;
@@ -54,7 +54,7 @@ void tb_view_close(struct tb_view *v);
 void tb_view_attach(struct tb_view *v, struct tb_console *console);
 void tb_view_focus(struct tb_view *v, bool focused);
 /* What the status line says: how many workspaces there are, the one shown
- * and the mode's name, which must stay valid. */
+ * and the mode's name, which must stay valid; NULL shows no mode. */
 void tb_view_status(struct tb_view *v, unsigned workspaces,
     unsigned workspace, const char *mode);
 /* A question to put where the status line is; empty takes it away. */
@@ -78,7 +78,8 @@ bool tb_view_stale(struct tb_view *v, int index);
 /* The workspace whose number in the status line is at pixel x, y of the
  * display; 0 for none. The number under the pointer stands out. */
 unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y);
-/* Is pixel x, y of the display on the mode's name in the status line? */
+/* Is pixel x, y of the display on the mode's name in the status line? The
+ * name under the pointer stands out. */
 bool tb_view_on_mode(const struct tb_view *v, int x, int y);
 /* Bring buffer index up to date. map holds height rows of pitch bytes. */
 void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch);
