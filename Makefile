@@ -88,7 +88,10 @@ test-vm:
 
 _test-vm:
 	@$(RUN_STAGE) "Build tam-balm" $(MAKE) --no-print-directory $(B)/tam-balm
-	@$(RUN_STAGE) "Virtual machine check" timeout 360 $(LUA) tests/vm.lua $(B)/tam-balm
+	@$(RUN_STAGE) "Virtual machine checks" sh -c '\
+		timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm one & one=$$!; \
+		timeout 180 $(LUA) tests/vm.lua $(B)/tam-balm three; three=$$?; \
+		wait $$one && exit $$three'
 
 install:
 	+@$(RUN_SESSION) "tam-balm: install" $(MAKE) --no-print-directory _install

@@ -85,7 +85,8 @@ Meta+Shift+M goes to the next mode. `src/mode.c` saves it in
 ## Input (`src/input.c`)
 
 libinput reads the devices. Plugging in and out comes from udevd's own
-messages, after it has described the device. A key held on two keyboards
+messages, after it has described the device. When the kernel had to drop
+some of those messages, `/dev/input` is read again. A key held on two keyboards
 is one key. The wheel scrolls the terminal with the keyboard.
 
 ## Mouse reports (`src/mouse.c`)

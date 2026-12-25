@@ -774,7 +774,8 @@ static bool cell_of(struct app *a, const struct tb_console *c, uint32_t id,
     int x = (int)a->pointer.x, y = (int)a->pointer.y;
     struct tb_view *v = &a->desk.view[at];
     if (v->console != c) {
-        /* Past the side it left by. */
+        /* Past the side it left by, as high above the bottom edge. */
+        y += a->desk.view[from].height - v->height;
         v = &a->desk.view[from];
         x = at < from ? 0 : v->width - 1;
     }
@@ -1069,20 +1070,15 @@ static char *find_command(const char *name) {
 }
 
 static void load_order(struct tb_order *order) {
-    const char *config = getenv("XDG_CONFIG_HOME");
-    const char *home = getenv("HOME");
-    char path[4096];
-    int n = -1;
-    if (config != NULL && config[0] == '/') {
-        n = snprintf(path, sizeof(path), "%s/tam-balm/displays", config);
-    } else if (home != NULL && home[0] == '/') {
-        n = snprintf(path, sizeof(path), "%s/.config/tam-balm/displays",
-            home);
+    char *base = tam_xdg_base(TAM_XDG_CONFIG);
+    char *path = base != NULL ? tam_path_join(base, "tam-balm/displays")
+                              : NULL;
+    if (tb_order_load(order, path) < 0) {
+        fprintf(stderr, "tam-balm: cannot read %s: %s\n", path,
+            strerror(errno));
     }
-    order->count = 0;
-    if (n > 0 && (size_t)n < sizeof(path)) {
-        tb_order_load(order, path);
-    }
+    free(path);
+    free(base);
 }
 
 static int open_card(struct app *a, const struct options *opt, char *err,
@@ -1147,6 +1143,12 @@ static int start(struct app *a, const struct options *opt, char *err,
     if (layout != NULL) {
         tam_vte_kbd_set_layout(&a->kbd, layout);
     }
+    if (place_displays(a, err, errlen) < 0) {
+        if (a->desk.count == 0) {
+            return -1;
+        }
+        fprintf(stderr, "tam-balm: %s\n", err); /* the others will do */
+    }
     /* The keyboard starts on the display with the most pixels. */
     size_t focus = 0, most = 0;
     for (size_t i = 0; i < a->card.count; i++) {
@@ -1156,9 +1158,6 @@ static int start(struct app *a, const struct options *opt, char *err,
             focus = i;
             most = pixels;
         }
-    }
-    if (place_displays(a, err, errlen) < 0) {
-        return -1;
     }
     tb_idle_new(&a->card, now_ms());
     if (a->uevent_fd < 0 || tam_loop_watch(a->loop, a->uevent_fd,

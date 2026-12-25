@@ -4,12 +4,17 @@
 -- computer's kernel and /usr (read-only) with an empty /etc, keeps
 -- everything in memory, and has no disk and no network.
 --
---   lua tests/vm.lua build/tam-balm
+--   lua tests/vm.lua build/tam-balm one     one display, with pictures
+--   lua tests/vm.lua build/tam-balm three   three displays
 --
--- Screenshots are left in build/vm/.
+-- Each works in a folder of its own, so both may run at once. Screenshots
+-- are left there: build/vm-one/ and build/vm-three/.
 
 local BIN = arg[1] or "build/tam-balm"
-local DIR = "build/vm"
+local MACHINE = arg[2]
+assert(MACHINE == "one" or MACHINE == "three",
+    "usage: lua tests/vm.lua PROGRAM one|three")
+local DIR = "build/vm-" .. MACHINE
 local WIDTH, HEIGHT = 1280, 720
 local BACKGROUND = "\x1a\x1b\x26" -- the terminal's background color
 local MEMORY_LIMIT_KB = 37478     -- half of tam-pane plus one tam-last
@@ -243,10 +248,21 @@ local function wait_for_picture(what, name, test)
         ".ppm)")
 end
 
+-- A picture that has stopped changing.
+local function settled(name)
+    local last
+    return wait_for_picture("a still screen", name, function(picture)
+        local same = picture == last
+        last = picture
+        run("sleep 0.3")
+        return same
+    end)
+end
+
 -- The checks ------------------------------------------------------------
 
 local function ok(text)
-    print("vm: " .. text .. ": ok")
+    print("vm " .. MACHINE .. ": " .. text .. ": ok")
 end
 
 local function start_balm(command)
@@ -307,7 +323,7 @@ local function check_all()
     ok("no wake-ups in 5 idle seconds")
     local pss = tonumber((run("awk '/^Pss:/{print $2}' /proc/" .. pid ..
         "/smaps_rollup")))
-    print(("vm: tam-balm uses %.1f MB (limit %.1f MB)"):format(pss / 1024,
+    print(("vm " .. MACHINE .. ": tam-balm uses %.1f MB (limit %.1f MB)"):format(pss / 1024,
         MEMORY_LIMIT_KB / 1024))
     assert(pss <= MEMORY_LIMIT_KB, "over the memory limit")
 
@@ -445,9 +461,11 @@ local function check_all()
     ok("leaving the VT lets go of a held button")
     run("pkill -x cat")
     run("sleep 0.5")
+    local unanswered = settled("unanswered")
     monitor("sendkey ret 10") -- and hide the pointer
-
-    local picture = screenshot("typed")
+    wait_for_picture("the next prompt", "typed",
+        function(p) return p ~= unanswered end)
+    local picture = settled("typed")
     for round = 1, 5 do
         monitor("sendkey ctrl-alt-f2")
         wait_for("VT 2", "test $(fgconsole) = 2")
@@ -462,7 +480,7 @@ local function check_all()
     wait_for("typing after the VT switches", "test -s /tmp/typed")
     ok("five VT switches, with the same picture after each")
 
-    local staying = screenshot("staying")
+    local staying = settled("staying")
     monitor("sendkey meta_l-shift-q 10")
     wait_for_picture("the question", "asking",
         function(p) return p ~= staying end)
@@ -638,7 +656,7 @@ local function check_three()
     ok("no wake-ups in 5 idle seconds")
     local pss = tonumber((run("awk '/^Pss:/{print $2}' /proc/" .. pid ..
         "/smaps_rollup")))
-    print(("vm: tam-balm uses %.1f MB with three displays"):format(
+    print(("vm " .. MACHINE .. ": tam-balm uses %.1f MB with three displays"):format(
         pss / 1024))
 
     key("meta_l-2")
@@ -797,16 +815,18 @@ local function boot(displays, checks)
         machine.mon_in:write("quit\n")
     end
     if not passed then
-        io.stderr:write("vm: FAILED: ", tostring(message), "\n")
+        io.stderr:write("vm ", MACHINE, ": FAILED: ", tostring(message), "\n")
         os.exit(1)
     end
-    -- Let it go before its files are used again.
-    machine.mon_out:read("a")
+    machine.mon_out:read("a") -- until it has gone
 end
 
 kernel = capture("uname -r")
 build_image(kernel)
-make_displays()
-make_mouse_program()
-boot(ONE, check_all)
-boot(THREE, check_three)
+if MACHINE == "one" then
+    make_mouse_program()
+    boot(ONE, check_all)
+else
+    make_displays()
+    boot(THREE, check_three)
+end

@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "check.h"
@@ -219,6 +220,26 @@ static int fake_ioctl(void *ctx, int fd, unsigned long req, void *arg) {
     }
 }
 
+/* The file of names: through a link too, and saying when it is no use. */
+static void check_order_file(void) {
+    char dir[] = "/tmp/tam-balm-order-XXXXXX", file[64], link[64];
+    CHECK(mkdtemp(dir) != NULL);
+    snprintf(file, sizeof(file), "%s/displays", dir);
+    snprintf(link, sizeof(link), "%s/link", dir);
+    struct tb_order order = {.count = 3};
+    CHECK(tb_order_load(&order, file) == 0 && order.count == 0);
+    CHECK(tb_order_load(&order, NULL) == 0 && order.count == 0);
+    FILE *f = fopen(file, "w");
+    CHECK(f != NULL && fputs("HDMI-A-1\nDP-1\n", f) >= 0 && fclose(f) == 0);
+    CHECK(tb_order_load(&order, file) == 0 && order.count == 2);
+    CHECK(symlink(file, link) == 0);
+    CHECK(tb_order_load(&order, link) == 0 && order.count == 2 &&
+        strcmp(order.names[0], "HDMI-A-1") == 0);
+    CHECK(unlink(file) == 0 && mkdir(file, 0700) == 0);
+    CHECK(tb_order_load(&order, file) == -1 && order.count == 0);
+    CHECK(rmdir(file) == 0 && unlink(link) == 0 && rmdir(dir) == 0);
+}
+
 int main(void) {
     char err[256] = "";
     /* A plain file stands in for the card, so mappings are real. */
@@ -307,6 +328,7 @@ int main(void) {
     static const char list[] = "# mine\n\n  DP-2 \nDP-9\nDP-1\n";
     tb_order_parse(&order, list, sizeof(list) - 1);
     CHECK(order.count == 3 && strcmp(order.names[0], "DP-2") == 0);
+    check_order_file();
     CHECK(tb_card_init(&c, fileno(file), fake_ioctl, &f, err,
         sizeof(err)) == 0);
     CHECK(tb_card_open_all(&c, &order, err, sizeof(err)) == 0);

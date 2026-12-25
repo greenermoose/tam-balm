@@ -271,8 +271,9 @@ bool tb_input_parse_uevent(const char *buf, size_t len, bool *added,
 }
 
 /* Read one message. Returns its length, 0 for one to ignore, -1 when there
- * are no more. Only root may speak for udevd. */
-static ssize_t read_uevent(int fd, char *buf, size_t size) {
+ * are no more. Sets lost when the kernel had to drop some. Only root may
+ * speak for udevd. */
+static ssize_t read_uevent(int fd, char *buf, size_t size, bool *lost) {
     struct sockaddr_nl from = {0};
     struct iovec iov = {.iov_base = buf, .iov_len = size};
     union {
@@ -289,6 +290,7 @@ static ssize_t read_uevent(int fd, char *buf, size_t size) {
         n = recvmsg(fd, &msg, 0);
     } while (n < 0 && errno == EINTR);
     if (n < 0) {
+        *lost |= errno == ENOBUFS;
         return errno == ENOBUFS ? 0 : -1;
     }
     struct cmsghdr *cm = CMSG_FIRSTHDR(&msg);
@@ -310,10 +312,11 @@ static void on_uevent(int fd, unsigned mask, void *data) {
         return;
     }
     char buf[UEVENT_BUF];
+    bool lost = false;
     for (int i = 0; i < 16; i++) {
-        ssize_t n = read_uevent(fd, buf, sizeof(buf));
+        ssize_t n = read_uevent(fd, buf, sizeof(buf), &lost);
         if (n < 0) {
-            return;
+            break;
         }
         bool added;
         char path[TB_INPUT_PATH_MAX];
@@ -329,6 +332,9 @@ static void on_uevent(int fd, unsigned mask, void *data) {
             remove_device(in, path);
         }
         dispatch(in);
+    }
+    if (lost && !in->suspended) {
+        rescan(in); /* one of the lost messages may have been a keyboard's */
     }
 }
 

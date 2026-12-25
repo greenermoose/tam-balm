@@ -268,6 +268,17 @@ int main(void) {
         }
     }
     CHECK(left == 0 && shows(&d) == 0);
+
+    /* A display too small for text is left out; the others go on. */
+    struct tb_desk_display list[2] = {
+        {.id = 40, .generation = 1, .cfg = {.font_pt = 10, .dpi = 96,
+            .width = 4, .height = 4}},
+        {.id = 41, .generation = 1, .cfg = {.font_pt = 10, .dpi = 96,
+            .width = 640, .height = 400}},
+    };
+    err[0] = '\0';
+    CHECK(tb_desk_set_displays(&d, list, 2, err, sizeof(err)) == -1);
+    CHECK(err[0] != '\0' && d.count == 1 && d.id[0] == 41);
     tb_desk_free(&d);
     while (waitpid(-1, NULL, 0) > 0) {
     }

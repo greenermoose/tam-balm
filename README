@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.1.4:
+  Version 0.1.5:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.

@@ -2,10 +2,11 @@
 #include "tam-balm/order.h"
 
 #include <ctype.h>
-#include <fcntl.h>
+#include <errno.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
+
+#include <tam.h>
 
 #define FILE_MAX 4096
 
@@ -31,23 +32,17 @@ void tb_order_parse(struct tb_order *o, const char *text, size_t len) {
     }
 }
 
-void tb_order_load(struct tb_order *o, const char *path) {
-    char text[FILE_MAX];
-    size_t len = 0;
+int tb_order_load(struct tb_order *o, const char *path) {
     o->count = 0;
-    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0) {
-        return;
+    if (path == NULL) {
+        return 0;
     }
-    struct stat st;
-    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode) &&
-        st.st_size <= FILE_MAX) {
-        ssize_t n;
-        while (len < sizeof(text) &&
-               (n = read(fd, text + len, sizeof(text) - len)) > 0) {
-            len += (size_t)n;
-        }
-        tb_order_parse(o, text, len);
+    size_t len = 0;
+    char *text = tam_fs_read(path, FILE_MAX, &len);
+    if (text == NULL) {
+        return errno == ENOENT ? 0 : -1;
     }
-    close(fd);
+    tb_order_parse(o, text, len);
+    free(text);
+    return 0;
 }
