@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
+
+#include "tam-balm/shot.h"
 
 /* A program that asks us to hold the picture and then dies must not freeze
  * the screen: terminals agree on giving up after a moment. */
@@ -156,6 +159,94 @@ static void on_program_exit(pid_t pid, int status, void *data) {
     /* Else a terminal already closed with Meta+Q. */
 }
 
+static void on_shot_exit(pid_t pid, int status, void *data) {
+    struct tb_app *a = data;
+    if (a->shot.pid != pid) {
+        return;
+    }
+    a->shot.pid = 0;
+    bool ok = WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    if (!ok) {
+        (void)unlink(a->shot.path);
+        fprintf(stderr, "tam-balm: cannot write %s\n", a->shot.path);
+    }
+    if (!a->shot.dismissed) {
+        char msg[TB_VIEW_NOTICE_MAX];
+        if (ok) {
+            snprintf(msg, sizeof(msg), "Saved %.240s", a->shot.path);
+        } else {
+            snprintf(msg, sizeof(msg), "Screenshot failed");
+        }
+        tb_desk_notice(&a->desk, msg);
+        tb_app_request_draw(a);
+    }
+}
+
+void tb_app_screenshot(struct tb_app *a) {
+    if (a->shot.pid > 0 || !a->seat.card.active || a->desk.count == 0 ||
+        a->desk.focus >= a->seat.card.count) {
+        return;
+    }
+    const struct tb_output *o = &a->seat.card.outputs[a->desk.focus];
+    if (o->blank || !o->lit) {
+        return;
+    }
+    int shown = o->flip_pending ? (o->front ^ 1) : o->front;
+    int width = (int)o->mode.hdisplay;
+    int height = (int)o->mode.vdisplay;
+    uint8_t *rgb = tb_shot_copy_xrgb(o->buf[shown].map, width, height,
+        o->buf[shown].pitch);
+    if (rgb == NULL) {
+        fprintf(stderr, "tam-balm: cannot copy screenshot: %s\n",
+            strerror(errno));
+        tb_desk_notice(&a->desk, "Screenshot failed: out of memory");
+        tb_app_request_draw(a);
+        return;
+    }
+    char path[TB_VIEW_NOTICE_MAX];
+    char err[160];
+    int fd = tb_shot_create(NULL, 0, path, sizeof(path), err, sizeof(err));
+    if (fd < 0) {
+        free(rgb);
+        fprintf(stderr, "tam-balm: %s\n", err);
+        char msg[TB_VIEW_NOTICE_MAX];
+        snprintf(msg, sizeof(msg), "Screenshot failed: %.220s", err);
+        tb_desk_notice(&a->desk, msg);
+        tb_app_request_draw(a);
+        return;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        int saved = errno;
+        close(fd);
+        (void)unlink(path);
+        free(rgb);
+        fprintf(stderr, "tam-balm: cannot fork for screenshot: %s\n",
+            strerror(saved));
+        tb_desk_notice(&a->desk, "Screenshot failed");
+        tb_app_request_draw(a);
+        return;
+    }
+    if (pid == 0) {
+        int rc = tb_shot_write_png(fd, rgb, width, height);
+        if (close(fd) < 0) {
+            rc = -1;
+        }
+        _exit(rc == 0 ? 0 : 1);
+    }
+    close(fd);
+    free(rgb);
+    a->shot.pid = pid;
+    snprintf(a->shot.path, sizeof(a->shot.path), "%s", path);
+    a->shot.dismissed = false;
+    if (tam_loop_add_child(a->loop, pid, on_shot_exit, a) < 0) {
+        int status = 0;
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+        }
+        on_shot_exit(pid, status, a);
+    }
+}
+
 void tb_app_init(struct tb_app *a, char *const *argv) {
     memset(a, 0, sizeof(*a));
     tb_seat_init(&a->seat);
@@ -167,6 +258,12 @@ void tb_app_init(struct tb_app *a, char *const *argv) {
 }
 
 void tb_app_free(struct tb_app *a) {
+    if (a->shot.pid > 0) {
+        tam_loop_remove_child(a->loop, a->shot.pid);
+        while (waitpid(a->shot.pid, NULL, 0) < 0 && errno == EINTR) {
+        }
+        a->shot.pid = 0;
+    }
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         if (!a->desk.open[n]) {
             continue;

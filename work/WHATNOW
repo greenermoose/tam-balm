@@ -3,19 +3,19 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W18
+Updated: 2026-12-25, with W19
 
 
 STATE
 
-  0.2.4 on dev: tam-balm listens on a private socket (TAM_BALM_SOCKET,
-  mode 0600, same-UID check), handles non-blocking desktop requests one at
-  a time, releases the seat, runs tam-desktop on the VT with
-  TAM_BALM_REPORT_FD, and reclaims the seat and replies ok or error when it
-  ends (W18). SIGUSR1 is removed.
+  0.2.5 on dev: PrtSc saves what the focused display shows as a PNG
+  (screenshot-<date>_<time>-XXXXXX.png in TAMLINUX_SCREENSHOT_DIR, else
+  XDG_PICTURES_DIR or ~/Pictures) using a self-contained Sub/Up + fixed
+  Huffman PNG writer in a child process, and shows the saved path on the
+  status line until the next key (W19).
   make test, make sanitize and make test-vm pass. In the virtual machine it
   uses 5.1 MB with one display and 6.2 MB with three, with no idle
-  wake-ups. make test-vm takes about 70 seconds (run with TAM_MAKE_WATCH=0
+  wake-ups. make test-vm takes about 73 seconds (run with TAM_MAKE_WATCH=0
   while make-timer's stall watch does not track backgrounded QEMU).
   Installed on bosgame is 0.2.3, in ~/.local/bin, with older versions kept
   beside it as tam-balm-<version>.
@@ -27,9 +27,9 @@ NEXT
 
   1. tam-stem 0.3.19, plans/P02-handoff.md: tam-desktop asks tam-balm over
      TAM_BALM_SOCKET and reports errors on TAM_BALM_REPORT_FD.
-  2. In tam-balm: 0.2.5 (PrtSc) and 0.2.6 (passwords) in P02, and 0.4.1
-     (touchpads) in P04. Claim only the paths you change; src/keyboard.c
-     and tests/vm.lua are shared.
+  2. In tam-balm: 0.2.6 (pkexec passwords) in P02, and 0.4.1 (touchpads)
+     in P04. Claim only the paths you change; src/keyboard.c and
+     tests/vm.lua are shared.
 
 
 WAITING FOR FRED

@@ -31,6 +31,7 @@ static const struct {
     {META | SHIFT, TAM_VTE_KEY_M, TB_ACTION_MODE},
     {META | SHIFT, TAM_VTE_KEY_Q, TB_ACTION_QUIT},
     {CTRL | SHIFT, TAM_VTE_KEY_V, TB_ACTION_PASTE},
+    {0, TAM_VTE_KEY_SYSRQ, TB_ACTION_SCREENSHOT},
 };
 
 struct tb_action tb_keys_action(uint32_t code, unsigned mods) {

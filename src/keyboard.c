@@ -127,6 +127,11 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
     case TB_ACTION_PASTE:
         tb_keyboard_paste(a);
         return;
+    case TB_ACTION_SCREENSHOT:
+        if (!tb_seat_only_wakes(a, a->desk.focus)) {
+            tb_app_screenshot(a);
+        }
+        return;
     case TB_ACTION_NONE:
         break;
     }
@@ -166,10 +171,20 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
     }
     tam_vte_kbd_key(kbd, code, true);
     tb_keyboard_stop_repeat(a);
-    /* Typing puts the pointer out of the way until the mouse moves. */
-    if (a->gesture.pointer.shown && !tam_vte_key_is_modifier(code)) {
-        a->gesture.pointer.shown = false;
-        tb_app_request_draw(a);
+    /* Typing puts the pointer out of the way until the mouse moves, and
+     * clears any status-line notice. */
+    if (!tam_vte_key_is_modifier(code)) {
+        if (a->gesture.pointer.shown) {
+            a->gesture.pointer.shown = false;
+            tb_app_request_draw(a);
+        }
+        if (a->shot.pid > 0) {
+            a->shot.dismissed = true;
+        }
+        if (a->desk.notice[0] != '\0') {
+            tb_desk_notice(&a->desk, "");
+            tb_app_request_draw(a);
+        }
     }
     struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
     if (action.kind != TB_ACTION_NONE &&

@@ -31,6 +31,7 @@ struct tb_desk {
     size_t was_term[TB_WS_MAX_OUTPUTS], was_count, was_focus;
     bool started;
     bool asking;         /* whether to quit */
+    char notice[TB_VIEW_NOTICE_MAX]; /* shown on the status line until a key */
     char *const *argv;
     const char *socket_path; /* TAM_BALM_SOCKET for each terminal, or NULL */
     /* A terminal started. */
@@ -71,6 +72,8 @@ void tb_desk_focus_on(struct tb_desk *d, size_t index);
 size_t tb_desk_close(struct tb_desk *d, size_t index);
 /* Ask on every display whether to quit, or stop asking. */
 void tb_desk_ask(struct tb_desk *d, bool asking);
+/* Show a notice on every display's status line; empty clears it. */
+void tb_desk_notice(struct tb_desk *d, const char *text);
 /* Choose terminal sizes again, after a program asked for a footer. */
 void tb_desk_refit(struct tb_desk *d);
 

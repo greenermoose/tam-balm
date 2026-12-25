@@ -1,0 +1,43 @@
+W19 PRTSC SCREENSHOTS (0.2.5)
+
+Date: 2026-12-25
+AI harness: Antigravity
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice for tam-balm."
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Added include/tam-balm/shot.h and src/shot.c with directory resolution
+    (TAMLINUX_SCREENSHOT_DIR, else XDG_PICTURES_DIR, else $HOME/Pictures),
+    atomic unique file creation (screenshot-YYYY-MM-DD_HH-MM-SS-XXXXXX.png,
+    mode 0600, auto-creating missing directories), XRGB8888-to-RGB24 buffer
+    copy, and a self-contained PNG writer (Sub/Up row filters, zlib +
+    RFC 1951 fixed Huffman DEFLATE with distance-1 run-length matches,
+    streamed 16 KB IDAT chunks, CRC-32 and Adler-32; zero new dependencies).
+  - Bound unmodified PrtSc (TAM_VTE_KEY_SYSRQ) to TB_ACTION_SCREENSHOT in
+    src/keys.c, added a status-line notice to view/desk cleared on the next
+    non-modifier key press, and wired async child-process PNG writing in
+    src/app.c and src/keyboard.c.
+  - Added tests/test_shot.c (66 checks, decoding PNGs back pixel-for-pixel
+    with pngtopnm), extended tests/test_keys.c (31 checks), and added a VM
+    check in tests/vm.lua verifying the saved PNG matches QEMU's screendump
+    pixel for pixel and that the status-line notice appears and clears on
+    the next key.
+  - Updated README, keys/keybindings.md, ROADMAP.md, plans/P02-handoff.md,
+    work/WHATNOW and bumped VERSION to 0.2.5.
+  - make test, make sanitize and TAM_MAKE_WATCH=0 make test-vm pass
+    (5.1 MB on one display, 6.2 MB on three, zero idle wake-ups).
+
+FAILED
+
+  None.
+
+HANDOFF
+
+  Next in tam-balm is 0.2.6 (pkexec passwords) in plans/P02-handoff.md, or
+  0.4.1 (touchpads) in plans/P04-machines.md; tam-stem 0.3.19 (tam-desktop
+  asking tam-balm over TAM_BALM_SOCKET) is also ready. Nothing installed.

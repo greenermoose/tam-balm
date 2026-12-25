@@ -84,6 +84,7 @@ static void notes(struct tb_desk *d) {
         }
         tb_view_note(&d->view[i], note);
         tb_view_ask(&d->view[i], ask);
+        tb_view_notice(&d->view[i], d->notice);
         /* One display has no mode to choose, so none is shown. */
         tb_view_status(&d->view[i], tb_ws_count(&d->ws),
             tb_ws_selected(&d->ws, i),
@@ -121,6 +122,11 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
 
 void tb_desk_ask(struct tb_desk *d, bool asking) {
     d->asking = asking;
+    notes(d);
+}
+
+void tb_desk_notice(struct tb_desk *d, const char *text) {
+    snprintf(d->notice, sizeof(d->notice), "%s", text != NULL ? text : "");
     notes(d);
 }
 

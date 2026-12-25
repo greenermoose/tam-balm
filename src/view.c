@@ -126,6 +126,13 @@ void tb_view_ask(struct tb_view *v, const char *question) {
     }
 }
 
+void tb_view_notice(struct tb_view *v, const char *text) {
+    if (strncmp(v->notice, text, sizeof(v->notice) - 1) != 0) {
+        snprintf(v->notice, sizeof(v->notice), "%s", text);
+        mark_all(v);
+    }
+}
+
 void tb_view_pointer(struct tb_view *v, int x, int y) {
     bool here = x >= 0 && y >= 0;
     v->ptr_x = here ? x : -1;
@@ -202,7 +209,8 @@ bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row) {
  * a question is there instead. draw_status() lays the line out: three
  * columns a workspace, two spaces, the mode. */
 static int status_col(const struct tb_view *v, int x, int y) {
-    if (v->ask[0] != '\0' || y < 0 || y >= v->status_h || x < v->pad) {
+    if (v->ask[0] != '\0' || v->notice[0] != '\0' || y < 0 ||
+        y >= v->status_h || x < v->pad) {
         return -1;
     }
     int col = (x - v->pad) / v->font.cell_w;
@@ -289,7 +297,7 @@ static void fill(struct tb_view *v, uint32_t color, uint8_t *map,
 
 /* Write on a small screen of our own, so it looks like any other text. */
 static void say(struct tam_vte_term *t, const char *format, ...) {
-    char text[TB_VIEW_ASK_MAX + 32];
+    char text[TB_VIEW_NOTICE_MAX + 32];
     va_list args;
     va_start(args, format);
     int n = vsnprintf(text, sizeof(text), format, args);
@@ -313,6 +321,8 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     if (v->ask[0] != '\0') {
         /* Black on yellow across the line, so it is not missed. */
         say(&t, "\033[30;43m\033[2K %s", v->ask);
+    } else if (v->notice[0] != '\0') {
+        say(&t, "\033[100m\033[2K %s", v->notice);
     } else {
         say(&t, "\033[100m\033[2K"); /* the whole row gray */
         /* Moving the pointer on or off the line draws it again. */

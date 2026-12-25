@@ -562,7 +562,40 @@ local function check_all()
 
     type_text("seq 200\n")
     run("sleep 1")
-    local bottom = screenshot("bottom")
+    local bottom = settled("bottom")
+
+    -- PrtSc saves a PNG matching QEMU's own picture of the screen, and shows
+    -- its path on the status line until the next key.
+    run("rm -rf /home/tam/Pictures")
+    key("sysrq")
+    wait_for("screenshot file", "ls /home/tam/Pictures/screenshot-*.png")
+    wait_for("screenshot writer to finish",
+        "test $(pgrep -x tam-balm | wc -l) = 1")
+    local shot_path = run("ls /home/tam/Pictures/screenshot-*.png")
+    assert(shot_path:match("^/home/tam/Pictures/screenshot%-%d%d%d%d%-%d%d%-%d%d_%d%d%-%d%d%-%d%d%-[%w]+%.png$"),
+        "unexpected screenshot name: " .. shot_path)
+    local with_notice = wait_for_picture("screenshot notice on status line",
+        "shot-notice", function(p) return p ~= bottom end)
+    -- Only the status line changed; the terminal body below it is unchanged.
+    local body_offset = WIDTH * 40 * 3 + 1
+    assert(with_notice:sub(body_offset) == bottom:sub(body_offset),
+        "screenshot notice altered the terminal body")
+    monitor("sendkey backspace 10")
+    wait_for_picture("status line restored after key", "shot-cleared",
+        function(p) return p == bottom end)
+    local b64 = run("base64 -w0 '" .. shot_path .. "'")
+    write(DIR .. "/prtsc.b64", b64)
+    sh("base64 -d " .. DIR .. "/prtsc.b64 > " .. DIR .. "/prtsc.png && " ..
+        "rm -f " .. DIR .. "/prtsc.b64 && " ..
+        "pngtopnm " .. DIR .. "/prtsc.png > " .. DIR .. "/prtsc.ppm")
+    local pdata = read(DIR .. "/prtsc.ppm")
+    local pw, ph, pstart = pdata:match("^P6%s+(%d+)%s+(%d+)%s+255%s()")
+    assert(tonumber(pw) == WIDTH and tonumber(ph) == HEIGHT,
+        "wrong screenshot size: " .. tostring(pw) .. "x" .. tostring(ph))
+    assert(pdata:sub(pstart) == bottom,
+        "PrtSc PNG does not match QEMU screendump")
+    ok("PrtSc saves a pixel-exact PNG and shows its path until the next key")
+
     local function scrolls(what, back, forward)
         monitor(back)
         wait_for_picture(what .. " to scroll back", "scrolled",

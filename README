@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.4:
+  Version 0.2.5:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -56,6 +56,10 @@ WHAT IT DOES
   - Listens on a private socket (TAM_BALM_SOCKET, mode 0600) so tam-desktop
     can ask tam-balm to release the seat, run tam-desktop on the VT, and
     return to the same shells afterwards.
+  - PrtSc saves what the focused display shows as a PNG
+    (screenshot-<date>_<time>-XXXXXX.png in TAMLINUX_SCREENSHOT_DIR, else
+    XDG_PICTURES_DIR or ~/Pictures) and shows the path on the status line
+    until the next key.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
   - Meta+Q or the shell's exit closes one terminal. Closing the last one
@@ -134,6 +138,7 @@ WHERE THINGS ARE
     keyboard       what a key does
     gesture        what the mouse does
     handoff        private socket and running tam-desktop on the VT
+    shot           PrtSc screenshots and PNG writer
     main           options, start and end
   tests/           unit tests, and the virtual machine check
   arch/            how it works

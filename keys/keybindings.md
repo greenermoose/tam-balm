@@ -14,6 +14,7 @@ terminal, encoded as `tam-last` encodes it.
 | `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
 | `Meta+Shift+M` | Change mode: Set, Mirror, Separate, and round again. Nothing with one display | 0.0.6 |
 | `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
+| `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |
 
 ## At a shell prompt
 

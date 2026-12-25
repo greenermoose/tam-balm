@@ -43,6 +43,7 @@ static void handoff_give(void *ctx) {
     struct tb_app *a = ctx;
     tb_gesture_leave(a);
     tb_desk_ask(&a->desk, false);
+    tb_desk_notice(&a->desk, "");
     tb_keyboard_leave(a);
     tb_seat_close(a);
 }
@@ -155,6 +156,7 @@ static void usage(FILE *out) {
         "      uses the whole screen or the mouse, hold Shift to mark.\n"
         "      A program that asks for the mouse gets the buttons, movement\n"
         "      and wheel. A click on the mode in the status line changes it.\n"
+        "      PrtSc saves what the focused display shows as a PNG.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"

@@ -7,6 +7,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 #include <tam.h>
 
@@ -25,6 +26,13 @@ struct tb_slot {
     int sync_timer; /* while its program asks us to hold the picture */
 };
 
+/* An in-flight screenshot child writing a PNG file. */
+struct tb_shot_job {
+    pid_t pid;
+    char path[TB_VIEW_NOTICE_MAX];
+    bool dismissed;
+};
+
 struct tb_app {
     tam_loop_t *loop;
     struct tb_seat seat;
@@ -33,6 +41,7 @@ struct tb_app {
     struct tb_keyboard keyboard;
     struct tb_gesture gesture;
     struct tb_handoff handoff;
+    struct tb_shot_job shot;
     int exit_status;
     bool unwatched; /* a terminal we could not listen to */
 };
@@ -56,5 +65,7 @@ void tb_app_request_draw(struct tb_app *a);
 void tb_app_flush(struct tb_app *a, struct tb_console *c);
 /* Close a terminal. Closing the last one ends the program with status. */
 void tb_app_close_terminal(struct tb_app *a, size_t index, int status);
+/* Save what the focused display shows as a PNG in a child process. */
+void tb_app_screenshot(struct tb_app *a);
 
 #endif
