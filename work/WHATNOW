@@ -3,20 +3,20 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-25, with W17
+Updated: 2026-12-25, with W18
 
 
 STATE
 
-  0.2.3 on dev: the workspace numbers and the mode name in the status line
-  highlight under the pointer and take a click (W17).
-  One display shows no mode. Since 0.2.1 tam-balm can give the displays,
-  input devices and session
-  back and take them again, with the same shells (W16). SIGUSR1 asks, for
-  the tests only; 0.2.4 removes it. Fred tried 0.1.8, which ended PH01.
+  0.2.4 on dev: tam-balm listens on a private socket (TAM_BALM_SOCKET,
+  mode 0600, same-UID check), handles non-blocking desktop requests one at
+  a time, releases the seat, runs tam-desktop on the VT with
+  TAM_BALM_REPORT_FD, and reclaims the seat and replies ok or error when it
+  ends (W18). SIGUSR1 is removed.
   make test, make sanitize and make test-vm pass. In the virtual machine it
-  uses 5.2 MB with one display and 6.3 MB with three, with no idle
-  wake-ups. make test-vm takes about a minute and a half.
+  uses 5.1 MB with one display and 6.2 MB with three, with no idle
+  wake-ups. make test-vm takes about 70 seconds (run with TAM_MAKE_WATCH=0
+  while make-timer's stall watch does not track backgrounded QEMU).
   Installed on bosgame is 0.2.3, in ~/.local/bin, with older versions kept
   beside it as tam-balm-<version>.
   To learn the code: arch/system.md, then arch/how-it-works.md and
@@ -25,12 +25,11 @@ STATE
 
 NEXT
 
-  1. 0.2.4, plans/P02-handoff.md: the private socket, and running
-     tam-desktop on the VT. It goes in tb_handoff (src/handoff.c).
-     Then tam-stem 0.3.19.
-  2. Also ready, for another agent: 0.2.5 (PrtSc) and 0.2.6 (passwords) in
-     P02, and 0.4.1 (touchpads) in P04. Claim only the paths you change;
-     src/keyboard.c and tests/vm.lua are shared.
+  1. tam-stem 0.3.19, plans/P02-handoff.md: tam-desktop asks tam-balm over
+     TAM_BALM_SOCKET and reports errors on TAM_BALM_REPORT_FD.
+  2. In tam-balm: 0.2.5 (PrtSc) and 0.2.6 (passwords) in P02, and 0.4.1
+     (touchpads) in P04. Claim only the paths you change; src/keyboard.c
+     and tests/vm.lua are shared.
 
 
 WAITING FOR FRED

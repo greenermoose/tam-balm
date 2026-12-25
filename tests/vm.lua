@@ -115,6 +115,53 @@ local function build_image(kernel)
     write(root .. "/modules/order", table.concat(order, "\n") .. "\n")
     skeleton(root)
     sh("cp " .. BIN .. " " .. DIR .. "/share/tam-balm")
+    sh("cc -O1 -static -o " .. DIR .. "/share/ask-balm tests/vm/ask.c")
+    write(DIR .. "/share/tam-desktop", table.concat({
+        "#!/bin/sh",
+        "cat /proc/self/status > /tmp/desktop-status",
+        "mode=$(cat /tmp/desktop-mode 2>/dev/null || echo ok)",
+        "tty0=$(readlink /proc/$$/fd/0 2>/dev/null)",
+        "tty1=$(readlink /proc/$$/fd/1 2>/dev/null)",
+        "tty2=$(readlink /proc/$$/fd/2 2>/dev/null)",
+        "pgrp=$(ps -o pgrp= -p $$ | tr -d ' ')",
+        "tpgid=$(ps -o tpgid= -p $$ | tr -d ' ')",
+        "sigign=$(awk '/^SigIgn:/{print $2}' /tmp/desktop-status)",
+        "sigblk=$(awk '/^SigBlk:/{print $2}' /tmp/desktop-status)",
+        "bad=''",
+        "[ \"$tty0\" = /dev/tty1 ] || bad=\"${bad}tty0=$tty0 \"",
+        "[ \"$tty1\" = /dev/tty1 ] || bad=\"${bad}tty1=$tty1 \"",
+        "[ \"$tty2\" = /dev/tty1 ] || bad=\"${bad}tty2=$tty2 \"",
+        "[ -n \"$pgrp\" ] && [ \"$pgrp\" = \"$tpgid\" ] || bad=\"${bad}pgrp=$pgrp,tpgid=$tpgid \"",
+        "[ -z \"${TAM_BALM_SOCKET+x}\" ] || bad=\"${bad}sock=$TAM_BALM_SOCKET \"",
+        "[ -n \"$TAM_BALM_REPORT_FD\" ] || bad=\"${bad}no-report-fd \"",
+        "awk -v ign=\"$sigign\" -v blk=\"$sigblk\" 'BEGIN {",
+        "  if (and(strtonum(\"0x\" ign), 0x1000) != 0) exit 1;",
+        "  if (and(strtonum(\"0x\" blk), 0x4007) != 0) exit 2;",
+        "}' || bad=\"${bad}sig(ign=$sigign,blk=$sigblk) \"",
+        "[ -z \"$bad\" ] || printf '%s\\n' \"$bad\" > /tmp/desktop-check-err",
+        "case \"$mode\" in",
+        "  ok) exit 0 ;;",
+        "  wait)",
+        "    : > /tmp/desktop-running",
+        "    while [ ! -e /tmp/desktop-done ]; do sleep 0.05; done",
+        "    exit 0 ;;",
+        "  second)",
+        "    tam-balm",
+        "    exit $? ;;",
+        "  report)",
+        "    printf 'simulated desktop refusal\\n' >&\"$TAM_BALM_REPORT_FD\"",
+        "    exit 1 ;;",
+        "  fail) exit 5 ;;",
+        "  signal)",
+        "    kill -s INT -- \"-$pgrp\"",
+        "    sleep 1 ;;",
+        "  term)",
+        "    trap ': > /tmp/desktop-got-term; exit 0' TERM",
+        "    : > /tmp/desktop-running",
+        "    while true; do sleep 0.05; done ;;",
+        "esac",
+    }, "\n") .. "\n")
+    sh("chmod 755 " .. DIR .. "/share/tam-desktop")
     local clam = capture("command -v tam-clam")
     if clam ~= "" then
         sh("cp '" .. clam .. "' " .. DIR .. "/share/tam-clam")
@@ -304,20 +351,44 @@ local function blank_after(seconds)
         "/home/tam/.config/tam-balm/tam-balm.ini")
 end
 
--- SIGUSR1 gives everything back, and the next one takes it again. Signals
--- that arrive together count once, so each waits for the one before.
 local function holds(pid, what)
     return "ls -l /proc/" .. pid .. "/fd | grep -q " .. what
 end
 
-local function give(pid)
-    run("kill -USR1 " .. pid)
+local function balm_sock(pid)
+    return "/run/user/1000/tam-balm/balm-" .. pid .. ".sock"
+end
+
+-- Run one socket handoff in "mode" synchronously as user tam, returning the
+-- reply line.
+local function ask_handoff(pid, mode)
+    run("rm -f /tmp/desktop-check-err /tmp/reply && printf '%s\\n' '" ..
+        mode .. "' > /tmp/desktop-mode")
+    run("su -s /bin/sh tam -c \"ask-balm '" .. balm_sock(pid) ..
+        "'\" > /tmp/reply")
+    local err = run("cat /tmp/desktop-check-err 2>/dev/null || true")
+    assert(err == "", "stand-in tam-desktop check failed: " .. err)
+    return run("cat /tmp/reply")
+end
+
+-- Start a handoff in "wait" mode in the background so the test can act while
+-- tam-balm has given up the seat.
+local function start_wait_handoff(pid)
+    run("rm -f /tmp/desktop-check-err /tmp/desktop-running /tmp/desktop-done " ..
+        "/tmp/reply && echo wait > /tmp/desktop-mode")
+    run("(su -s /bin/sh tam -c \"ask-balm '" .. balm_sock(pid) ..
+        "'\" > /tmp/reply </dev/null 2>&1 &)")
+    wait_for("stand-in tam-desktop to start", "test -e /tmp/desktop-running")
     wait_for("tam-balm to let go", "! " .. holds(pid, "'/dev/dri\\|/dev/input'"))
 end
 
-local function take(pid)
-    run("kill -USR1 " .. pid)
+local function finish_wait_handoff(pid)
+    run("touch /tmp/desktop-done")
     wait_for("tam-balm to take over again", holds(pid, "/dev/input/event"))
+    wait_for("the handoff reply", "test -s /tmp/reply")
+    local err = run("cat /tmp/desktop-check-err 2>/dev/null || true")
+    assert(err == "", "stand-in tam-desktop check failed: " .. err)
+    return run("cat /tmp/reply")
 end
 
 local function files_and_memory(pid)
@@ -331,15 +402,36 @@ local function check_handoff()
     write(DIR .. "/share/later.sh", "clear\n" ..
         "until test -e /tmp/go; do sleep 0.1; done\n" ..
         "echo written meanwhile\ntouch /tmp/said\n")
-    -- In the background, so that the login shell can be used meanwhile.
-    start_balm("tam-balm &")
+    start_balm("tam-balm")
     local pid = run("pgrep -x tam-balm")
+
+    -- Verify TAM_BALM_SOCKET is set in the terminal and has mode 0600.
+    run("rm -f /tmp/sock")
+    type_text("echo $TAM_BALM_SOCKET > /tmp/sock\n")
+    wait_for("TAM_BALM_SOCKET", "test -s /tmp/sock")
+    assert(run("cat /tmp/sock") == balm_sock(pid),
+        "unexpected TAM_BALM_SOCKET: " .. run("cat /tmp/sock"))
+    assert(run("stat -c %a " .. balm_sock(pid)) == "600",
+        "socket permissions are not 0600")
+    ok("TAM_BALM_SOCKET is set in the terminal with mode 0600")
+
+    -- Trigger a handoff from inside the terminal via TAM_BALM_SOCKET.
+    run("rm -f /tmp/desktop-check-err /tmp/term-reply && echo ok > /tmp/desktop-mode")
+    type_text("ask-balm > /tmp/term-reply\n")
+    wait_for("terminal handoff reply", "test -s /tmp/term-reply")
+    assert(run("cat /tmp/term-reply") == "ok",
+        "terminal handoff failed: " .. run("cat /tmp/term-reply"))
+    local check_err = run("cat /tmp/desktop-check-err 2>/dev/null || true")
+    assert(check_err == "", "tam-desktop check failed: " .. check_err)
+    ok("a terminal can ask for the desktop over TAM_BALM_SOCKET")
+
     run("rm -f /tmp/go /tmp/said")
     type_text("sh /share/later.sh\n")
     local waiting = settled("waiting")
     local shells_before = run("pgrep -P " .. pid)
 
-    give(pid)
+    -- While tam-desktop runs, the text console is back and shells keep writing.
+    start_wait_handoff(pid)
     wait_for_picture("the text console", "text", function(picture)
         return not ours(picture)
     end)
@@ -347,42 +439,57 @@ local function check_handoff()
         "kbd_mode -C /dev/tty1 | grep -qi unicode")
     run("touch /tmp/go")
     wait_for("the program to write", "test -e /tmp/said")
-    run("rm -f /tmp/back")
-    type_text("touch /tmp/back\n")
-    wait_for("the login shell to hear the keyboard", "test -e /tmp/back")
-    ok("a handoff gives the text console back")
-
-    type_text("tam-balm\n")
-    wait_for("a second tam-balm", "test $(pgrep -c -x tam-balm) = 2")
-    wait_for_picture("the second one's screen", "second", ours)
-    key("meta_l-q")
-    wait_for("the second one to end", "test $(pgrep -c -x tam-balm) = 1")
-    wait_for("the kernel's keyboard",
-        "kbd_mode -C /dev/tty1 | grep -qi unicode")
-    ok("meanwhile the session is free for another")
-
-    take(pid)
+    assert(finish_wait_handoff(pid) == "ok", "wait handoff did not reply ok")
     local back = settled("back")
     assert(ours(back) and back ~= waiting,
         "what was written meanwhile is not shown")
     assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
-    ok("then the same shell is back, with what it wrote")
+    ok("a handoff gives the console back and returns to the same shell")
+
+    -- Stand-in tam-desktop takes the session by running a second tam-balm.
+    run("rm -f /tmp/desktop-check-err /tmp/reply && echo second > /tmp/desktop-mode")
+    run("(su -s /bin/sh tam -c \"ask-balm '" .. balm_sock(pid) ..
+        "'\" > /tmp/reply </dev/null 2>&1 &)")
+    wait_for("a second tam-balm", "test $(pgrep -c -x tam-balm) = 2")
+    wait_for_picture("the second one's screen", "second", ours)
+    key("meta_l-q")
+    wait_for("the second one to end", "test $(pgrep -c -x tam-balm) = 1")
+    wait_for("tam-balm to take over again", holds(pid, "/dev/input/event"))
+    wait_for("second reply", "test -s /tmp/reply")
+    assert(run("cat /tmp/reply") == "ok", "second tam-balm handoff failed")
+    ok("tam-desktop can take the session with a second tam-balm")
+
+    -- Error via TAM_BALM_REPORT_FD, unreported exit status, and signal exit.
+    local rep = ask_handoff(pid, "report")
+    assert(rep == "error simulated desktop refusal",
+        "wrong reported error: " .. rep)
+    local fail_rep = ask_handoff(pid, "fail")
+    assert(fail_rep:find("status 5", 1, true),
+        "wrong exit status error: " .. fail_rep)
+    local sig_rep = ask_handoff(pid, "signal")
+    assert(sig_rep:find("signal 2", 1, true),
+        "wrong signal error: " .. sig_rep)
+    assert(run("pgrep -x tam-balm") == pid,
+        "SIGINT to process group killed tam-balm")
+    ok("errors, exit status and signals are reported back")
 
     local led = "cat /sys/class/leds/*capslock/brightness | grep -qx 1"
     key("caps_lock")
     wait_for("the Caps Lock light", led)
-    give(pid)
-    take(pid)
+    assert(ask_handoff(pid, "ok") == "ok")
     wait_for("the Caps Lock light after a handoff", led)
     key("caps_lock")
     ok("Caps Lock keeps its light")
 
-    give(pid)
+    -- Returning while another VT is in front waits for VT 1.
+    start_wait_handoff(pid)
     wait_for("the kernel's keyboard",
         "kbd_mode -C /dev/tty1 | grep -qi unicode")
     monitor("sendkey ctrl-alt-f2")
     wait_for("VT 2", "test $(fgconsole) = 2")
-    run("kill -USR1 " .. pid)
+    run("touch /tmp/desktop-done")
+    wait_for("the handoff reply on VT 2", "test -s /tmp/reply")
+    assert(run("cat /tmp/reply") == "ok")
     run("sleep 1")
     assert(run("pgrep -x tam-balm") == pid, "ended on another VT")
     assert(select(2, run(holds(pid, "/dev/input"))) ~= 0,
@@ -390,14 +497,12 @@ local function check_handoff()
     monitor("sendkey ctrl-alt-f1")
     wait_for("tam-balm to take over", holds(pid, "/dev/input/event"))
     assert(settled("returned") == back, "not the same picture")
-    ok("asked from another VT, it waits for its own")
+    ok("ending while on another VT waits for its own")
 
-    give(pid)
-    take(pid)
+    assert(ask_handoff(pid, "ok") == "ok")
     local files, pss = files_and_memory(pid)
     for _ = 1, 20 do
-        give(pid)
-        take(pid)
+        assert(ask_handoff(pid, "ok") == "ok")
     end
     local files_after, pss_after = files_and_memory(pid)
     print(("vm %s: 20 handoffs: %d to %d files, %d to %d kB"):format(MACHINE,
@@ -414,8 +519,16 @@ local function check_handoff()
     assert(before == run(usage), "not idle after handoffs")
     ok("and no wake-ups afterwards")
 
-    run("pkill -TERM -x tam-balm")
-    expect_text_console("and returns to the login shell")
+    -- SIGTERM while tam-desktop runs forwards SIGTERM, waits, then ends.
+    run("rm -f /tmp/desktop-running /tmp/desktop-got-term /tmp/reply && " ..
+        "echo term > /tmp/desktop-mode")
+    run("(su -s /bin/sh tam -c \"ask-balm '" .. balm_sock(pid) ..
+        "'\" > /tmp/reply </dev/null 2>&1 &)")
+    wait_for("term-mode tam-desktop to start", "test -e /tmp/desktop-running")
+    run("kill -TERM " .. pid)
+    expect_text_console("SIGTERM forwards to tam-desktop and returns to login")
+    assert(select(2, run("test -e /tmp/desktop-got-term")) == 0,
+        "tam-desktop did not receive SIGTERM")
 end
 
 local function check_all()
@@ -797,8 +910,7 @@ local function check_three()
     key("meta_l-dot")
     key("meta_l-2")
     local at, children = where(), run("pgrep -P " .. pid)
-    give(pid)
-    take(pid)
+    assert(ask_handoff(pid, "ok") == "ok")
     wait_for_lit(3, "three lit displays after a handoff")
     assert(where() == at, "a handoff moved the keyboard or the workspace")
     assert(run("pgrep -P " .. pid) == children, "the shells changed")
@@ -846,16 +958,16 @@ local function check_three()
     hear("after having no display")
     ok("unplugging every display keeps the programs running")
 
-    give(pid)
+    start_wait_handoff(pid)
     plug(0, false)
-    take(pid)
+    assert(finish_wait_handoff(pid) == "ok")
     wait_for_lit(2, "two lit displays after a handoff")
     shells(pid, 6)
     hear("after a display left during a handoff")
-    give(pid)
+    start_wait_handoff(pid)
     plug(1, false)
     plug(2, false)
-    take(pid)
+    assert(finish_wait_handoff(pid) == "ok")
     shells(pid, 6)
     for n = 0, 2 do
         plug(n, true)

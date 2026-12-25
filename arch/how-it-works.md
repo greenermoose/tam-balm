@@ -13,8 +13,9 @@ share one `struct tb_app`:
   or the program's.
 - `src/gesture.c` does the same for the mouse.
 - `src/app.c` draws, and listens to the terminals' programs.
-- `src/handoff.c` gives the seat back and takes it again while the
-  terminals run on. For now only `SIGUSR1` asks, for the tests.
+- `src/handoff.c` listens on a private socket (`TAM_BALM_SOCKET`), gives
+  the seat back, runs `tam-desktop` on the VT while the terminals run on,
+  and takes the seat again when it ends.
 
 The other files know nothing of them or of the event loop, except
 `session.c` and `input.c`, which listen on it for their own devices.

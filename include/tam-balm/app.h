@@ -12,6 +12,7 @@
 
 #include "tam-balm/desk.h"
 #include "tam-balm/gesture.h"
+#include "tam-balm/handoff.h"
 #include "tam-balm/keyboard.h"
 #include "tam-balm/seat.h"
 
@@ -31,6 +32,7 @@ struct tb_app {
     struct tb_slot slots[TB_WS_TERMINALS];
     struct tb_keyboard keyboard;
     struct tb_gesture gesture;
+    struct tb_handoff handoff;
     int exit_status;
     bool unwatched; /* a terminal we could not listen to */
 };

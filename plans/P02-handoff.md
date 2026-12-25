@@ -1,6 +1,6 @@
 # P02: To the desktop and back
 
-- **Status:** in progress, at 0.2.3. Every slice still to do can start now.
+- **Status:** in progress, at 0.2.4. `tam-stem` 0.3.19, 0.2.5 and 0.2.6 can start now.
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
 - **Versions:** 0.2.1 to 0.3.0, and `tam-stem` 0.3.19.
@@ -76,6 +76,7 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 
 ### 0.2.4: The socket, and running the desktop
 
+- **Status:** done, 2026-12-25.
 - **Needs:** 0.2.1.
 - **Files:** `src/handoff.c`, `src/main.c`, `src/console.c` for the
   variable, `tests/test_handoff.c`, `tests/vm.lua`.

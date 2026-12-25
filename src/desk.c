@@ -97,7 +97,10 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
     int result = 0;
     for (size_t i = 0; i < d->count; i++) {
         size_t n = shown(d, i);
-        struct tb_console_config size = {.argv = d->argv};
+        struct tb_console_config size = {
+            .argv = d->argv,
+            .socket_path = d->socket_path,
+        };
         if ((start & (1u << i)) != 0 && !d->open[n] && fit(d, n, false, &size)) {
             if (tb_console_open(&d->term[n], &size, err, errlen) == 0) {
                 d->open[n] = true;

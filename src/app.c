@@ -159,6 +159,7 @@ static void on_program_exit(pid_t pid, int status, void *data) {
 void tb_app_init(struct tb_app *a, char *const *argv) {
     memset(a, 0, sizeof(*a));
     tb_seat_init(&a->seat);
+    tb_handoff_init(&a->handoff);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         a->slots[n] = (struct tb_slot){.app = a, .index = n};
     }

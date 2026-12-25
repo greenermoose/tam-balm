@@ -16,9 +16,10 @@
 #include "tam-balm/mouse.h"
 
 struct tb_console_config {
-    char *const *argv;    /* the program; NULL runs the shell */
+    char *const *argv;       /* the program; NULL runs the shell */
+    const char *socket_path; /* TAM_BALM_SOCKET for the program, or NULL */
     int cols, rows;
-    int width, height;    /* in pixels, as told to the program */
+    int width, height;       /* in pixels, as told to the program */
 };
 
 struct tb_console {

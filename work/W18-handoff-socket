@@ -1,0 +1,49 @@
+W18 PRIVATE HANDOFF SOCKET AND RUNNING TAM-DESKTOP (0.2.4)
+
+Date: 2026-12-25
+AI harness: Antigravity
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice of tam-balm."
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Added a private Unix stream socket in src/handoff.c
+    ($XDG_RUNTIME_DIR/tam-balm/balm-<pid>.sock, mode 0600, same-UID
+    check via tam_sock_peer_uid) with non-blocking client reading on
+    tam_loop_t, one active desktop request at a time, and a five-second
+    read timeout on silent clients.
+  - Passed TAM_BALM_SOCKET to terminal programs in src/console.c (and
+    src/desk.c) without leaving it in tam-balm's own environment.
+  - Released the seat, ran tam-desktop from PATH in tam-balm's foreground
+    process group with TAM_BALM_REPORT_FD, restored SIGPIPE and the
+    original signal mask, ignored SIGINT and SIGQUIT while tam-desktop
+    runs, forwarded SIGTERM and SIGHUP and waited for the child before
+    exiting, and reclaimed the seat and replied ok or error afterwards.
+  - Removed the temporary SIGUSR1 handoff hook from src/main.c.
+  - Added tests/test_handoff.c (65 checks) and replaced SIGUSR1 in
+    tests/vm.lua with socket-driven handoffs and a stand-in tam-desktop
+    (using tests/vm/ask.c).
+  - make test, make sanitize and TAM_MAKE_WATCH=0 make test-vm pass
+    (5.1 MB on one display, 6.2 MB on three, 20 handoffs with 16 to 16
+    open files and +6 kB PSS, zero idle wake-ups).
+
+FAILED
+
+  - The first test_handoff and VM runs tripped on gawk ignoring SIGPIPE
+    when reading /proc/self/status and bash blocking SIGINT during
+    command substitution; reading /proc/$$/status (and dumping status
+    with cat outside $()) fixed the test probes.
+  - The first VM wait-handoff run hung because run("... &") produced a
+    "&;" bash syntax error; wrapping backgrounded commands in "(... &)"
+    fixed it.
+
+HANDOFF
+
+  Next is tam-stem 0.3.19 (tam-desktop asking tam-balm over
+  TAM_BALM_SOCKET) in plans/P02-handoff.md; in tam-balm, 0.2.5 (PrtSc),
+  0.2.6 (pkexec passwords) and 0.4.1 (touchpads) are ready. Nothing
+  installed.

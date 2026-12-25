@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.3:
+  Version 0.2.4:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -53,6 +53,9 @@ WHAT IT DOES
     does.
   - Meta+Shift+Q asks, then closes every terminal and quits.
   - Runs tam-clam, or another program with -e.
+  - Listens on a private socket (TAM_BALM_SOCKET, mode 0600) so tam-desktop
+    can ask tam-balm to release the seat, run tam-desktop on the VT, and
+    return to the same shells afterwards.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
   - Meta+Q or the shell's exit closes one terminal. Closing the last one
@@ -130,6 +133,7 @@ WHERE THINGS ARE
     seat           taking the displays and devices; lighting, blanking
     keyboard       what a key does
     gesture        what the mouse does
+    handoff        private socket and running tam-desktop on the VT
     main           options, start and end
   tests/           unit tests, and the virtual machine check
   arch/            how it works

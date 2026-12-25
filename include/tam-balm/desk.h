@@ -32,6 +32,7 @@ struct tb_desk {
     bool started;
     bool asking;         /* whether to quit */
     char *const *argv;
+    const char *socket_path; /* TAM_BALM_SOCKET for each terminal, or NULL */
     /* A terminal started. */
     void (*opened)(void *ctx, size_t index);
     void *ctx;

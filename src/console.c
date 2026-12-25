@@ -45,8 +45,15 @@ int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
     }
     c->serial = c->all_serial = 1;
     tam_vte_compose_init(&c->compose);
-    if (tam_vte_pty_spawn(&c->pty, "tam-balm", cfg->argv, NULL, cfg->cols,
-            cfg->rows, cfg->width, cfg->height, err, errlen) < 0) {
+    if (cfg->socket_path != NULL) {
+        setenv("TAM_BALM_SOCKET", cfg->socket_path, 1);
+    } else {
+        unsetenv("TAM_BALM_SOCKET");
+    }
+    int spawned = tam_vte_pty_spawn(&c->pty, "tam-balm", cfg->argv, NULL,
+        cfg->cols, cfg->rows, cfg->width, cfg->height, err, errlen);
+    unsetenv("TAM_BALM_SOCKET");
+    if (spawned < 0) {
         c->pty.master = -1;
         tb_console_close(c);
         return -1;
