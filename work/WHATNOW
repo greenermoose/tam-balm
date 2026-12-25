@@ -10,11 +10,10 @@ STATE
 
   0.1.2 on dev copies and pastes with the mouse, and fixes a pointer in
   0.1.1 that could stay on screen where it no longer was (W12). 0.1.1
-  added the pointer and click to focus (W11). Fred has tried neither,
-  and neither is installed.
+  added the pointer and click to focus (W11). Fred has tried neither.
+  0.1.2 is installed in ~/.local/bin on bosgame, at Fred's request.
   0.1.0 is on dev, public at github.com/greenermoose/tam-balm (dev only).
-  0.0.9, the same code, is installed in ~/.local/bin on bosgame; 0.0.8
-  and 0.0.7 are kept there as tam-balm-0.0.8 and tam-balm-0.0.7.
+  Beside it are kept tam-balm-0.0.9 (the 0.1.0 code), 0.0.8 and 0.0.7.
   0.1.0 is done: Fred tried 0.0.9 on three displays, "All works" (W10).
   0.0.9 adds Meta+Shift+Q to quit, after asking (W9). Fred
   could not find the way out: nine terminals were open.
@@ -41,7 +40,8 @@ NEXT
 
 WAITING FOR FRED
 
-  A trial of 0.1.2 with a real mouse, once he asks to install it.
+  A trial of the installed 0.1.2 with a real mouse, including the wheel
+  while dragging and Shift-marking in a full-screen program.
 
 
 WATCH OUT
