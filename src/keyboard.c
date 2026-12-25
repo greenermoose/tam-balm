@@ -1,0 +1,209 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "tam-balm/keyboard.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "tam-balm/app.h"
+#include "tam-balm/config.h"
+#include "tam-balm/mode.h"
+
+#define REPEAT_DELAY_MS 600 /* as in tam-pane */
+#define REPEAT_EVERY_MS 40
+
+void tb_keyboard_init(struct tb_keyboard *k, const char *layout) {
+    memset(k, 0, sizeof(*k));
+    tam_vte_kbd_init(&k->kbd);
+    const struct tam_vte_layout *found =
+        layout != NULL ? tam_vte_layout_find(layout) : NULL;
+    if (found != NULL) {
+        tam_vte_kbd_set_layout(&k->kbd, found);
+    }
+}
+
+void tb_keyboard_stop_repeat(struct tb_app *a) {
+    struct tb_keyboard *k = &a->keyboard;
+    tam_loop_timer_cancel(a->loop, k->repeat_timer);
+    k->repeat_timer = 0;
+    k->repeat_code = 0;
+}
+
+void tb_keyboard_leave(struct tb_app *a) {
+    struct tb_keyboard *k = &a->keyboard;
+    tb_keyboard_stop_repeat(a);
+    tam_vte_kbd_leave(&k->kbd);
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        tam_vte_compose_reset(&a->desk.term[n].compose);
+    }
+    memset(k->ours, 0, sizeof(k->ours));
+}
+
+/* Give a key to the terminal that has the keyboard. */
+static void send_key(struct tb_app *a, uint32_t code,
+    enum tam_vte_key_event ev) {
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (c != NULL && tb_console_key(c, &a->keyboard.kbd, code, ev)) {
+        tb_app_request_draw(a);
+    }
+    tb_app_flush(a, c);
+}
+
+static bool on_repeat(void *data) {
+    struct tb_app *a = data;
+    send_key(a, a->keyboard.repeat_code, TAM_VTE_KEY_REPEAT);
+    return true;
+}
+
+static bool on_repeat_start(void *data) {
+    struct tb_app *a = data;
+    a->keyboard.repeat_timer = tam_loop_timer(a->loop, REPEAT_EVERY_MS,
+        on_repeat, a);
+    (void)on_repeat(a);
+    return false;
+}
+
+static void save_mode(const struct tb_app *a) {
+    char *path = tb_path(TAM_XDG_STATE, "mode");
+    if (tb_mode_save(path, a->desk.ws.mode) < 0) {
+        fprintf(stderr, "tam-balm: cannot save the mode: %s\n",
+            strerror(errno));
+    }
+    free(path);
+}
+
+void tb_keyboard_paste(struct tb_app *a) {
+    bool woke = tb_seat_only_wakes(a, a->desk.focus);
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (woke || c == NULL || c->closed || a->desk.asking ||
+        a->gesture.copied == NULL) {
+        return;
+    }
+    if (tb_console_paste(c, a->gesture.copied)) {
+        tb_app_request_draw(a);
+    }
+    tb_app_flush(a, c);
+}
+
+void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
+    /* What the action changes, the user is looking at. */
+    struct tb_console *was[TB_WS_MAX_OUTPUTS];
+    for (size_t i = 0; i < a->desk.count; i++) {
+        was[i] = a->desk.view[i].console;
+    }
+    enum tb_ws_mode mode = a->desk.ws.mode;
+    switch (action.kind) {
+    case TB_ACTION_SWITCH_VT:
+        (void)tb_session_switch_vt(&a->seat.session, action.arg);
+        break;
+    case TB_ACTION_CLOSE: {
+        struct tb_console *c = tb_desk_focused(&a->desk);
+        if (c != NULL) {
+            tb_app_close_terminal(a, (size_t)(c - a->desk.term), 0);
+        }
+        break;
+    }
+    case TB_ACTION_WORKSPACE:
+        tb_desk_workspace(&a->desk, action.arg);
+        break;
+    case TB_ACTION_BACK:
+        tb_desk_back(&a->desk);
+        break;
+    case TB_ACTION_FOCUS_PREV:
+        tb_desk_focus(&a->desk, -1);
+        break;
+    case TB_ACTION_FOCUS_NEXT:
+        tb_desk_focus(&a->desk, 1);
+        break;
+    case TB_ACTION_MODE:
+        if (tb_desk_cycle(&a->desk)) {
+            save_mode(a);
+        }
+        break;
+    case TB_ACTION_QUIT:
+        tb_desk_ask(&a->desk, true);
+        break;
+    case TB_ACTION_PASTE:
+        tb_keyboard_paste(a);
+        return;
+    case TB_ACTION_NONE:
+        break;
+    }
+    if (action.kind != TB_ACTION_SWITCH_VT) {
+        unsigned used = tb_desk_sharing(&a->desk, a->desk.focus);
+        for (size_t i = 0; i < a->desk.count; i++) {
+            if (a->desk.view[i].console != was[i] ||
+                a->desk.ws.mode != mode) {
+                used |= 1u << i;
+            }
+        }
+        tb_seat_use(a, used);
+    }
+    tb_app_request_draw(a);
+}
+
+void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
+    struct tb_app *a = ctx;
+    struct tb_keyboard *k = &a->keyboard;
+    struct tam_vte_kbd *kbd = &k->kbd;
+    if (code >= TAM_VTE_KEY_COUNT) {
+        return; /* media keys and buttons mean nothing to a terminal */
+    }
+    unsigned char bit = (unsigned char)(1u << (code % 8));
+    /* A modifier's own release still carries its state, so note it after. */
+    if (!pressed) {
+        if (code == k->repeat_code) {
+            tb_keyboard_stop_repeat(a);
+        }
+        tam_vte_kbd_key(kbd, code, false);
+        if ((k->ours[code / 8] & bit) != 0) {
+            k->ours[code / 8] &= (unsigned char)~bit;
+            return;
+        }
+        send_key(a, code, TAM_VTE_KEY_RELEASE);
+        return;
+    }
+    tam_vte_kbd_key(kbd, code, true);
+    tb_keyboard_stop_repeat(a);
+    /* Typing puts the pointer out of the way until the mouse moves. */
+    if (a->gesture.pointer.shown && !tam_vte_key_is_modifier(code)) {
+        a->gesture.pointer.shown = false;
+        tb_app_request_draw(a);
+    }
+    struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
+    if (action.kind != TB_ACTION_NONE &&
+        (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT)) {
+        k->ours[code / 8] |= bit;
+        tb_keyboard_run(a, action);
+        return;
+    }
+    if (tb_seat_only_wakes(a, a->desk.focus)) {
+        k->ours[code / 8] |= bit;
+        return;
+    }
+    enum tb_answer answer =
+        a->desk.asking ? tb_keys_answer(code) : TB_ANSWER_NONE;
+    if (answer != TB_ANSWER_NONE) {
+        /* The answer is for us, not for the program. */
+        k->ours[code / 8] |= bit;
+        if (answer == TB_ANSWER_YES) {
+            tb_app_end(a, 0);
+        } else {
+            tb_desk_ask(&a->desk, false);
+            tb_app_request_draw(a);
+        }
+        return;
+    }
+    if (code == TAM_VTE_KEY_CAPSLOCK || code == TAM_VTE_KEY_NUMLOCK) {
+        bool *lock = code == TAM_VTE_KEY_CAPSLOCK ? &kbd->caps : &kbd->num;
+        *lock = !*lock;
+        tb_input_set_leds(&a->seat.input, kbd->caps, kbd->num);
+    }
+    send_key(a, code, TAM_VTE_KEY_PRESS);
+    if (!tam_vte_key_is_modifier(code)) {
+        k->repeat_code = code;
+        k->repeat_timer = tam_loop_timer(a->loop, REPEAT_DELAY_MS,
+            on_repeat_start, a);
+    }
+}

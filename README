@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.1.6:
+  Version 0.1.7:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -123,7 +123,11 @@ WHERE THINGS ARE
     config         the settings file
     keys           the keys tam-balm keeps
     workspace      the Set, Mirror and Separate rules
-    main           options and the event loop
+    app            what the parts share; drawing; the terminals' programs
+    seat           taking the displays and devices; lighting, blanking
+    keyboard       what a key does
+    gesture        what the mouse does
+    main           options, start and end
   tests/           unit tests, and the virtual machine check
   arch/            how it works
   keys/            key bindings

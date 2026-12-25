@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.1.6` (branch `dev`)
+- **Current version:** `0.1.7` (branch `dev`)
 - **Progress:** 0.1.0, every display, is done: Fred tried 0.0.9 on three
   displays on 2026-12-24. The mouse (0.2.0) is all there and waits for
   Fred to try it.

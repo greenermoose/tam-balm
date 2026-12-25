@@ -93,7 +93,7 @@ is one key. The wheel scrolls the terminal with the keyboard.
 
 A program asks for the mouse with the usual private modes (1000, 1002,
 1003, and 1006 for the SGR format). `src/mouse.c` turns an event and a cell
-into the bytes, as `tam-last` does. `src/main.c` decides who hears it: the
+into the bytes, as `tam-last` does. `src/gesture.c` decides who hears it: the
 terminal a button went down on keeps hearing until every button is up, and
 the keyboard does not move meanwhile. Leaving the VT sends the releases,
 since they would not be heard.
