@@ -1,14 +1,10 @@
 # P01: The console
 
-- **Status:** in progress. 0.0.1 is done: Fred tried it on
-  2026-12-24 and it works on a real 2560 x 1440 display (amdgpu, DP-1).
-  Under way: 0.1.0. Workspace rules (0.0.2) and every display at start
-  with Set mode (0.0.3), hotplug (0.0.4), and the status line with
-  changing and saving the mode (0.0.6) and blanking (0.0.7) are done.
-  0.1.0 waits for Fred's trial on real displays. Ahead of that trial,
-  0.0.8 takes the first part of 0.2.0: scrolling back with the wheel and
-  PgUp/PgDn. 0.0.9 adds a quit key that asks first, Meta+Shift+Q (Fred,
-  2026-12-24).
+- **Status:** in progress. 0.0.1 and 0.1.0 are done. Fred tried 0.0.1 on
+  one 2560 x 1440 display (amdgpu, DP-1), and 0.0.9 on three displays on
+  2026-12-24: "All works". That build already had the first part of 0.2.0
+  (scrolling back with the wheel and PgUp/PgDn) and the quit key that
+  asks first, Meta+Shift+Q. Next is the rest of 0.2.0.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.
