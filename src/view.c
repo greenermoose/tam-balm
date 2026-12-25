@@ -197,6 +197,18 @@ bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row) {
     return inside;
 }
 
+bool tb_view_on_mode(const struct tb_view *v, int x, int y) {
+    if (v->mode == NULL || v->ask[0] != '\0' || y < 0 || y >= v->status_h ||
+        x < v->pad) {
+        return false;
+    }
+    /* As draw_status() lays it out: three columns a workspace, then two. */
+    int first = 3 * (int)v->workspaces + 2;
+    int col = (x - v->pad) / v->font.cell_w;
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    return col >= first && col < first + (int)strlen(v->mode) && col < cols;
+}
+
 static bool row_stale(const struct tb_view *v, int index, int y) {
     return v->console->row_serial[y] > v->drawn[index];
 }

@@ -302,6 +302,18 @@ int main(void) {
     CHECK(fresh[0] == fresh[(HEIGHT - 1) * (PITCH / 4) + WIDTH - 1]);
     CHECK(!tb_view_stale(&v, 0) && guard_intact(fresh));
     tb_console_close(&c);
+
+    /* The mode's name in the status line, after three workspaces. */
+    tb_view_status(&v, 3, 1, "Set");
+    int cw = v.font.cell_w, first = v.pad + 11 * cw;
+    CHECK(tb_view_on_mode(&v, first, 0));
+    CHECK(tb_view_on_mode(&v, first + 3 * cw - 1, v.status_h - 1));
+    CHECK(!tb_view_on_mode(&v, first - 1, 0));
+    CHECK(!tb_view_on_mode(&v, first + 3 * cw, 0));
+    CHECK(!tb_view_on_mode(&v, first, v.status_h));
+    tb_view_ask(&v, "Quit?"); /* the question covers it */
+    CHECK(!tb_view_on_mode(&v, first, 0));
+
     tb_view_close(&small);
     tb_view_close(&v);
 

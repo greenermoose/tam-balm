@@ -88,6 +88,15 @@ libinput reads the devices. Plugging in and out comes from udevd's own
 messages, after it has described the device. A key held on two keyboards
 is one key. The wheel scrolls the terminal with the keyboard.
 
+## Mouse reports (`src/mouse.c`)
+
+A program asks for the mouse with the usual private modes (1000, 1002,
+1003, and 1006 for the SGR format). `src/mouse.c` turns an event and a cell
+into the bytes, as `tam-last` does. `src/main.c` decides who hears it: the
+terminal a button went down on keeps hearing until every button is up, and
+the keyboard does not move meanwhile. Leaving the VT sends the releases,
+since they would not be heard.
+
 ## The pointer (`src/pointer.c`, `src/view.c`)
 
 The displays stand in a row with their bottom edges level, so the pointer

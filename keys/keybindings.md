@@ -32,6 +32,9 @@ for the mouse. Otherwise `PgUp` and `PgDn` go to the program.
 | Move it | An arrow shows and crosses between displays, left to right | 0.1.1 |
 | Left click | The keyboard moves to the display under the arrow | 0.1.1 |
 | Type | The arrow hides until the mouse moves or clicks again | 0.1.1 |
+| Drag, double click, triple click | Mark text, a word or a line; letting go copies it | 0.1.2 |
+| Middle click | Paste what was copied | 0.1.2 |
+| Click the mode in the status line | Change mode, as `Meta+Shift+M` | 0.1.4 |
 
 Moving the arrow onto a blank display wakes it. The wheel scrolls the
 terminal with the keyboard, not the one under the arrow. On a blank
@@ -43,3 +46,15 @@ else; the `tam-balm` keys above still do their own job.
 In Set mode, with three displays there are three workspaces of three terminals. With one
 display there are nine. A closed terminal leaves its display empty until
 its workspace number is pressed.
+
+## In a program that asks for the mouse
+
+The buttons, dragging, movement and the wheel go to the program, so a middle
+click does not paste there. A drag stays with the terminal where it began.
+The wheel is passed on only while the arrow is on a row of the display with
+the keyboard.
+
+| What you do | What happens | Since |
+| --- | --- | --- |
+| `Shift` with the left or middle button | `tam-balm` marks or pastes; the program hears nothing | 0.1.2 |
+| `Shift` with any other button, movement or the wheel | The program hears nothing | 0.1.4 |

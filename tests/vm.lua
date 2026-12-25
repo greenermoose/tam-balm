@@ -390,6 +390,63 @@ local function check_all()
     button(0)
     pasted("a triple click copies a line and a middle click pastes")
 
+    -- A program that asks for the mouse, and writes down what it hears.
+    run("rm -f /tmp/mouse")
+    type_text("clear; sh /share/mouse.sh\n")
+    wait_for("the program to ask for the mouse", "test -e /tmp/mouse")
+    run("sleep 0.5")
+    local function heard(what, pattern)
+        wait_for(what, "cat -v /tmp/mouse | grep -q '" .. pattern .. "'")
+    end
+    local function size_heard()
+        return run("stat -c %s /tmp/mouse")
+    end
+    local function move(dx)
+        monitor("mouse_move " .. dx .. " 0")
+        run("sleep 0.2")
+    end
+    button(1)
+    heard("a press", "\\[<0;[0-9]*;[0-9]*M")
+    move(60)
+    heard("a drag", "\\[<32;[0-9]*;[0-9]*M")
+    button(0)
+    heard("a release", "\\[<0;[0-9]*;[0-9]*m")
+    button(4)
+    button(0)
+    heard("a middle click", "\\[<1;[0-9]*;[0-9]*m")
+    button(2)
+    button(0)
+    heard("a right click", "\\[<2;[0-9]*;[0-9]*m")
+    monitor("mouse_move 0 0 1")
+    heard("the wheel up", "\\[<64;")
+    monitor("mouse_move 0 0 -1")
+    heard("the wheel down", "\\[<65;")
+    ok("a program that asks hears the buttons, dragging and the wheel")
+
+    local before_shift = size_heard()
+    monitor("sendkey shift 1500")
+    run("sleep 0.2")
+    button(1)
+    move(-60)
+    button(0)
+    run("sleep 1.5")
+    assert(size_heard() == before_shift, "Shift did not keep the mouse")
+    ok("with Shift held the mouse stays with tam-balm")
+
+    run(": > /tmp/mouse")
+    button(1)
+    heard("a press before leaving", "\\[<0;[0-9]*;[0-9]*M")
+    monitor("sendkey ctrl-alt-f2")
+    wait_for("VT 2", "test $(fgconsole) = 2")
+    button(0)
+    monitor("sendkey ctrl-alt-f1")
+    wait_for("VT 1", "test $(fgconsole) = 1")
+    heard("the release on leaving", "\\[<0;[0-9]*;[0-9]*m")
+    ok("leaving the VT lets go of a held button")
+    run("pkill -x cat")
+    run("sleep 0.5")
+    monitor("sendkey ret 10") -- and hide the pointer
+
     local picture = screenshot("typed")
     for round = 1, 5 do
         monitor("sendkey ctrl-alt-f2")
@@ -489,6 +546,12 @@ local function make_displays()
     end
     add("echo 1 > enabled")
     write(DIR .. "/share/displays.sh", table.concat(lines, "\n") .. "\n")
+end
+
+local function make_mouse_program()
+    write(DIR .. "/share/mouse.sh", table.concat({ "stty raw -echo",
+        "printf '\\033[?1002h\\033[?1006h'", "cat > /tmp/mouse",
+        "printf '\\033[?1002l\\033[?1006l'", "stty sane" }, "\n") .. "\n")
 end
 
 local function key(name)
@@ -680,6 +743,30 @@ local function check_three()
     shells(pid, 3)
     ok("then Separate, then Set again with its three terminals")
 
+    -- From the top left corner, along the status line until a click lands
+    -- on the mode's name.
+    for _ = 1, 30 do
+        monitor("mouse_move -200 -200")
+    end
+    local clicked = false
+    for _ = 1, 60 do
+        monitor("mouse_move 6 0")
+        monitor("mouse_button 1")
+        monitor("mouse_button 0")
+        run("sleep 0.2")
+        if select(2, run("grep -qx mirror " ..
+                "/home/tam/.local/state/tam-balm/mode")) == 0 then
+            clicked = true
+            break
+        end
+    end
+    assert(clicked, "no click on the status line changed the mode")
+    ok("a click on the mode in the status line changes it")
+    key("meta_l-shift-m")
+    saved("separate")
+    key("meta_l-shift-m")
+    saved("set")
+
     run("pkill -TERM -x tam-balm")
     wait_for("tam-balm to end", "! pgrep -x tam-balm")
     wait_for("the kernel's keyboard",
@@ -720,5 +807,6 @@ end
 kernel = capture("uname -r")
 build_image(kernel)
 make_displays()
+make_mouse_program()
 boot(ONE, check_all)
 boot(THREE, check_three)

@@ -313,6 +313,28 @@ bool tb_console_paste(struct tb_console *c, const char *text) {
     return scrolled;
 }
 
+int tb_console_notches(struct tb_console *c, int v120) {
+    c->notch_rest += v120;
+    int notches = c->notch_rest / WHEEL_NOTCH;
+    c->notch_rest -= notches * WHEEL_NOTCH;
+    return notches;
+}
+
+bool tb_console_mouse(struct tb_console *c, const struct tb_mouse_event *e) {
+    char seq[TB_MOUSE_SEQ_MAX];
+    size_t n = tb_mouse_encode(&c->term, e, seq);
+    if (n == 0) {
+        return false;
+    }
+    /* The cells the program hears of are those of the bottom screen. */
+    bool scrolled = e->kind == TB_MOUSE_PRESS && c->term.view_offset != 0;
+    if (scrolled) {
+        tam_vte_term_reset_view(&c->term);
+    }
+    (void)tam_vte_pty_queue(&c->pty, seq, n);
+    return scrolled;
+}
+
 bool tb_console_wheel(struct tb_console *c, int v120) {
     if (!can_scroll(c)) {
         c->wheel_rest = 0;

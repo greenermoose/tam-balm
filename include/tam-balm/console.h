@@ -13,6 +13,8 @@
 #include <tam_vte_select.h>
 #include <tam_vte_term.h>
 
+#include "tam-balm/mouse.h"
+
 struct tb_console_config {
     char *const *argv;    /* the program; NULL runs the shell */
     int cols, rows;
@@ -31,6 +33,7 @@ struct tb_console {
     int row_cap;
     int cursor_x, cursor_y;
     int wheel_rest;     /* wheel movement not yet worth a line */
+    int notch_rest;     /* and not yet worth a notch to report */
     bool footer_fitted; /* term.footer_on when the size was last chosen */
     bool closed;        /* the program closed its terminal */
     /* The text marked with the mouse, shown on every display that shows
@@ -68,6 +71,13 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
  * the user. Scrolls three lines a notch, unless the program has the whole
  * screen or asks for the mouse. Returns true when the screen changed. */
 bool tb_console_wheel(struct tb_console *c, int v120);
+/* The whole notches in that much more wheel movement, positive towards the
+ * user, for a program that hears of the wheel. */
+int tb_console_notches(struct tb_console *c, int v120);
+/* Tell the program what the mouse did, if it asked to hear of it. A press
+ * returns a scrolled view to the bottom. Returns true when the screen
+ * changed. */
+bool tb_console_mouse(struct tb_console *c, const struct tb_mouse_event *e);
 
 /* The left button went down on the cell at column x of row y, both on the
  * screen. A word or a line is marked at once; characters only when the mouse

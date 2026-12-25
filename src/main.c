@@ -68,6 +68,15 @@ struct app {
     struct tb_console *marking; /* the left button is down on it */
     uint32_t marking_id;        /* the display it went down on */
     char *copied;               /* what was last marked, or NULL */
+    /* The buttons a program has heard go down, its terminal and the display
+     * they went down on. */
+    unsigned held_buttons;      /* a bit for each tb_mouse_button */
+    struct tb_console *reporting;
+    uint32_t report_id;
+    /* The cell a program last heard of, so that motion within it is not
+     * said again. */
+    struct tb_console *told;
+    int told_col, told_row;
     struct slot slots[TB_WS_TERMINALS];
     struct tam_vte_kbd kbd;
     bool have_session, have_card, have_input;
@@ -201,6 +210,13 @@ static void close_terminal(struct app *a, size_t index, int status) {
     stop_sync(&a->slots[index]);
     if (a->marking == &a->desk.term[index]) {
         a->marking = NULL;
+    }
+    if (a->reporting == &a->desk.term[index]) {
+        a->reporting = NULL;
+        a->held_buttons = 0;
+    }
+    if (a->told == &a->desk.term[index]) {
+        a->told = NULL;
     }
     tam_loop_unwatch(a->loop, a->desk.term[index].pty.master);
     if (tb_desk_close(&a->desk, index) == 0) {
@@ -430,9 +446,12 @@ static void resume_input(void *data) {
     }
 }
 
+static void let_go(struct app *a);
+
 static void on_active(void *ctx, bool active) {
     struct app *a = ctx;
     if (!active) {
+        let_go(a);
         tb_card_pause(&a->card);
         tb_desk_ask(&a->desk, false); /* not to be answered later */
         a->pointer.shown = false;
@@ -683,6 +702,7 @@ static void pointed(struct app *a, int index) {
 
 static void drag(struct app *a);
 static void follow(struct app *a, uint32_t was);
+static void motion(struct app *a);
 
 /* The display the pointer is on, before it moves. */
 static uint32_t under(struct app *a, const struct tb_pointer_area *row,
@@ -700,6 +720,7 @@ static void on_motion(void *ctx, double dx, double dy) {
         dy));
     follow(a, was);
     drag(a);
+    motion(a);
 }
 
 static void on_jump(void *ctx, double fx, double fy) {
@@ -710,6 +731,7 @@ static void on_jump(void *ctx, double fx, double fy) {
     pointed(a, tb_pointer_jump(&a->pointer, row, count, fx, fy));
     follow(a, was);
     drag(a);
+    motion(a);
 }
 
 static size_t desk_index(const struct app *a, uint32_t id) {
@@ -722,9 +744,10 @@ static size_t desk_index(const struct app *a, uint32_t id) {
 
 /* The keyboard goes with the pointer when it crosses to another display.
  * Only then: the keys that move the keyboard are not undone by a nudge of
- * the mouse. While marking text it stays, until the button goes up. */
+ * the mouse. While marking text, or while a program has a button down, it
+ * stays until the button goes up. */
 static void follow(struct app *a, uint32_t was) {
-    if (a->marking != NULL || a->pointer.id == was) {
+    if (a->marking != NULL || a->reporting != NULL || a->pointer.id == was) {
         return;
     }
     size_t at = desk_index(a, a->pointer.id);
@@ -737,18 +760,16 @@ static void follow(struct app *a, uint32_t was) {
     request_draw(a);
 }
 
-/* Follow the mouse while the left button marks text. */
-static void drag(struct app *a) {
-    struct tb_console *c = a->marking;
-    if (c == NULL) {
-        return;
-    }
-    size_t from = desk_index(a, a->marking_id);
+/* The cell of c the pointer is over, or nearest to, for a button that went
+ * down on the display id. False when that display went, or shows something
+ * else now. */
+static bool cell_of(struct app *a, const struct tb_console *c, uint32_t id,
+    int *col, int *row) {
+    size_t from = desk_index(a, id);
     size_t at = desk_index(a, a->pointer.id);
-    /* The display went, or shows something else now. */
     if (from == a->desk.count || at == a->desk.count ||
         a->desk.view[from].console != c) {
-        return;
+        return false;
     }
     int x = (int)a->pointer.x, y = (int)a->pointer.y;
     struct tb_view *v = &a->desk.view[at];
@@ -757,11 +778,137 @@ static void drag(struct app *a) {
         v = &a->desk.view[from];
         x = at < from ? 0 : v->width - 1;
     }
+    (void)tb_view_cell(v, x, y, col, row);
+    return true;
+}
+
+/* Follow the mouse while the left button marks text. */
+static void drag(struct app *a) {
+    struct tb_console *c = a->marking;
     int col = 0, row = 0;
-    (void)tb_view_cell(v, x, y, &col, &row);
-    if (tb_console_drag(c, col, row)) {
+    if (c != NULL && cell_of(a, c, a->marking_id, &col, &row) &&
+        tb_console_drag(c, col, row)) {
         request_draw(a);
     }
+}
+
+static bool shift_held(const struct app *a) {
+    return (tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT) != 0;
+}
+
+/* Does the program hear the mouse? Not while Shift keeps it for us. */
+static bool hears_mouse(const struct app *a, const struct tb_console *c) {
+    return c != NULL && !c->closed &&
+        c->term.mouse_mode != TAM_VTE_MOUSE_NONE && !shift_held(a);
+}
+
+/* Is the pointer on one of the rows of the display at index? Sets the cell
+ * when it is. */
+static bool over_cell(struct app *a, size_t index, int *col, int *row) {
+    return index < a->desk.count && a->desk.id[index] == a->pointer.id &&
+        tb_view_cell(&a->desk.view[index], (int)a->pointer.x,
+            (int)a->pointer.y, col, row);
+}
+
+static void report(struct app *a, struct tb_console *c,
+    enum tb_mouse_kind kind, enum tb_mouse_button button, int col, int row) {
+    struct tb_mouse_event e = {.kind = kind, .button = button, .col = col,
+        .row = row, .mods = tam_vte_kbd_mods(&a->kbd)};
+    a->told = c;
+    a->told_col = col;
+    a->told_row = row;
+    if (tb_console_mouse(c, &e)) {
+        request_draw(a);
+    }
+    flush_console(a, c);
+}
+
+/* The button a drag is reported with: the first of those held. */
+static enum tb_mouse_button held_button(const struct app *a) {
+    for (int b = TB_MOUSE_LEFT; b <= TB_MOUSE_RIGHT; b++) {
+        if ((a->held_buttons & (1u << b)) != 0) {
+            return (enum tb_mouse_button)b;
+        }
+    }
+    return TB_MOUSE_NO_BUTTON;
+}
+
+/* The pointer moved: tell the program that asked. */
+static void motion(struct app *a) {
+    struct tb_console *c = a->reporting;
+    int col = 0, row = 0;
+    if (c != NULL) {
+        if (!cell_of(a, c, a->report_id, &col, &row)) {
+            return;
+        }
+    } else {
+        size_t at = desk_index(a, a->pointer.id);
+        if (a->marking != NULL || a->desk.asking || at == a->desk.count ||
+            !hears_mouse(a, a->desk.view[at].console) ||
+            !over_cell(a, at, &col, &row)) {
+            return;
+        }
+        c = a->desk.view[at].console;
+    }
+    if (c != a->told || col != a->told_col || row != a->told_row) {
+        report(a, c, TB_MOUSE_MOTION, held_button(a), col, row);
+    }
+}
+
+/* A button went down on the display at index. Returns true when a program
+ * was told, so that it is not ours. */
+static bool report_press(struct app *a, size_t index,
+    enum tb_mouse_button button) {
+    struct tb_console *c = a->reporting;
+    int col = 0, row = 0;
+    if (c != NULL) {
+        /* Another button while one is down goes where that one went. */
+        if (a->desk.asking || !cell_of(a, c, a->report_id, &col, &row)) {
+            return true;
+        }
+    } else {
+        if (a->marking != NULL || a->desk.asking || index >= a->desk.count ||
+            !hears_mouse(a, a->desk.view[index].console) ||
+            !over_cell(a, index, &col, &row)) {
+            return false;
+        }
+        c = a->desk.view[index].console;
+        a->reporting = c;
+        a->report_id = a->desk.id[index];
+    }
+    a->held_buttons |= 1u << button;
+    report(a, c, TB_MOUSE_PRESS, button, col, row);
+    return true;
+}
+
+/* A button a program heard go down went up. */
+static void report_release(struct app *a, enum tb_mouse_button button) {
+    struct tb_console *c = a->reporting;
+    int col = 0, row = 0;
+    if (!cell_of(a, c, a->report_id, &col, &row)) {
+        col = a->told_col;
+        row = a->told_row;
+    }
+    a->held_buttons &= ~(1u << button);
+    report(a, c, TB_MOUSE_RELEASE, button, col, row);
+    if (a->held_buttons == 0) {
+        a->reporting = NULL;
+        follow(a, a->report_id);
+    }
+}
+
+/* We are leaving the VT and will not hear the buttons go up: say they did,
+ * so that no program goes on dragging. */
+static void let_go(struct app *a) {
+    for (int b = TB_MOUSE_LEFT; b <= TB_MOUSE_RIGHT; b++) {
+        if (a->reporting != NULL && (a->held_buttons & (1u << b)) != 0) {
+            a->held_buttons &= ~(1u << b);
+            report(a, a->reporting, TB_MOUSE_RELEASE,
+                (enum tb_mouse_button)b, a->told_col, a->told_row);
+        }
+    }
+    a->reporting = NULL;
+    a->held_buttons = 0;
 }
 
 /* The left button went down on the display at index. */
@@ -774,8 +921,7 @@ static void press(struct app *a, size_t index, uint32_t time) {
     }
     int clicks = tb_clicks_count(&a->clicks, time, a->desk.id[index], col,
         row);
-    if (!tb_console_markable(c) &&
-        (tam_vte_kbd_mods(&a->kbd) & TAM_VTE_MOD_SHIFT) == 0) {
+    if (!tb_console_markable(c) && !shift_held(a)) {
         if (tb_console_unmark(c)) {
             request_draw(a);
         }
@@ -805,15 +951,23 @@ static void release(struct app *a) {
     }
 }
 
-/* A left click gives the keyboard to the display under the pointer and
- * starts marking text there; a middle click pastes. */
+/* A left click gives the keyboard to the display under the pointer, and
+ * there changes the mode, goes to the program that asks for the mouse, or
+ * starts marking text. A middle click goes to such a program or pastes. A
+ * right click only goes to one. */
 static void on_button(void *ctx, uint32_t button, bool pressed,
     uint32_t time) {
     struct app *a = ctx;
     struct tb_pointer_area row[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, row);
+    enum tb_mouse_button which = button == BTN_LEFT ? TB_MOUSE_LEFT
+        : button == BTN_MIDDLE ? TB_MOUSE_MIDDLE
+        : button == BTN_RIGHT ? TB_MOUSE_RIGHT : TB_MOUSE_NO_BUTTON;
     if (!pressed) {
-        if (button == BTN_LEFT) {
+        if (which != TB_MOUSE_NO_BUTTON &&
+            (a->held_buttons & (1u << which)) != 0) {
+            report_release(a, which);
+        } else if (button == BTN_LEFT) {
             release(a);
         }
         return;
@@ -833,17 +987,52 @@ static void on_button(void *ctx, uint32_t button, bool pressed,
                 request_draw(a);
             }
         }
-        tb_desk_focus_on(&a->desk, (size_t)index);
-        press(a, (size_t)index, time);
+        /* Not while a program has a button down: the keyboard stays. */
+        if (a->reporting == NULL) {
+            tb_desk_focus_on(&a->desk, (size_t)index);
+        }
     }
     pointed(a, index);
-    if (!blank && button == BTN_MIDDLE) {
+    if (blank || which == TB_MOUSE_NO_BUTTON) {
+        return;
+    }
+    if (button == BTN_LEFT && a->reporting == NULL &&
+        (size_t)index < a->desk.count &&
+        tb_view_on_mode(&a->desk.view[index], (int)a->pointer.x,
+            (int)a->pointer.y)) {
+        run_action(a, (struct tb_action){.kind = TB_ACTION_MODE});
+        return;
+    }
+    if (report_press(a, (size_t)index, which)) {
+        return;
+    }
+    if (button == BTN_LEFT) {
+        press(a, (size_t)index, time);
+    } else if (button == BTN_MIDDLE) {
         paste(a);
     }
 }
 
+/* Tell a program of the wheel, once a notch, when the pointer is on one of
+ * its rows on the display with the keyboard. */
+static void report_wheel(struct app *a, struct tb_console *c, int v120) {
+    struct tb_pointer_area area[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, area);
+    (void)tb_pointer_place(&a->pointer, area, count, a->desk.focus);
+    int col = 0, row = 0;
+    if (a->desk.asking || !over_cell(a, a->desk.focus, &col, &row)) {
+        return;
+    }
+    int notches = tb_console_notches(c, v120);
+    enum tb_mouse_button way =
+        notches < 0 ? TB_MOUSE_WHEEL_UP : TB_MOUSE_WHEEL_DOWN;
+    for (int i = abs(notches); i > 0; i--) {
+        report(a, c, TB_MOUSE_PRESS, way, col, row);
+    }
+}
+
 /* The wheel scrolls the terminal with the keyboard, wherever the pointer
- * is. */
+ * is, or goes to its program when that asks for the mouse. */
 static void on_wheel(void *ctx, int v120) {
     struct app *a = ctx;
     bool blank = a->desk.focus < a->card.count &&
@@ -851,7 +1040,9 @@ static void on_wheel(void *ctx, int v120) {
     use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
     struct tb_console *c = tb_desk_focused(&a->desk);
     /* As with a key, waking the display is all it does. */
-    if (!blank && c != NULL && tb_console_wheel(c, v120)) {
+    if (!blank && hears_mouse(a, c)) {
+        report_wheel(a, c, v120);
+    } else if (!blank && c != NULL && tb_console_wheel(c, v120)) {
         request_draw(a);
         /* What is marked grows with what scrolls under the mouse. */
         drag(a);
@@ -1062,6 +1253,8 @@ static void usage(FILE *out) {
         "      Drag to copy text; double click copies a word, triple click a\n"
         "      line. Middle click or Ctrl+Shift+V pastes. In a program that\n"
         "      uses the whole screen or the mouse, hold Shift to mark.\n"
+        "      A program that asks for the mouse gets the buttons, movement\n"
+        "      and wheel. A click on the mode in the status line changes it.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"

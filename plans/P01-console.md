@@ -5,7 +5,8 @@
   2026-12-24: "All works". That build already had the first part of 0.2.0
   (scrolling back with the wheel and PgUp/PgDn) and the quit key that
   asks first, Meta+Shift+Q. 0.1.1 added the pointer and click to focus, and
-  0.1.2 copy and paste with the mouse. Next is the rest of 0.2.0.
+  0.1.2 copy and paste with the mouse. 0.1.4 added the status line's click
+  and mouse reports to programs, the last of 0.2.0; Fred has not tried it.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.
@@ -33,6 +34,8 @@ stopped there.
 | 0.1.1 | 6.2 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 | 0.1.2 | 5.1 MB | No wake-ups in 5 s, also blank | Virtual machine, 1280 x 720 |
 | 0.1.2 | 6.2 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
+| 0.1.4 | 5.2 MB | No wake-ups in 5 s, also blank | Virtual machine, 1280 x 720 |
+| 0.1.4 | 6.2 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 
 Pss leaves out display buffers, for `tam-pane` too. `tam-balm` needs two
 per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
@@ -63,6 +66,9 @@ per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.
   clipboard shared with the desktop.
   Done in 0.1.3: the keyboard goes with the pointer when it crosses to
   another display (Fred, 2026-12-24), not while text is being marked.
+  Done in 0.1.4: a click on the mode in the status line changes it, and
+  programs that ask for the mouse get buttons, dragging, movement and the
+  wheel. Shift keeps the mouse for `tam-balm`.
 - **0.3.0, handoff.** `tam-desktop` runs only on a real VT, so `tam-balm`
   releases the displays, starts it, and returns with its shells intact.
 - **0.4.0, at login.** For Fred's user only. Closing the last terminal

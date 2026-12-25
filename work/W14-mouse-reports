@@ -1,0 +1,28 @@
+W14 MOUSE REPORTS AND THE STATUS LINE CLICK (0.1.4)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W13
+
+GUIDANCE
+
+  "Plan: do the next work slice of tam-balm", then "Start the plan".
+
+DONE
+
+  - Programs that ask for the mouse get buttons, dragging, movement and
+    the wheel (src/mouse.c, src/main.c). A click on the mode in the
+    status line changes it (tb_view_on_mode).
+  - In such a program a middle click now goes to it; Shift+middle pastes.
+  - make test, make sanitize and make test-vm pass. The VM check runs a
+    program that records its reports. The old (not SGR) format is checked
+    by unit tests only.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  Not installed. 0.2.0 is complete once Fred has tried it.
