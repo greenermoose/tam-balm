@@ -66,6 +66,10 @@ The top row of each display is the status line: the workspaces, the one
 shown, and the mode. A view draws it as one row of terminal text, only
 when the whole display is redrawn, which any change to it causes.
 
+Scrolling back is libtam's scrollback. `src/console.c` takes PgUp, PgDn and
+the wheel while the program has neither the whole screen nor the mouse,
+and the status line says how far back the view is.
+
 ## Workspaces (`src/workspace.c`)
 
 Which of nine terminals each display shows, in the Set, Mirror and
@@ -78,4 +82,5 @@ Meta+Shift+M goes to the next mode. `src/mode.c` saves it in
 
 libinput reads the devices. Plugging in and out comes from udevd's own
 messages, after it has described the device. A key held on two keyboards
-is one key.
+is one key. Of a mouse, only the wheel is used so far, and it scrolls the
+terminal with the keyboard.

@@ -132,6 +132,15 @@ static void dispatch(struct tb_input *in) {
                 in->on_key(in->ctx, libinput_event_keyboard_get_key(key),
                     pressed);
             }
+        } else if (type == LIBINPUT_EVENT_POINTER_SCROLL_WHEEL) {
+            struct libinput_event_pointer *wheel =
+                libinput_event_get_pointer_event(ev);
+            if (libinput_event_pointer_has_axis(wheel,
+                    LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL)) {
+                in->on_wheel(in->ctx,
+                    (int)libinput_event_pointer_get_scroll_value_v120(wheel,
+                        LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
+            }
         }
         libinput_event_destroy(ev);
     }
@@ -314,12 +323,13 @@ static int open_uevents(void) {
 }
 
 int tb_input_open(struct tb_input *in, tam_loop_t *loop,
-    struct tb_session *session, tb_input_key_fn on_key, void *ctx, char *err,
-    size_t errlen) {
+    struct tb_session *session, tb_input_key_fn on_key,
+    tb_input_wheel_fn on_wheel, void *ctx, char *err, size_t errlen) {
     memset(in, 0, sizeof(*in));
     in->loop = loop;
     in->session = session;
     in->on_key = on_key;
+    in->on_wheel = on_wheel;
     in->ctx = ctx;
     in->uevent_fd = -1;
     in->li = libinput_path_create_context(&interface, in);

@@ -29,6 +29,7 @@ struct tb_console {
     uint64_t *row_serial;
     int row_cap;
     int cursor_x, cursor_y;
+    int wheel_rest;     /* wheel movement not yet worth a line */
     bool footer_fitted; /* term.footer_on when the size was last chosen */
     bool closed;        /* the program closed its terminal */
 };
@@ -49,10 +50,16 @@ bool tb_console_read(struct tb_console *c);
  * program to read, 0 when done, -1 on error. */
 int tb_console_flush(struct tb_console *c);
 
-/* A key the program should get, from the keyboard state kbd. Returns true
- * when the screen changed. */
+/* A key for the terminal, from the keyboard state kbd. PgUp and PgDn at a
+ * shell prompt scroll back and forward; other keys go to the program and
+ * return to the bottom. Returns true when the screen changed. */
 bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     uint32_t code, enum tam_vte_key_event ev);
+
+/* The mouse wheel, in libinput's units of 120 to a notch, positive towards
+ * the user. Scrolls three lines a notch, unless the program has the whole
+ * screen or asks for the mouse. Returns true when the screen changed. */
+bool tb_console_wheel(struct tb_console *c, int v120);
 
 /* Number the changes made since the last call. */
 void tb_console_sync(struct tb_console *c);

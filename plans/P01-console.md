@@ -5,7 +5,9 @@
   Under way: 0.1.0. Workspace rules (0.0.2) and every display at start
   with Set mode (0.0.3), hotplug (0.0.4), and the status line with
   changing and saving the mode (0.0.6) and blanking (0.0.7) are done.
-  0.1.0 waits for Fred's trial on real displays.
+  0.1.0 waits for Fred's trial on real displays. Ahead of that trial,
+  0.0.8 takes the first part of 0.2.0: scrolling back with the wheel and
+  PgUp/PgDn.
 - **Goal:** An easy-to-use Tamlinux workstation from a text interface,
   using far less memory than the graphical desktop.
 - **Versions:** 0.0.1 to 0.5.0.
@@ -27,6 +29,8 @@ stopped there.
 | 0.0.6 | 5.2 MB | No wake-ups in 5 s | Virtual machine, 1280 x 720 |
 | 0.0.6 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 | 0.0.7 | 5.1 MB | No wake-ups in 5 s, also blank | Virtual machine, 1280 x 720 |
+| 0.0.8 | 5.1 MB | No wake-ups in 5 s, also blank | Virtual machine, 1280 x 720 |
+| 0.0.8 | 6.1 MB | No wake-ups in 5 s | Three 1024 x 768 virtual displays |
 
 Pss leaves out display buffers, for `tam-pane` too. `tam-balm` needs two
 per display at 4 bytes per pixel: 29.5 MB at 2560 x 1440.

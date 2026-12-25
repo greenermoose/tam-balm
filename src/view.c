@@ -176,6 +176,15 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
         n = snprintf(line, sizeof(line), "  %s", v->mode);
         tam_vte_term_feed(&t, line, (size_t)n);
     }
+    /* So a screen that is scrolled back does not look hung. Every change of
+     * the distance redraws the whole display, and this line with it. */
+    const struct tam_vte_term *shown =
+        v->console != NULL ? &v->console->term : NULL;
+    if (shown != NULL && !shown->alt_screen && shown->view_offset > 0) {
+        n = snprintf(line, sizeof(line), "  %d %s back", shown->view_offset,
+            shown->view_offset == 1 ? "line" : "lines");
+        tam_vte_term_feed(&t, line, (size_t)n);
+    }
     tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad, 0,
         false, NULL, NULL);
     copy_out(v, map, pitch, 0, v->status_h);

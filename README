@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.0.7:
+  Version 0.0.8:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -32,6 +32,10 @@ WHAT IT DOES
     rules, and the mode is remembered.
   - Blanks a display that has been left unused for five minutes. Each
     display has its own time.
+  - Scrolls back through what has left the screen, with the mouse wheel
+    or PgUp and PgDn. The status line says how far back you are, and
+    typing returns to the bottom. A full-screen program, or one that asks
+    for the mouse, keeps PgUp and PgDn and gets no wheel yet.
   - Runs tam-clam, or another program with -e.
   - Switches VTs with Ctrl+Alt+F1 to F12 and comes back to the same
     picture.
@@ -40,7 +44,8 @@ WHAT IT DOES
     how to open a terminal again.
   - Sleeps when nothing changes: no periodic timers, no cursor blink.
 
-  The mouse comes next; see ROADMAP.md.
+  The rest of the mouse (a pointer, selection, programs that ask for it)
+  comes next; see ROADMAP.md.
 
 
 BUILDING

@@ -134,6 +134,8 @@ local function start(kernel, displays)
     sh("cd " .. DIR .. " && rm -f mon.in mon.out ser.in ser.out && " ..
         "mkfifo mon.in mon.out ser.in ser.out")
     sh(table.concat({ "timeout 150 qemu-system-x86_64 -enable-kvm -cpu host",
+        -- Without VMware's mouse port the mouse is one with a wheel.
+        "-machine pc,vmport=off",
         "-m 1024 -smp 2 -nodefaults -no-reboot -display none -nic none",
         displays.device,
         "-kernel /usr/lib/modules/" .. kernel .. "/vmlinuz",
@@ -307,6 +309,22 @@ local function check_all()
     print(("vm: tam-balm uses %.1f MB (limit %.1f MB)"):format(pss / 1024,
         MEMORY_LIMIT_KB / 1024))
     assert(pss <= MEMORY_LIMIT_KB, "over the memory limit")
+
+    type_text("seq 200\n")
+    run("sleep 1")
+    local bottom = screenshot("bottom")
+    local function scrolls(what, back, forward)
+        monitor(back)
+        wait_for_picture(what .. " to scroll back", "scrolled",
+            function(p) return p ~= bottom end)
+        monitor(forward)
+        wait_for_picture(what .. " to return", "returned",
+            function(p) return p == bottom end)
+        ok(what .. ": back and forward")
+    end
+    scrolls("PgUp and PgDn", "sendkey pgup 10", "sendkey pgdn 10")
+    wait_for("a mouse", "grep -qi mouse /proc/bus/input/devices")
+    scrolls("the mouse wheel", "mouse_move 0 0 1", "mouse_move 0 0 -1")
 
     local picture = screenshot("typed")
     for round = 1, 5 do

@@ -595,6 +595,20 @@ static void on_key(void *ctx, uint32_t code, bool pressed) {
     }
 }
 
+/* The wheel scrolls the terminal with the keyboard: there is no pointer to
+ * say otherwise. */
+static void on_wheel(void *ctx, int v120) {
+    struct app *a = ctx;
+    bool blank = a->desk.focus < a->card.count &&
+        a->card.outputs[a->desk.focus].blank;
+    use_displays(a, tb_desk_sharing(&a->desk, a->desk.focus));
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    /* As with a key, waking the display is all it does. */
+    if (!blank && c != NULL && tb_console_wheel(c, v120)) {
+        request_draw(a);
+    }
+}
+
 /* Full path of a command in $PATH, or NULL. The caller frees it. */
 static char *find_command(const char *name) {
     const char *path = getenv("PATH");
@@ -713,7 +727,7 @@ static int start(struct app *a, const struct options *opt, char *err,
             "in or out\n");
     }
     /* The keyboard before the picture: if it fails, nothing has changed. */
-    if (tb_input_open(&a->input, a->loop, &a->session, on_key, a, err,
+    if (tb_input_open(&a->input, a->loop, &a->session, on_key, on_wheel, a, err,
             errlen) < 0) {
         return -1;
     }
@@ -788,6 +802,7 @@ static void usage(FILE *out) {
         "      Meta+Shift+M changes mode: set, mirror, separate.\n"
         "      Meta+Q closes a terminal. Closing the last one returns to\n"
         "      the login shell.\n"
+        "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"
         "List display names, left to right, one per line, in\n"

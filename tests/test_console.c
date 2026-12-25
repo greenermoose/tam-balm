@@ -149,6 +149,59 @@ int main(void) {
     CHECK(waitpid(pid, &status, 0) == pid);
     CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGHUP);
 
+    /* What has scrolled off is shown by PgUp and the wheel. */
+    char *const lines[] = {"/bin/sh", "-c", "seq 200; echo end; read a; "
+        "printf '\\033[?1000hmouse\\n'; read b; "
+        "printf '\\033[?1000l\\033[?1049hwhole\\n'; exec cat", NULL};
+    cfg.argv = lines;
+    CHECK(tb_console_open(&c, &cfg, err, sizeof(err)) == 0);
+    CHECK(wait_for(&c, "end"));
+    tb_view_attach(&v, NULL);
+    tb_view_attach(&v, &c);
+    tb_view_draw(&v, 0, map[0], PITCH);
+    int half = c.term.rows / 2;
+    type(&c, TAM_VTE_KEY_PAGEUP);
+    CHECK(c.term.view_offset == half && tb_view_stale(&v, 0));
+    tb_view_draw(&v, 0, map[1], PITCH);
+    CHECK(!same_picture(map[0], map[1]));
+    /* The status line says so: it differs while scrolled back. */
+    CHECK(memcmp(map[0], map[1], (size_t)PITCH * (size_t)v.status_h) != 0);
+    type(&c, TAM_VTE_KEY_PAGEDOWN);
+    CHECK(c.term.view_offset == 0 && tb_view_stale(&v, 0));
+    tb_view_draw(&v, 0, map[1], PITCH);
+    CHECK(same_picture(map[0], map[1]));
+    /* Three lines a notch, away from the user goes back; fine wheels add
+     * up. */
+    CHECK(tb_console_wheel(&c, -120) && c.term.view_offset == 3);
+    CHECK(!tb_console_wheel(&c, -30) && c.term.view_offset == 3);
+    CHECK(tb_console_wheel(&c, -30) && c.term.view_offset == 4);
+    CHECK(tb_console_wheel(&c, 240) && c.term.view_offset == 0);
+    CHECK(!tb_console_wheel(&c, 120));
+    /* Typing returns to the bottom. */
+    CHECK(tb_console_wheel(&c, -120));
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(c.term.view_offset == 0);
+    /* A program that asks for the mouse, or takes the whole screen, is
+     * left to do its own scrolling. */
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "mouse"));
+    CHECK(!tb_console_wheel(&c, -120));
+    type(&c, TAM_VTE_KEY_PAGEUP);
+    CHECK(c.term.view_offset == 0);
+    type(&c, TAM_VTE_KEY_ENTER);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "whole"));
+    CHECK(!tb_console_wheel(&c, -120));
+    /* The key reached it: the terminal echoes it. */
+    type(&c, TAM_VTE_KEY_PAGEUP);
+    CHECK(tb_console_flush(&c) == 0);
+    CHECK(wait_for(&c, "[5~"));
+    tb_view_attach(&v, NULL);
+    tb_console_close(&c);
+    CHECK(waitpid(-1, &status, 0) > 0);
+
+    cfg.argv = forever;
+
     /* A second, smaller display: the terminal takes the size both can hold,
      * and the larger one leaves no pixel unwritten. */
     look.width = 320;

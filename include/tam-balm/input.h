@@ -18,6 +18,8 @@ struct libinput;
 struct libinput_device;
 
 typedef void (*tb_input_key_fn)(void *ctx, uint32_t code, bool pressed);
+/* A mouse wheel turned: 120 to a notch, positive towards the user. */
+typedef void (*tb_input_wheel_fn)(void *ctx, int v120);
 
 struct tb_input_device {
     char path[TB_INPUT_PATH_MAX]; /* empty: the slot is free */
@@ -33,13 +35,14 @@ struct tb_input {
     bool caps, num; /* keyboard lights */
     struct tb_input_device devices[TB_INPUT_MAX_DEVICES];
     tb_input_key_fn on_key;
+    tb_input_wheel_fn on_wheel;
     void *ctx;
 };
 
 /* in must stay at the same address until tb_input_close(). */
 int tb_input_open(struct tb_input *in, tam_loop_t *loop,
-    struct tb_session *session, tb_input_key_fn on_key, void *ctx, char *err,
-    size_t errlen);
+    struct tb_session *session, tb_input_key_fn on_key,
+    tb_input_wheel_fn on_wheel, void *ctx, char *err, size_t errlen);
 void tb_input_close(struct tb_input *in);
 
 /* Around a VT switch: logind takes the devices back while we are away. */

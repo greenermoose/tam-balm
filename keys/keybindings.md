@@ -14,6 +14,19 @@ terminal, encoded as `tam-last` encodes it.
 | `Meta+Shift+M` | Change mode: Set, Mirror, Separate, and round again. Nothing with one display | 0.0.6 |
 | `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
 
+## At a shell prompt
+
+These work when the program has not taken the whole screen and does not ask
+for the mouse. Otherwise `PgUp` and `PgDn` go to the program.
+
+| Key | What it does | Since |
+| --- | --- | --- |
+| `PgUp` and `PgDn`, with or without `Shift` | Scroll the terminal with the keyboard back and forward by half a screen | 0.0.8 |
+| Mouse wheel | The same, three lines a notch | 0.0.8 |
+
+The wheel wakes a blank display, and does nothing else. Moving the mouse
+does nothing.
+
 Any key wakes a blank display that has the keyboard, and does nothing
 else; the `tam-balm` keys above still do their own job.
 

@@ -1,0 +1,30 @@
+W8 SCROLLBACK (0.0.8)
+
+Date: 2026-12-24
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W7
+
+GUIDANCE
+
+  "Plan: Do the next work slice of tam-balm". Then: "Start the plan",
+  which proposed scrollback ahead of the three-display trial.
+
+DONE
+
+  - The mouse wheel, PgUp and PgDn scroll back (src/console.c), from
+    libinput's wheel events (src/input.c).
+  - The status line says how many lines back the view is.
+  - make test, make sanitize and make test-vm pass. The VM check scrolls
+    back and forward by key and by wheel and compares the pictures.
+  - Not installed, so 0.0.7 stays for the trial.
+
+FAILED
+
+  - The wheel check first saw nothing: QEMU's PC emulates a VMware mouse,
+    which passes no wheel. -machine pc,vmport=off gives a PS/2 one.
+
+HANDOFF
+
+  Still waits for Fred's trial. Next in the mouse work is a pointer and
+  click to focus.

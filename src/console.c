@@ -10,6 +10,8 @@
 #define READ_CHUNK 16384
 /* Per wake-up, so one busy program cannot hold up the keyboard. */
 #define READ_BUDGET (READ_CHUNK * 16)
+#define WHEEL_NOTCH 120
+#define WHEEL_LINES 3
 
 /* Room for one change number per row. The numbers kept do not matter: a
  * resize marks everything. */
@@ -170,11 +172,43 @@ static bool compose_key(struct tb_console *c, uint32_t code, unsigned mods,
     return st == TAM_VTE_COMPOSE_DONE || st == TAM_VTE_COMPOSE_PENDING;
 }
 
+/* Is what has scrolled off ours to show? A program with the whole screen,
+ * or one that asks for the mouse, does its own scrolling. */
+static bool can_scroll(const struct tb_console *c) {
+    return !c->term.alt_screen && c->term.mouse_mode == TAM_VTE_MOUSE_NONE;
+}
+
+/* Returns true when the view moved. */
+static bool scroll(struct tb_console *c, int lines) {
+    int was = c->term.view_offset;
+    tam_vte_term_scroll_view(&c->term, lines);
+    return c->term.view_offset != was;
+}
+
+bool tb_console_wheel(struct tb_console *c, int v120) {
+    if (!can_scroll(c)) {
+        c->wheel_rest = 0;
+        return false;
+    }
+    /* A fine wheel reports less than a notch at a time. */
+    c->wheel_rest -= v120 * WHEEL_LINES;
+    int lines = c->wheel_rest / WHEEL_NOTCH;
+    c->wheel_rest -= lines * WHEEL_NOTCH;
+    return lines != 0 && scroll(c, lines);
+}
+
 bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     uint32_t code, enum tam_vte_key_event ev) {
     struct tam_vte_key_modes modes = key_modes(c, kbd);
     unsigned mods = tam_vte_kbd_mods(kbd);
     bool scrolled = c->term.view_offset != 0;
+    if ((code == TAM_VTE_KEY_PAGEUP || code == TAM_VTE_KEY_PAGEDOWN) &&
+        (mods == 0 || mods == TAM_VTE_MOD_SHIFT) && can_scroll(c)) {
+        /* Half a screen, as in tam-last. The release is ours too. */
+        int page = c->term.rows / 2 > 0 ? c->term.rows / 2 : 1;
+        return ev != TAM_VTE_KEY_RELEASE &&
+            scroll(c, code == TAM_VTE_KEY_PAGEUP ? page : -page);
+    }
     if (ev == TAM_VTE_KEY_RELEASE) {
         if ((modes.kitty_flags & TAM_VTE_KITTY_EVENTS) == 0) {
             return false;
