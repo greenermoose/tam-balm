@@ -43,6 +43,7 @@ struct tb_app {
     struct tb_handoff handoff;
     struct tb_shot_job shot;
     int exit_status;
+    bool program; /* -e PROGRAM, whose exit status is ours */
     bool unwatched; /* a terminal we could not listen to */
 };
 

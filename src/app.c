@@ -146,13 +146,23 @@ static void on_program(int fd, unsigned mask, void *data) {
     tb_app_flush(a, c);
 }
 
+/* What the program of the last terminal leaves us with. A shell that exits
+ * has not failed, whatever its last command returned; one that was killed or
+ * could not be started has. */
+static int end_status(const struct tb_app *a, int status) {
+    if (!WIFEXITED(status)) {
+        return 128 + WTERMSIG(status);
+    }
+    int code = WEXITSTATUS(status);
+    return a->program || code == 126 || code == 127 ? code : 0;
+}
+
 static void on_program_exit(pid_t pid, int status, void *data) {
     struct tb_app *a = data;
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         if (a->desk.open[n] && a->desk.term[n].pty.pid == pid) {
             a->desk.term[n].pty.pid = 0;
-            tb_app_close_terminal(a, n, WIFEXITED(status)
-                ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
+            tb_app_close_terminal(a, n, end_status(a, status));
             return;
         }
     }

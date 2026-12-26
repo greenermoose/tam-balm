@@ -20,9 +20,13 @@ stub=$tmp/bin
 mkdir "$stub" "$tmp/none"
 printf '#!/bin/sh\necho "$FAKE_TTY"\n' >"$stub/tty"
 printf '#!/bin/sh\necho "$FAKE_UID"\n' >"$stub/id"
-printf '#!/bin/sh\necho started\nexit 3\n' >"$stub/tam-balm"
+printf '#!/bin/sh\necho started\nexit ${FAKE_STATUS-0}\n' >"$stub/tam-balm"
 chmod 755 "$stub"/*
 cp "$stub/tty" "$stub/id" "$tmp/none/"
+ln -s "$(command -v rm)" "$stub/rm"
+run=$tmp/run
+mark=$run/tam-balm.login
+mkdir "$run"
 bash=$(command -v bash)
 # Away from the terminal, so an interactive Bash leaves job control alone.
 detach=
@@ -33,7 +37,7 @@ login() {
     flags=$1 path=$2
     shift 2
     $detach env -i HOME="$tmp" PATH="$path" FAKE_TTY=/dev/tty1 FAKE_UID=1000 \
-        "$@" "$bash" --norc --noprofile $flags -c \
+        XDG_RUNTIME_DIR="$run" "$@" "$bash" --norc --noprofile $flags -c \
         '. config/at-login.sh; echo "after $? $(type -t tam_balm_at_login)"' \
         </dev/null 2>/dev/null
 }
@@ -56,6 +60,35 @@ quiet "on a pseudo-terminal" -il "$stub" FAKE_TTY=/dev/pts/0
 quiet "on a serial line" -il "$stub" FAKE_TTY=/dev/ttyS0
 quiet "on /dev/tty" -il "$stub" FAKE_TTY=/dev/tty
 quiet "when not installed" -il "$tmp/none"
+[ ! -e "$mark" ] || fail "left a mark without starting"
+# A clean end leaves no mark; any other keeps Bash from then on.
+for status in 1 127 137; do
+    rm -f "$mark"
+    [ "$(login -il "$stub" FAKE_STATUS=$status | tr '\n' ,)" = \
+        "started,after 0 ," ] || fail "status $status: no start, or no Bash"
+    [ -e "$mark" ] || fail "status $status: no mark"
+    out=$(login -il "$stub")
+    echo "$out" | grep -qx started && fail "started after status $status"
+    case $out in
+        *"did not end cleanly"*"  tam-balm"*"rm $mark"*"after 0 ") ;;
+        *) fail "status $status: no reason given: $out" ;;
+    esac
+done
+rm "$mark"
+[ "$(login -il "$stub" | tr '\n' ,)" = "started,after 0 ," ] &&
+    [ ! -e "$mark" ] || fail "a clean end left a mark"
+# No place for the mark: stay in Bash and say why.
+for dir in "" "$tmp/nowhere"; do
+    out=$(login -il "$stub" XDG_RUNTIME_DIR="$dir")
+    echo "$out" | grep -qx started && fail "started with XDG_RUNTIME_DIR='$dir'"
+    case $out in
+        "tam-balm: not started"*"after 0 ") ;;
+        *) fail "XDG_RUNTIME_DIR='$dir': $out" ;;
+    esac
+done
+# The same from a Bash in POSIX mode.
+out=$(login "--posix -il" "$stub" XDG_RUNTIME_DIR="$tmp/nowhere")
+case $out in *"cannot write"*"after 0 ") ;; *) fail "posix: $out" ;; esac
 
 home=$tmp/home
 script=$home/.local/share/tam-balm/at-login.sh

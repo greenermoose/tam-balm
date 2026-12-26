@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.3.1:
+  Version 0.3.2:
 
   - Takes the displays, keyboard and VT through the login session
     (systemd-logind or elogind), so it needs no root and no setuid.
@@ -117,6 +117,12 @@ USING IT
   not start for root, over ssh or inside a desktop. login-on.sh first
   copies ~/.bash_profile to ~/.bash_profile.before-tam-balm. If you gave
   make install a PREFIX, give login-on.sh the same one.
+
+  If tam-balm does not end cleanly, your next login stays in Bash and says
+  so. It stays that way until you remove the file it names, log out
+  everywhere or reboot. The same happens when you log in on a second VT
+  while tam-balm runs. A tam-balm that hangs keeps the keyboard, so
+  Ctrl+Alt+F3 does nothing: use Alt+SysRq+R first, or log in over ssh.
 
   A text console is not told where the displays stand. List their names,
   left to right, one per line, in ~/.config/tam-balm/displays. Displays not

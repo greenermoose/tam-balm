@@ -16,8 +16,28 @@ tam_balm_at_login() {
     tty=$(tty 2>/dev/null) || return 0
     [[ $tty =~ ^/dev/tty[0-9]+$ ]] || return 0
     command -v tam-balm >/dev/null 2>&1 || return 0
+    # A mark stays from here until tam-balm ends cleanly. A login that finds
+    # it stays in Bash: tam-balm is running, or crashed, or hung.
+    if [ -z "${XDG_RUNTIME_DIR-}" ]; then
+        echo "tam-balm: not started: XDG_RUNTIME_DIR is not set."
+        return 0
+    fi
+    local mark=$XDG_RUNTIME_DIR/tam-balm.login
+    if [ -e "$mark" ]; then
+        echo "tam-balm: not started: it is running, or did not end cleanly."
+        echo "To start it by hand:        tam-balm"
+        echo "To start it at login again: rm $mark"
+        return 0
+    fi
+    # true, not ":": a failed redirection on ":" can end a POSIX shell.
+    if ! true 2>/dev/null >"$mark"; then
+        echo "tam-balm: not started: cannot write $mark"
+        return 0
+    fi
     # A command, never exec: Bash is still there when it ends.
-    tam-balm || :
+    if tam-balm; then
+        rm -f "$mark"
+    fi
 }
 tam_balm_at_login
 unset -f tam_balm_at_login

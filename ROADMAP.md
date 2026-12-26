@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.3.1` (branch `dev`)
+- **Current version:** `0.3.2` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -74,7 +74,7 @@ And on 2026-12-25:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.1** | Start at login for a user who turns it on, with an undo script | Done (2026-12-26) |
-| **0.3.2** | Bash after any failure (needs 0.3.1) | Planned |
+| **0.3.2** | Bash after any failure (needs 0.3.1) | Done (2026-12-26) |
 | **0.4.0** | Fred's trial, a login step with its own approval | Planned |
 
 ### Phase PH04: Other machines (0.4.1 to 0.5.0) — [P04-machines.md](plans/P04-machines.md)

@@ -3,11 +3,13 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W23
+Updated: 2026-12-26, with W24
 
 
 STATE
 
+  0.3.2 on dev (W24): a login stays in Bash after tam-balm did not end
+  cleanly. Checked in the VM. Not installed or turned on on bosgame.
   0.3.1 on dev (W23): start at login for a user who turns it on, with
   tools/login-on.sh and login-off.sh. Checked in the VM; not installed on
   bosgame and not turned on for any account.
@@ -30,14 +32,14 @@ STATE
 
 NEXT
 
-  1. 0.3.2 in plans/P03-login.md: Bash after any failure.
+  1. 0.4.0 in plans/P03-login.md: Fred's trial, a login step with its own
+     approval. First check there is a way out of a hung tam-balm.
   2. 0.4.3 in plans/P04-machines.md (Grow recipe): only on Fred's word.
 
 
 WAITING FOR FRED
 
-  - P04 0.4.2 open point: require udevd (eudev) on Alpine, or find another
-    input path without libinput/udevd?
+  Nothing.
 
 
 WATCH OUT

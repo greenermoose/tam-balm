@@ -246,6 +246,7 @@ int main(int argc, char **argv) {
 
     static struct tb_app app;
     tb_app_init(&app, opt.argv);
+    app.program = opt.argv != NULL && opt.argv != shell;
     tb_keyboard_init(&app.keyboard, opt.layout);
     app.seat.only = opt.display;
     app.seat.font = opt.font;

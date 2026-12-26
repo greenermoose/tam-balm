@@ -1,6 +1,6 @@
 # P03: Start at login
 
-- **Status:** in progress, 0.3.1. Next: 0.3.2.
+- **Status:** in progress, 0.3.2. Next: 0.4.0, Fred's trial.
 - **Goal:** Fred logs in on a text console and is in `tam-balm`, and can
   always get to Bash instead.
 - **Versions:** 0.3.1 to 0.4.0.
@@ -46,6 +46,11 @@ returns to Bash and does not log out. It never starts by itself for root.
   stopped with `SIGSTOP` and left for another VT. Each ends at a Bash that
   answers.
 - **Done when:** those pass.
+- **Also:** `tam-balm` exits 0 when its last shell exits, whatever the
+  shell's last command returned (Fred, 2026-12-26). It stays nonzero for
+  `-e PROGRAM`, signals, its own failures, and 126 or 127.
+- **Limit:** the mark goes when the user has logged out everywhere, or on
+  reboot, so the login after that starts `tam-balm` again.
 
 ### 0.4.0: Fred's trial
 
@@ -65,3 +70,6 @@ As in P02. A login never ends without a shell that answers.
 
 - A mistake here can lock Fred out. That is why Bash stays the login shell,
   nothing uses `exec`, and every failure is tried in the VM first.
+- A hung `tam-balm` keeps the keyboard: Ctrl+Alt+F3 does nothing (seen in
+  the VM). Get out with Alt+SysRq+R, then Ctrl+Alt+F3, or over ssh. Check
+  one of these works before 0.4.0.

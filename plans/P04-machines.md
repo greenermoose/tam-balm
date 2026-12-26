@@ -57,8 +57,8 @@
     immediately, leaving the text console untouched.
 - **Done when:** `make test` passes with musl, and in a VM `tam-balm` starts
   with udevd and refuses politely without.
-- **Open point for Fred:** require udevd on Alpine, or find another way?
-  Ask after the first part is known.
+- **Decided** (Fred, 2026-12-26): `tam-balm` requires udevd (eudev) on
+  Alpine.
 
 ### 0.4.3: A Grow recipe
 

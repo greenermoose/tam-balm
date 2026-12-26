@@ -1,0 +1,33 @@
+W24 BASH AFTER ANY FAILURE (0.3.2)
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Plan: can you work on tam-balm 0.3.2 while another claude session
+  does 0.3.1?"
+  Fred: "go ahead with the exit status fix"
+
+DONE
+
+  - config/at-login.sh leaves a mark in XDG_RUNTIME_DIR and removes it after
+    a clean end.
+  - tam-balm exits 0 when its last shell exits.
+  - tests/command.sh and tests/vm.lua: missing, failing at once, killed,
+    and stopped then left for another VT.
+  - make test, make sanitize and make test-vm pass.
+  - Recorded Fred's decision that Alpine needs udevd (P04 0.4.2), passed on
+    by the session that did W23.
+
+FAILED
+
+  - The first VM runs failed in the test itself: VT 2 was already logged
+    in, and systemd stopped restarting the console login after many quick
+    logins.
+
+FOUND
+
+  - A stopped tam-balm cannot be left with Ctrl+Alt+F3.

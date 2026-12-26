@@ -79,6 +79,8 @@ local function skeleton(root)
     local units = etc .. "/systemd/system/"
     for _, name in ipairs({ "getty", "autovt" }) do
         write(units .. name .. "@.service.d/autologin.conf",
+            -- The checks log in again and again, faster than any person.
+            "[Unit]\nStartLimitIntervalSec=0\n" ..
             "[Service]\nExecStart=\nExecStart=-/usr/bin/agetty " ..
             "--autologin tam --noclear %I linux\n")
     end
@@ -394,6 +396,77 @@ local function expect_text_console(what)
     ok(what)
 end
 
+-- Log out of tty1 and in again, and wait for the new login's Bash.
+local function log_in_again(what)
+    local shell = run("pgrep -t tty1 -u tam -x bash")
+    assert(shell:match("^%d+$"), "not one login shell: " .. shell)
+    type_text("exit\n")
+    wait_for(what, "p=$(pgrep -t tty1 -u tam -x bash) && " ..
+        "[ $p != " .. shell .. " ]")
+end
+
+-- A login that stays in Bash, which answers.
+local function expect_bash(what)
+    run("sleep 1; rm -f /tmp/back")
+    local _, status = run("pgrep -x tam-balm")
+    assert(status ~= 0, what .. ": tam-balm is running")
+    type_text("touch /tmp/back\n")
+    wait_for(what .. ": Bash to answer", "test -e /tmp/back")
+    ok(what)
+end
+
+-- However tam-balm fails at login, there is a Bash that answers.
+local function check_failures(home)
+    local mark = "/run/user/1000/tam-balm.login"
+    local profile = home .. ".bash_profile"
+    run("cp -p " .. profile .. " /tmp/profile-on")
+    -- The test's PATH line comes before ours, so change what is found.
+    local function path(dirs)
+        run("sed -i 's|^PATH=.*|PATH=" .. dirs .. "|' " .. profile)
+    end
+
+    path("/usr/bin:/nowhere")
+    run("test ! -e /usr/bin/tam-balm")
+    log_in_again("a login without tam-balm")
+    expect_bash("tam-balm missing: Bash")
+
+    run("mkdir -p /tmp/broken && printf '#!/bin/sh\\nexit 1\\n' " ..
+        ">/tmp/broken/tam-balm && chmod 755 /tmp/broken/tam-balm")
+    path("/tmp/broken:/usr/bin")
+    log_in_again("a login with a tam-balm that fails")
+    wait_for("the mark", "test -e " .. mark)
+    expect_bash("tam-balm failing at once: Bash")
+    run("cp -p /tmp/profile-on " .. profile)
+    run("rm " .. mark)
+
+    log_in_again("a login in tam-balm")
+    wait_for("tam-balm to start at login", "pgrep -x tam-balm")
+    wait_for_picture("tam-balm at login", "at-login", ours)
+    run("pkill -KILL -x tam-balm")
+    expect_text_console("tam-balm killed at login: Bash")
+    wait_for("the mark after a crash", "test -e " .. mark)
+    run("rm " .. mark)
+
+    log_in_again("a login in tam-balm")
+    wait_for("tam-balm to start at login", "pgrep -x tam-balm")
+    wait_for_picture("tam-balm at login", "at-login", ours)
+    local pid = run("pgrep -x tam-balm")
+    run("kill -STOP " .. pid)
+    run("chvt 3")
+    wait_for("VT 3 from a stopped tam-balm", "test $(fgconsole) = 3")
+    wait_for("a login on VT 3", "pgrep -t tty3 -u tam -x bash")
+    wait_for("the reason on VT 3", "grep -q 'did not end cleanly' /dev/vcs3")
+    run("rm -f /tmp/second")
+    type_text("touch /tmp/second\n")
+    wait_for("Bash on VT 3 to answer", "test -e /tmp/second")
+    ok("tam-balm stopped and left: Bash on another VT, with the reason")
+    run("kill -KILL " .. pid)
+    type_text("exit\n")
+    run("chvt 1")
+    expect_text_console("and the first login is Bash again")
+    run("rm " .. mark)
+end
+
 -- Turned on by login-on.sh, a new login is in tam-balm.
 local function check_login()
     local home = "/home/tam/"
@@ -408,15 +481,11 @@ local function check_login()
     ok("a login is in tam-balm once turned on")
     monitor("sendkey meta_l-q")
     expect_text_console("closing the last terminal leaves a Bash that answers")
+    check_failures(home)
     type_text("sh /share/login-off.sh\n")
     local same = "cmp -s /tmp/profile-was " .. home .. ".bash_profile"
     wait_for("the profile as it was", same)
-    -- The login shell is the Bash on tty1; tam may have others elsewhere.
-    local shell = run("pgrep -t tty1 -u tam -x bash")
-    assert(shell:match("^%d+$"), "not one login shell: " .. shell)
-    type_text("exit\n")
-    wait_for("a new login", "p=$(pgrep -t tty1 -u tam -x bash) && " ..
-        "[ $p != " .. shell .. " ]")
+    log_in_again("a new login")
     run("sleep 1")
     local _, status = run("pgrep -x tam-balm")
     assert(status ~= 0, "tam-balm started after login-off")
@@ -971,6 +1040,11 @@ local function check_all()
     type_text("exit 7\n")
     expect_text_console("the program's exit returns to the login shell")
     assert(run("cat /tmp/status") == "7", "the exit status was lost")
+
+    start_balm("tam-balm; echo $? > /tmp/status")
+    type_text("exit 7\n")
+    expect_text_console("the last shell's exit returns to the login shell")
+    assert(run("cat /tmp/status") == "0", "a shell's exit counted as failure")
 
     start_balm("tam-balm")
     run("pkill -TERM -x tam-balm")
