@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.5:
+  Version 0.2.6:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -99,6 +99,10 @@ USING IT
   A text console is not told where the displays stand. List their names,
   left to right, one per line, in ~/.config/tam-balm/displays. Displays not
   listed follow in the kernel's order.
+
+  To run a command as root with polkit, use tam-pkexec: it asks for your
+  password in the terminal. Plain pkexec fails here just as it does on a
+  text console, because polkit 128 refuses its root-owned text prompt.
 
 
 SETTINGS

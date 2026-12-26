@@ -1,6 +1,7 @@
 # P02: To the desktop and back
 
-- **Status:** in progress, at 0.2.5. `tam-stem` 0.3.19 and 0.2.6 can start now.
+- **Status:** in progress, at 0.2.6. `tam-stem` 0.3.19 can start now; then
+  0.3.0 (Fred's trial).
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
 - **Versions:** 0.2.1 to 0.3.0, and `tam-stem` 0.3.19.
@@ -139,7 +140,8 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 
 ### 0.2.6: Passwords for `pkexec`
 
-- **Files:** `tests/vm.lua`, `tests/vm/setup.sh`; code only if it fails.
+- **Status:** done, 2026-12-25.
+- **Files:** `tests/vm.lua`, `README`.
 - **Work:** find out what already works. `pkexec` and `pkttyagent` ask on
   the program's own terminal, and `tam-stem`'s `tam-pkexec` (0.3.16) works
   around the refusal seen on a text console. In the VM, run polkit, give
@@ -147,6 +149,10 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 - **Done when:** a VM check gives the right password to `tam-pkexec` and
   runs a command as root, and a wrong one is refused. If plain `pkexec`
   fails here as it does on the text console, say so in README.
+- **Result:** `tam-pkexec` works inside `tam-balm` with no code changes:
+  the right password runs the command as root (`rc=0`) and a wrong one is
+  refused (`rc=127`). Plain `pkexec` is refused (`rc=127`, Not authorized)
+  as on a text console, now documented in `README`.
 
 ### 0.3.0: Fred's trial
 

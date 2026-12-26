@@ -1,0 +1,39 @@
+W20 PKEXEC PASSWORDS (0.2.6)
+
+Date: 2026-12-25
+AI harness: Antigravity
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice of tam-balm"
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Extended tests/vm.lua's VM skeleton with polkitd, wheel group for tam,
+    mode-0600 /etc/shadow, /etc/shells (listing /share/tam-clam),
+    /etc/polkit-1/rules.d, and /etc/pam.d/polkit-1 using pam_unix.so;
+    staged tam-pkexec into /share.
+  - Added check_pkexec() in tests/vm.lua: sets tam's password via
+    chpasswd, starts polkitd alongside polkit-agent-helper.socket, and
+    verifies inside tam-balm that tam-pkexec runs a command as root with
+    the right password (rc=0, uid=0, pkttyagent exits), refuses a wrong
+    password (rc=127, command does not run), and that plain pkexec fails
+    with rc=127 (Not authorized) just as on a plain text console.
+  - No tam-balm C code changes were needed. Documented using tam-pkexec
+    (and plain pkexec's refusal under polkit 128) in README.
+  - Updated VERSION to 0.2.6, ROADMAP.md, plans/P02-handoff.md, and
+    work/WHATNOW.
+  - Verified make test, make sanitize, and TAM_MAKE_WATCH=0 make test-vm
+    pass (5.1 MB on one display, 6.2 MB on three, zero idle wake-ups).
+
+FAILED
+
+  None.
+
+HANDOFF
+
+  Next is tam-stem 0.3.19 (tam-desktop asking tam-balm over
+  TAM_BALM_SOCKET) in plans/P02-handoff.md, followed by 0.3.0 (Fred's
+  trial), or 0.4.1 (touchpads) in plans/P04-machines.md. Nothing installed.

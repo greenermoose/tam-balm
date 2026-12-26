@@ -49,25 +49,33 @@ local kernel
 
 local function skeleton(root)
     local etc = root .. "/skel/etc"
-    sh("mkdir -p " .. etc .. "/pam.d " .. etc ..
-        "/systemd/system/getty@.service.d " .. etc ..
+    sh("mkdir -p " .. etc .. "/pam.d " .. etc .. "/polkit-1/rules.d " ..
+        etc .. "/systemd/system/getty@.service.d " .. etc ..
         "/systemd/system/autovt@.service.d " .. etc ..
         "/systemd/system/getty.target.wants " .. etc ..
         "/systemd/system/multi-user.target.wants")
     write(etc .. "/passwd", "root:x:0:0::/root:/usr/bin/bash\n" ..
+        "polkitd:x:102:102::/:/usr/bin/nologin\n" ..
         "tam:x:1000:1000::/home/tam:/usr/bin/bash\n")
-    write(etc .. "/group", "root:x:0:\ntty:x:5:\ntam:x:1000:\n")
-    write(etc .. "/shadow", "root::1::::::\ntam::1::::::\n")
+    write(etc .. "/group", "root:x:0:\ntty:x:5:\npolkitd:x:102:\n" ..
+        "wheel:x:998:tam\ntam:x:1000:\n")
+    write(etc .. "/shadow", "root::1::::::\npolkitd:!:1::::::\n" ..
+        "tam::1::::::\n")
+    sh("chmod 600 " .. etc .. "/shadow")
     write(etc .. "/machine-id", ("0123456789abcdef"):rep(2) .. "\n")
     write(etc .. "/hostname", "tam-balm-test\n")
     write(etc .. "/os-release", "ID=test\nPRETTY_NAME=Test\n")
     write(etc .. "/nsswitch.conf", "passwd: files\ngroup: files\n")
+    write(etc .. "/shells", "/bin/sh\n/bin/bash\n/usr/bin/sh\n" ..
+        "/usr/bin/bash\n/share/tam-clam\n")
     local pam = "auth required pam_permit.so\naccount required " ..
         "pam_permit.so\npassword required pam_permit.so\n" ..
         "session required pam_systemd.so\n"
     write(etc .. "/pam.d/login", pam)
     write(etc .. "/pam.d/systemd-user", pam)
     write(etc .. "/pam.d/other", pam)
+    write(etc .. "/pam.d/polkit-1",
+        "auth required pam_unix.so\naccount required pam_unix.so\n")
     local units = etc .. "/systemd/system/"
     for _, name in ipairs({ "getty", "autovt" }) do
         write(units .. name .. "@.service.d/autologin.conf",
@@ -162,10 +170,23 @@ local function build_image(kernel)
         "esac",
     }, "\n") .. "\n")
     sh("chmod 755 " .. DIR .. "/share/tam-desktop")
-    local clam = capture("command -v tam-clam")
+    local clam = capture("command -v tam-clam || true")
     if clam ~= "" then
         sh("cp '" .. clam .. "' " .. DIR .. "/share/tam-clam")
     end
+    local pk = capture("command -v tam-pkexec || true")
+    if pk == "" then
+        for _, cand in ipairs({ "/usr/bin/tamlinux/tam-pkexec",
+            "../tam-stem/src/commands/tam-pkexec/tam-pkexec" }) do
+            if os.execute("test -x '" .. cand .. "'") then
+                pk = cand
+                break
+            end
+        end
+    end
+    assert(pk ~= "", "tam-pkexec not found")
+    sh("cp '" .. pk .. "' " .. DIR .. "/share/tam-pkexec && chmod 755 " ..
+        DIR .. "/share/tam-pkexec")
     sh("cd " .. root .. " && find . | cpio -o -H newc -R 0:0 --quiet " ..
         "> ../initrd")
 end
@@ -396,6 +417,68 @@ local function files_and_memory(pid)
     local pss = run("awk '/^Pss:/{print $2}' /proc/" .. pid ..
         "/smaps_rollup")
     return tonumber(files), tonumber(pss)
+end
+
+local function check_pkexec()
+    local _, status = run("echo 'tam:balmtest' | chpasswd -c SHA512")
+    assert(status == 0, "could not set tam's password")
+    _, status = run("systemctl start polkit")
+    assert(status == 0, "polkit failed to start: " ..
+        run("journalctl -u polkit --no-pager | tail -n 20"))
+    wait_for("polkit-agent-helper.socket",
+        "systemctl is-active polkit-agent-helper.socket")
+
+    start_balm("tam-balm")
+
+    -- Right password with tam-pkexec runs the command as root.
+    run("rm -f /tmp/pk-uid /tmp/pk-ok-rc /tmp/pk-ok-err")
+    type_text("tam-pkexec /usr/bin/sh -c 'id -u > /tmp/pk-uid' " ..
+        "2>/tmp/pk-ok-err; echo $? > /tmp/pk-ok-rc\n")
+    wait_for("tam-pkexec password prompt", "pgrep -f polkit-agent-helper-1")
+    run("sleep 0.2")
+    type_text("balmtest\n")
+    wait_for("tam-pkexec to finish", "test -s /tmp/pk-ok-rc")
+    local ok_rc = run("cat /tmp/pk-ok-rc")
+    assert(ok_rc == "0", "tam-pkexec failed (rc=" .. ok_rc .. "): " ..
+        run("cat /tmp/pk-ok-err 2>/dev/null || true"))
+    assert(run("cat /tmp/pk-uid") == "0",
+        "tam-pkexec did not run as root: " .. run("cat /tmp/pk-uid"))
+    wait_for("pkttyagent to exit", "! pgrep -x pkttyagent")
+    ok("tam-pkexec runs a command as root with the right password")
+
+    -- Wrong password with tam-pkexec is refused.
+    run("rm -f /tmp/pk-bad-ran /tmp/pk-bad-rc /tmp/pk-bad-err")
+    type_text("tam-pkexec /usr/bin/sh -c 'touch /tmp/pk-bad-ran' " ..
+        "2>/tmp/pk-bad-err; echo $? > /tmp/pk-bad-rc\n")
+    wait_for("tam-pkexec prompt for wrong password",
+        "pgrep -f polkit-agent-helper-1")
+    run("sleep 0.2")
+    type_text("wrongpass\n")
+    wait_for("tam-pkexec refusal", "test -s /tmp/pk-bad-rc")
+    local bad_rc = run("cat /tmp/pk-bad-rc")
+    assert(bad_rc ~= "0", "tam-pkexec accepted a wrong password")
+    assert(select(2, run("test ! -e /tmp/pk-bad-ran")) == 0,
+        "command ran despite wrong password")
+    wait_for("pkttyagent to exit after refusal", "! pgrep -x pkttyagent")
+    ok("tam-pkexec refuses a wrong password (rc=" .. bad_rc .. ")")
+
+    -- Plain pkexec with the right password fails here as on a text console
+    -- (polkit 128 refuses its root-owned text prompt).
+    run("rm -f /tmp/pk-plain-uid /tmp/pk-plain-rc /tmp/pk-plain-err")
+    type_text("pkexec /usr/bin/sh -c 'id -u > /tmp/pk-plain-uid' " ..
+        "2>/tmp/pk-plain-err; echo $? > /tmp/pk-plain-rc\n")
+    wait_for("plain pkexec prompt", "pgrep -f polkit-agent-helper-1")
+    run("sleep 0.2")
+    type_text("balmtest\n")
+    wait_for("plain pkexec to finish", "test -s /tmp/pk-plain-rc")
+    local plain_rc = run("cat /tmp/pk-plain-rc")
+    assert(plain_rc ~= "0", "plain pkexec unexpectedly succeeded")
+    assert(select(2, run("test ! -e /tmp/pk-plain-uid")) == 0,
+        "plain pkexec ran the command despite refusal")
+    ok("plain pkexec is refused as on a text console (rc=" .. plain_rc .. ")")
+
+    run("pkill -TERM -x tam-balm")
+    expect_text_console("after pkexec checks, returns to the login shell")
 end
 
 local function check_handoff()
@@ -813,6 +896,7 @@ local function check_all()
     expect_text_console("and returns to the login shell")
     run("rm /home/tam/.config/tam-balm/tam-balm.ini")
 
+    check_pkexec()
     check_handoff()
 end
 
