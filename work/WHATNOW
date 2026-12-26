@@ -54,8 +54,8 @@ WATCH OUT
   - Fred tests only at the end of a phase. Whatever a machine can check goes
     in make test or make test-vm.
   - Needs libtam 0.37.0 with install-kms and install-tam-session. On Alpine,
-    install tam-moon first (make -C ../tam-moon LUA=lua5.5 install) and run
-    make LUA=lua5.5 test.
+    run make LUA=lua5.5 test. tam-moon is optional: without its bit and ffi
+    modules, make runs without times, stall checks or the block on sudo.
   - With --display, tam-balm turns off the other displays.
   - Starting in Separate mode, every display shows terminal 1.
   - A monitor that drops and returns between two reads looks unchanged and

@@ -75,8 +75,7 @@ WHAT IT DOES
 BUILDING
 
   Needs a C17 compiler, make, libinput, and libtam 0.37.0 or later under
-  LIBTAM_PREFIX (default $HOME/.local), with its kms and session archives
-  (on Alpine, install tam-moon first and pass LUA=lua5.5):
+  LIBTAM_PREFIX (default $HOME/.local), with its kms and session archives:
 
     make -C ../libtam install install-kms install-tam-session
 
@@ -86,6 +85,16 @@ BUILDING
     make test-vm      take over a virtual machine's displays (needs QEMU)
     make install      install to PREFIX (default $HOME/.local)
     make uninstall    remove the installed program
+
+  Lua 5.5 with tam-moon's bit and ffi modules is optional. With it, make
+  shows how long each stage took, and make test stops tests that hang and
+  keeps them from using sudo or pkexec. Without it, make prints one notice
+  and runs the same stages. To install the modules:
+
+    make -C ../tam-moon install
+
+  On Alpine, add LUA=lua5.5 to each make command, because Lua has that name
+  there. make test-vm needs Lua 5.5 but not the modules.
 
 
 USING IT
