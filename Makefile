@@ -36,6 +36,7 @@ PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
+SHAREDIR ?= $(PREFIX)/share/tam-balm
 LIBTAM_PREFIX ?= $(HOME)/.local
 
 # Where objects and binaries go; make sanitize uses build/sanitize.
@@ -116,12 +117,13 @@ install:
 _install:
 	@$(RUN_STAGE) "Build tam-balm" $(MAKE) $(PAR) --no-print-directory $(B)/tam-balm
 	@$(RUN_STAGE) "Install tam-balm" install -Dm755 $(B)/tam-balm "$(DESTDIR)$(BINDIR)/tam-balm"
+	@$(RUN_STAGE) "Install login script" install -Dm644 config/at-login.sh "$(DESTDIR)$(SHAREDIR)/at-login.sh"
 
 uninstall:
 	+@$(RUN_SESSION) "tam-balm: uninstall" $(MAKE) --no-print-directory _uninstall
 
 _uninstall:
-	@$(RUN_STAGE) "Uninstall tam-balm" rm -f "$(DESTDIR)$(BINDIR)/tam-balm"
+	@$(RUN_STAGE) "Uninstall tam-balm" rm -f "$(DESTDIR)$(BINDIR)/tam-balm" "$(DESTDIR)$(SHAREDIR)/at-login.sh"
 
 clean:
 	+@$(RUN_SESSION) "tam-balm: clean" $(MAKE) --no-print-directory _clean

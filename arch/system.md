@@ -124,6 +124,9 @@ flowchart TD
 - **tam-balm to tam-clam** (`src/console.c` over `libtam-vte`). Each
   terminal is a program on its own pseudo-terminal, like in `tam-last`.
   `SHELL` is `tam-clam`; bash stays the login and recovery shell.
+- **Bash to tam-balm** (`config/at-login.sh`). Where the user has turned it
+  on with `tools/login-on.sh`, a text console login runs `tam-balm` as a
+  command; Bash is there when it ends.
 - **Files.** `~/.config/tam-balm/tam-balm.ini` and
   `~/.config/tam-balm/displays` are read; `~/.local/state/tam-balm/mode` is
   read and written.

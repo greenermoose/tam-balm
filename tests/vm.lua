@@ -123,6 +123,8 @@ local function build_image(kernel)
     write(root .. "/modules/order", table.concat(order, "\n") .. "\n")
     skeleton(root)
     sh("cp " .. BIN .. " " .. DIR .. "/share/tam-balm")
+    sh("cp config/at-login.sh tools/login-on.sh tools/login-off.sh " .. DIR ..
+        "/share/")
     sh("cc -O1 -static -o " .. DIR .. "/share/ask-balm tests/vm/ask.c")
     write(DIR .. "/share/tam-desktop", table.concat({
         "#!/bin/sh",
@@ -390,6 +392,35 @@ local function expect_text_console(what)
     wait_for(what .. ": the login shell to hear the keyboard",
         "test -e /tmp/back")
     ok(what)
+end
+
+-- Turned on by login-on.sh, a new login is in tam-balm.
+local function check_login()
+    local home = "/home/tam/"
+    local share = home .. ".local/share/tam-balm"
+    run("su tam -c 'mkdir -p " .. share .. " && cp /share/at-login.sh " ..
+        share .. "' && cp " .. home .. ".bash_profile /tmp/profile-was")
+    type_text("sh /share/login-on.sh\n")
+    wait_for("the login line", "grep -q tam-balm " .. home .. ".bash_profile")
+    type_text("exit\n")
+    wait_for("tam-balm to start at login", "pgrep -x tam-balm")
+    wait_for_picture("tam-balm at login", "at-login", ours)
+    ok("a login is in tam-balm once turned on")
+    monitor("sendkey meta_l-q")
+    expect_text_console("closing the last terminal leaves a Bash that answers")
+    type_text("sh /share/login-off.sh\n")
+    local same = "cmp -s /tmp/profile-was " .. home .. ".bash_profile"
+    wait_for("the profile as it was", same)
+    -- The login shell is the Bash on tty1; tam may have others elsewhere.
+    local shell = run("pgrep -t tty1 -u tam -x bash")
+    assert(shell:match("^%d+$"), "not one login shell: " .. shell)
+    type_text("exit\n")
+    wait_for("a new login", "p=$(pgrep -t tty1 -u tam -x bash) && " ..
+        "[ $p != " .. shell .. " ]")
+    run("sleep 1")
+    local _, status = run("pgrep -x tam-balm")
+    assert(status ~= 0, "tam-balm started after login-off")
+    ok("after login-off a login is only Bash")
 end
 
 -- How many of the card's controllers are showing a picture.
@@ -978,6 +1009,7 @@ local function check_all()
 
     check_pkexec()
     check_handoff()
+    check_login()
 end
 
 -- Three displays --------------------------------------------------------

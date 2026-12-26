@@ -1,6 +1,6 @@
 # P03: Start at login
 
-- **Status:** ready (0.3.0 tried by Fred on 2026-12-26). Next: 0.3.1.
+- **Status:** in progress, 0.3.1. Next: 0.3.2.
 - **Goal:** Fred logs in on a text console and is in `tam-balm`, and can
   always get to Bash instead.
 - **Versions:** 0.3.1 to 0.4.0.
@@ -15,6 +15,10 @@ returns to Bash and does not log out. It never starts by itself for root.
 
 ### 0.3.1: Start it, if asked to
 
+- **Status:** done, 2026-12-26. The script is installed to
+  `PREFIX/share/tam-balm/at-login.sh`. With no `~/.bash_profile`,
+  `login-on.sh` makes one, unless `~/.profile` or `~/.bash_login` exists:
+  then it refuses, because Bash would stop reading that file.
 - **Files:** new `config/at-login.sh`, `tools/login-on.sh` and
   `tools/login-off.sh`, the Makefile, `tests/command.sh`, `tests/vm.lua`.
 - **Work:** `at-login.sh` is read by Bash at login. It starts `tam-balm`

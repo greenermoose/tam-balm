@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.3.0:
+  Version 0.3.1:
 
   - Takes the displays, keyboard and VT through the login session
     (systemd-logind or elogind), so it needs no root and no setuid.
@@ -107,6 +107,16 @@ USING IT
     tam-balm -e htop            another program
 
   Ctrl+Alt+F1 to F12 switch to another VT.
+
+  To have it start when you log in on a text console, after make install:
+
+    sh tools/login-on.sh      add one line to ~/.bash_profile
+    sh tools/login-off.sh     take that line out again
+
+  Bash stays your login shell, and is there when tam-balm ends. It does
+  not start for root, over ssh or inside a desktop. login-on.sh first
+  copies ~/.bash_profile to ~/.bash_profile.before-tam-balm. If you gave
+  make install a PREFIX, give login-on.sh the same one.
 
   A text console is not told where the displays stand. List their names,
   left to right, one per line, in ~/.config/tam-balm/displays. Displays not

@@ -1,0 +1,30 @@
+W23 START AT LOGIN (0.3.1)
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Plan: do the next work slice of tam-balm"
+  Fred: "Start the plan"
+
+DONE
+
+  - config/at-login.sh, installed to PREFIX/share/tam-balm, and
+    tools/login-on.sh and login-off.sh, which add and remove one line at
+    the end of ~/.bash_profile.
+  - tests/command.sh checks each start condition and that on, on, off
+    leaves the file byte for byte. tests/vm.lua turns it on, logs in,
+    closes the last terminal, turns it off and logs in again.
+  - make test, make sanitize and make test-vm pass.
+
+FAILED
+
+  - make test-vm with the stall check on was stopped after 5 quiet
+    seconds and left its virtual machines running until stopped by hand.
+
+HANDOFF
+
+  Next is 0.3.2 in plans/P03-login.md: Bash after any failure.

@@ -3,12 +3,13 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.3.0` (branch `dev`)
+- **Current version:** `0.3.1` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
   build/tests, OpenRC + elogind VM, prompt refusal without udevd) landed
-  early (0.2.8). Next is PH03, start at login (`0.3.1`).
+  early (0.2.8). PH03, start at login, is under way (`0.3.1`
+  done); next is `0.3.2`.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -21,7 +22,7 @@ displays and gives each program a full-screen terminal.
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.0.1 to 0.2.0 | A text console on every display, with a mouse | [P01-console.md](plans/P01-console.md) | Done (2026-12-25) |
 | **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | Done (2026-12-26) |
-| **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | Planned |
+| **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | In progress |
 | **PH04** | 0.4.1 to 0.5.0 | Laptops and Alpine | [P04-machines.md](plans/P04-machines.md) | Planned |
 
 ## Decided
@@ -72,7 +73,7 @@ And on 2026-12-25:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.1** | Start at login for a user who turns it on, with an undo script | Planned |
+| **0.3.1** | Start at login for a user who turns it on, with an undo script | Done (2026-12-26) |
 | **0.3.2** | Bash after any failure (needs 0.3.1) | Planned |
 | **0.4.0** | Fred's trial, a login step with its own approval | Planned |
 
