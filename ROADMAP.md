@@ -3,15 +3,12 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.2.8` (branch `dev`)
-- **Progress:** PH01 is done: every display (0.1.0) and the mouse (0.2.0).
-  In PH02, to the desktop and back,
-  `tam-balm` listens on a private socket and runs `tam-desktop` on the VT (0.2.4),
-  `PrtSc` saves a PNG of the focused display (0.2.5),
-  and `tam-pkexec` passwords are verified in the VM (0.2.6).
-  From PH04, touchpad tapping, disable-while-typing and two-finger scrolling
-  landed early (0.2.7), and Alpine support (musl build/tests, OpenRC +
-  elogind VM, prompt refusal without udevd) landed early (0.2.8).
+- **Current version:** `0.3.0` (branch `dev`)
+- **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
+  back) are done. From PH04, touchpad tapping, disable-while-typing and
+  two-finger scrolling landed early (0.2.7), and Alpine support (musl
+  build/tests, OpenRC + elogind VM, prompt refusal without udevd) landed
+  early (0.2.8). Next is PH03, start at login (`0.3.1`).
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -23,7 +20,7 @@ displays and gives each program a full-screen terminal.
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.0.1 to 0.2.0 | A text console on every display, with a mouse | [P01-console.md](plans/P01-console.md) | Done (2026-12-25) |
-| **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | In progress |
+| **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | Done (2026-12-26) |
 | **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | Planned |
 | **PH04** | 0.4.1 to 0.5.0 | Laptops and Alpine | [P04-machines.md](plans/P04-machines.md) | Planned |
 
@@ -69,7 +66,7 @@ And on 2026-12-25:
 | **0.2.4** | A private socket, and running `tam-desktop` on the VT (needs 0.2.1; then `tam-stem` 0.3.19) | Done (2026-12-25) |
 | **0.2.5** | PrtSc saves a picture | Done (2026-12-25) |
 | **0.2.6** | `pkexec` passwords: test what works, fix what does not | Done (2026-12-25) |
-| **0.3.0** | Fred's trial, with the checks on real hardware | Planned |
+| **0.3.0** | Fred's trial, with the checks on real hardware | Done (2026-12-26) |
 
 ### Phase PH03: Start at login (0.3.1 to 0.4.0) — [P03-login.md](plans/P03-login.md)
 

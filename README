@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.8:
+  Version 0.3.0:
 
   - Takes the displays, keyboard and VT through the login session
     (systemd-logind or elogind), so it needs no root and no setuid.

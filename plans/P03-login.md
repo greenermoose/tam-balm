@@ -1,6 +1,6 @@
 # P03: Start at login
 
-- **Status:** not started. Needs 0.3.0, tried by Fred.
+- **Status:** ready (0.3.0 tried by Fred on 2026-12-26). Next: 0.3.1.
 - **Goal:** Fred logs in on a text console and is in `tam-balm`, and can
   always get to Bash instead.
 - **Versions:** 0.3.1 to 0.4.0.

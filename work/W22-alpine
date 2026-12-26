@@ -1,8 +1,9 @@
-W22 ALPINE: MUSL, ELOGIND/OPENRC, AND UDEVD (0.2.8)
+W22 ALPINE AND P02 HARDWARE TRIAL (0.2.8 -> 0.3.0)
 
 Date: 2026-12-26
 AI harness: Antigravity
 AI model: Gemini
+Commits: 3451cdf
 
 GUIDANCE
 
@@ -14,6 +15,9 @@ GUIDANCE
     make -C ../tam-moon LUA=lua5.5 install
     make LUA=lua5.5 test"
   Fred: "Do you have a work claim on tam-balm?"
+  Fred: "install tam-balm and tam-stem 0.3.24"
+  Fred: "The following passed: 1, 4, 5, 6 and 7."
+  Fred: "2 and 3 work"
 
 DONE
 
@@ -42,6 +46,10 @@ DONE
   - Verified Arch make test, make sanitize, TAM_MAKE_WATCH=0 make test-vm,
     Alpine musl make LUA=lua5.5 test (with tam-moon installed), and
     tests/vm-alpine.lua all pass.
+  - Installed tam-balm 0.2.8 (preserving tam-balm-0.2.3) and tam-stem
+    0.3.24's tam-desktop into ~/.local. Fred ran all P02 trial checks on
+    real hardware and confirmed all passed; bumped VERSION to 0.3.0 with no
+    code change and marked PH02 / P02 done, unblocking P03.
 
 FAILED
 
@@ -50,6 +58,6 @@ FAILED
 
 HANDOFF
 
-  All ready agent slices in tam-balm are done. Next is 0.3.0 (Fred's P02
-  trial on real hardware) and Fred's decision on the P04 0.4.2 open point:
-  require udevd (eudev) on Alpine, or find another input path without it.
+  Next ready agent slice is 0.3.1 in plans/P03-login.md (start at login for
+  a user who turns it on, with an undo script). Also open for Fred: whether
+  to require udevd (eudev) on Alpine or find another input path without it.

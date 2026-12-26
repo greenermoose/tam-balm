@@ -1,7 +1,7 @@
 # P02: To the desktop and back
 
-- **Status:** in progress, at 0.2.6; `tam-stem` 0.3.24 is done. Next:
-  0.3.0 (Fred's trial).
+- **Status:** done, 2026-12-26, with 0.3.0. Fred tried 0.2.8 with
+  `tam-stem` 0.3.24 on real hardware: all checks passed.
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
 - **Versions:** 0.2.1 to 0.3.0, and `tam-stem` 0.3.19.
@@ -157,6 +157,10 @@ and the rows in ROADMAP.md are renumbered in the same commit.
   as on a text console, now documented in `README`.
 
 ### 0.3.0: Fred's trial
+
+- **Status:** done, 2026-12-26. Fred tried `tam-balm` 0.2.8 with `tam-stem`
+  0.3.24 on real hardware: all six items (plus status-line hover and click)
+  passed.
 
 Install after Fred asks, together with the matching `tam-stem`. First write
 a script that guides Fred through the trial and records each answer with the

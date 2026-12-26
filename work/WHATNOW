@@ -8,41 +8,34 @@ Updated: 2026-12-26, with W22
 
 STATE
 
-  0.2.8 on dev: Alpine support (W22, P04 0.4.2 landed early).
-  tam-balm builds cleanly under musl (Alpine 3.25) and passes all 13 unit
-  tests and command.sh (with tam-moon installed and LUA=lua5.5).
-  test_shot now verifies every pixel with a built-in PNG/DEFLATE decoder
-  (and also runs pngtopnm when installed), and Makefile's RUN_SESSION
-  fallback when MAKE_TIMER is empty is fixed.
-  tb_input_open() now checks /run/udev/data for c13:* input metadata
-  before calling libinput_path_add_device(), avoiding libinput's ~3s per
-  device hang and error spam when udevd is absent and refusing immediately
-  before touching the display.
-  Verified in an Alpine 3.25 QEMU VM (tests/vm-alpine.lua, OpenRC + dbus +
-  elogind): starts and works with udevd (eudev), refuses promptly without
-  udevd leaving tty1 usable.
+  0.3.0 on dev: PH02 (to the desktop and back) is done. Fred tried 0.2.8
+  with tam-stem 0.3.24 on real hardware on 2026-12-26 (all checks passed,
+  including tam-desktop handoff, go -> Desktop, VT switches, display
+  hotplug, PrtSc, kill recovery, and status-line hover/click); 0.3.0 is the
+  same code with a new number.
+  Alpine support (W22, P04 0.4.2) landed early in 0.2.8: builds cleanly
+  under musl (Alpine 3.25), passes all 13 unit tests and command.sh (with
+  tam-moon installed and LUA=lua5.5), and verified in an Alpine QEMU VM
+  (tests/vm-alpine.lua, OpenRC + dbus + elogind) with and without udevd.
   make test, make sanitize and make test-vm pass. In the Arch VM it uses
   5.2 MB with one display and 6.2 MB with three, with no idle wake-ups.
-  Installed on bosgame is 0.2.3, in ~/.local/bin, with older versions kept
-  beside it as tam-balm-<version>.
+  Installed on bosgame is 0.2.8, in ~/.local/bin (with 0.2.3 kept beside it
+  as tam-balm-0.2.3), alongside tam-stem 0.3.24's tam-desktop.
   To learn the code: arch/system.md, then arch/how-it-works.md and
   arch/data-structures.md.
 
 
 NEXT
 
-  1. 0.3.0 in plans/P02-handoff.md: Fred's trial on real hardware (install
-     tam-balm and matching tam-stem 0.3.24 when Fred asks, with a guided
-     trial script).
-  2. P03 (0.3.1, 0.3.2) waits for 0.3.0.
+  1. 0.3.1 in plans/P03-login.md: start at login for a user who turns it
+     on, with an undo script (config/at-login.sh, tools/login-on.sh,
+     tools/login-off.sh, tests/command.sh, tests/vm.lua).
+  2. 0.3.2 in plans/P03-login.md: Bash after any failure (needs 0.3.1).
   3. 0.4.3 in plans/P04-machines.md (Grow recipe): only on Fred's word.
 
 
 WAITING FOR FRED
 
-  - 0.2.3 is installed for him to try: hover over and click the numbers and
-    the mode name.
-  - 0.3.0: Fred's P02 trial on real hardware (when he asks to install).
   - P04 0.4.2 open point: require udevd (eudev) on Alpine, or find another
     input path without libinput/udevd?
 
