@@ -1,6 +1,6 @@
 # P03: Start at login
 
-- **Status:** in progress, 0.3.2. Next: 0.4.0, Fred's trial.
+- **Status:** done. Fred tried 0.3.2 on 2026-12-26; 0.4.0 is that code.
 - **Goal:** Fred logs in on a text console and is in `tam-balm`, and can
   always get to Bash instead.
 - **Versions:** 0.3.1 to 0.4.0.
@@ -58,8 +58,8 @@ A login change: one step at a time, with Fred's approval, on a machine with
 another way in.
 
 1. Run `login-on.sh`, log out and in: `tam-balm` is there.
-2. Exit the last shell: Bash is there, still logged in.
-3. Log in on a second VT: Bash, with the reason.
+2. With it running, log in on a second VT: Bash, with the reason.
+3. Exit the last shell: Bash is there, still logged in.
 4. Run `login-off.sh`, log out and in: only Bash.
 
 ## Acceptance

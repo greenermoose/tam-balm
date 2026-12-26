@@ -3,11 +3,14 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W24
+Updated: 2026-12-26, with W25
 
 
 STATE
 
+  0.4.0 on dev (W25): PH03 done. Fred tried 0.3.2 on bosgame on 2026-12-26
+  and all four steps of P03 worked. 0.4.0 is the same code. 0.3.2 is
+  installed (0.2.8 beside it) and start at login is off again.
   0.3.2 on dev (W24): a login stays in Bash after tam-balm did not end
   cleanly. Checked in the VM. Not installed or turned on on bosgame.
   0.3.1 on dev (W23): start at login for a user who turns it on, with
@@ -32,10 +35,9 @@ STATE
 
 NEXT
 
-  1. 0.4.0 in plans/P03-login.md: Fred's trial, a login step with its own
-     approval. First check there is a way out of a hung tam-balm.
+  1. 0.5.0 in plans/P04-machines.md: Fred's trial on slowhp and
+     toughbook.
   2. 0.4.3 in plans/P04-machines.md (Grow recipe): only on Fred's word.
-
 
 WAITING FOR FRED
 

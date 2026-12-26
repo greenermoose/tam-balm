@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.3.2` (branch `dev`)
+- **Current version:** `0.4.0` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -22,7 +22,7 @@ displays and gives each program a full-screen terminal.
 | --- | --- | --- | --- | --- |
 | **PH01** | 0.0.1 to 0.2.0 | A text console on every display, with a mouse | [P01-console.md](plans/P01-console.md) | Done (2026-12-25) |
 | **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | Done (2026-12-26) |
-| **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | In progress |
+| **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | Done (2026-12-26) |
 | **PH04** | 0.4.1 to 0.5.0 | Laptops and Alpine | [P04-machines.md](plans/P04-machines.md) | Planned |
 
 ## Decided
@@ -75,7 +75,7 @@ And on 2026-12-25:
 | --- | --- | --- |
 | **0.3.1** | Start at login for a user who turns it on, with an undo script | Done (2026-12-26) |
 | **0.3.2** | Bash after any failure (needs 0.3.1) | Done (2026-12-26) |
-| **0.4.0** | Fred's trial, a login step with its own approval | Planned |
+| **0.4.0** | Fred's trial, a login step with its own approval | Done (2026-12-26) |
 
 ### Phase PH04: Other machines (0.4.1 to 0.5.0) — [P04-machines.md](plans/P04-machines.md)
 
