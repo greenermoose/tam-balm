@@ -354,6 +354,13 @@ bool tb_console_wheel(struct tb_console *c, int v120) {
     return lines != 0 && scroll(c, lines);
 }
 
+bool tb_console_scroll(struct tb_console *c, int lines) {
+    if (!can_scroll(c) || lines == 0) {
+        return false;
+    }
+    return scroll(c, lines);
+}
+
 bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
     uint32_t code, enum tam_vte_key_event ev) {
     struct tam_vte_key_modes modes = key_modes(c, kbd);

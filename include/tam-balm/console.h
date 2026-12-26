@@ -72,6 +72,10 @@ bool tb_console_key(struct tb_console *c, const struct tam_vte_kbd *kbd,
  * the user. Scrolls three lines a notch, unless the program has the whole
  * screen or asks for the mouse. Returns true when the screen changed. */
 bool tb_console_wheel(struct tb_console *c, int v120);
+/* Scroll back (positive) or forward (negative) by that many rows, unless
+ * the program has the whole screen or asks for the mouse. Returns true when
+ * the screen changed. */
+bool tb_console_scroll(struct tb_console *c, int lines);
 /* The whole notches in that much more wheel movement, positive towards the
  * user, for a program that hears of the wheel. */
 int tb_console_notches(struct tb_console *c, int v120);

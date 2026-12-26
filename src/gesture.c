@@ -231,6 +231,7 @@ void tb_gesture_leave(struct tb_app *a) {
     g->held_buttons = 0;
     g->marking = NULL;
     g->pointer.shown = false;
+    g->scroll_rest = 0.0;
 }
 
 /* The left button went down on the display at index. */
@@ -349,6 +350,25 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
 
 /* Tell a program of the wheel, once a notch, when the pointer is on one of
  * its rows on the display with the keyboard. */
+static void report_notches(struct tb_app *a, struct tb_console *c,
+    int notches) {
+    if (notches == 0) {
+        return;
+    }
+    struct tb_pointer_area area[TB_WS_MAX_OUTPUTS];
+    size_t count = areas(a, area);
+    (void)tb_pointer_place(&a->gesture.pointer, area, count, a->desk.focus);
+    int col = 0, row = 0;
+    if (a->desk.asking || !over_cell(a, a->desk.focus, &col, &row)) {
+        return;
+    }
+    enum tb_mouse_button way =
+        notches < 0 ? TB_MOUSE_WHEEL_UP : TB_MOUSE_WHEEL_DOWN;
+    for (int i = abs(notches); i > 0; i--) {
+        report(a, c, TB_MOUSE_PRESS, way, col, row);
+    }
+}
+
 static void report_wheel(struct tb_app *a, struct tb_console *c, int v120) {
     struct tb_pointer_area area[TB_WS_MAX_OUTPUTS];
     size_t count = areas(a, area);
@@ -357,12 +377,21 @@ static void report_wheel(struct tb_app *a, struct tb_console *c, int v120) {
     if (a->desk.asking || !over_cell(a, a->desk.focus, &col, &row)) {
         return;
     }
-    int notches = tb_console_notches(c, v120);
-    enum tb_mouse_button way =
-        notches < 0 ? TB_MOUSE_WHEEL_UP : TB_MOUSE_WHEEL_DOWN;
-    for (int i = abs(notches); i > 0; i--) {
-        report(a, c, TB_MOUSE_PRESS, way, col, row);
+    report_notches(a, c, tb_console_notches(c, v120));
+}
+
+int tb_scroll_gather(double *rest, double dy, double step) {
+    if (dy == 0.0) {
+        *rest = 0.0;
+        return 0;
     }
+    if (step <= 0.0) {
+        return 0;
+    }
+    *rest += dy;
+    int steps = (int)(*rest / step);
+    *rest -= (double)steps * step;
+    return steps;
 }
 
 /* The wheel scrolls the terminal with the keyboard, wherever the pointer
@@ -382,6 +411,46 @@ void tb_gesture_wheel(void *ctx, int v120) {
     }
 }
 
+/* Two-finger and continuous scrolling: gather distance until it makes a row,
+ * or a notch's worth (three rows) for a program that asks for the mouse. A
+ * zero distance means the fingers lifted and drops what is left. */
+void tb_gesture_scroll(void *ctx, double dy) {
+    struct tb_app *a = ctx;
+    struct tb_gesture *g = &a->gesture;
+    if (dy == 0.0) {
+        g->scroll_rest = 0.0;
+        return;
+    }
+    if (tb_seat_only_wakes(a, a->desk.focus)) {
+        g->scroll_rest = 0.0;
+        return;
+    }
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (c == NULL) {
+        g->scroll_rest = 0.0;
+        return;
+    }
+    double row_px = 16.0;
+    if (a->desk.focus < a->desk.count &&
+        a->desk.view[a->desk.focus].font.cell_h > 0) {
+        row_px = (double)a->desk.view[a->desk.focus].font.cell_h;
+    }
+    if (hears_mouse(a, c)) {
+        int notches = tb_scroll_gather(&g->scroll_rest, dy, row_px * 3.0);
+        if (notches != 0) {
+            report_notches(a, c, notches);
+        }
+    } else if (tb_console_markable(c)) {
+        int rows = tb_scroll_gather(&g->scroll_rest, dy, row_px);
+        if (rows != 0 && tb_console_scroll(c, -rows)) {
+            tb_app_request_draw(a);
+            drag(a);
+        }
+    } else {
+        g->scroll_rest = 0.0;
+    }
+}
+
 void tb_gesture_forget(struct tb_app *a, const struct tb_console *c) {
     struct tb_gesture *g = &a->gesture;
     if (g->marking == c) {
@@ -393,5 +462,8 @@ void tb_gesture_forget(struct tb_app *a, const struct tb_console *c) {
     }
     if (g->told == c) {
         g->told = NULL;
+    }
+    if (tb_desk_focused(&a->desk) == c) {
+        g->scroll_rest = 0.0;
     }
 }

@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.6:
+  Version 0.2.7:
 
   - Takes the displays, keyboard and VT through the login session, so it
     needs no root and no setuid.
@@ -35,10 +35,11 @@ WHAT IT DOES
     rules, and the mode is remembered.
   - Blanks a display that has been left unused for five minutes. Each
     display has its own time.
-  - Scrolls back through what has left the screen, with the mouse wheel
-    or PgUp and PgDn. The status line says how far back you are, and
-    typing returns to the bottom. A full-screen program, or one that asks
-    for the mouse, keeps PgUp and PgDn.
+  - Scrolls back through what has left the screen, with the mouse wheel,
+    two-finger touchpad scrolling, or PgUp and PgDn. The status line says
+    how far back you are, and typing returns to the bottom. A full-screen
+    program, or one that asks for the mouse, keeps PgUp and PgDn.
+  - Turns on tap-to-click and disable-while-typing on capable touchpads.
   - Shows a mouse pointer. The keyboard goes with it when it crosses to
     another display, and a left click brings it to the display clicked.
   - Drag to mark text, double click for a word, triple click for a line;

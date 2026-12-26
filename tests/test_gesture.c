@@ -177,6 +177,126 @@ static void check_wheel(void) {
     CHECK(c->term.view_offset == 0);
 }
 
+/* Read raw echoed bytes from the PTY until quiet, for inspecting mouse
+ * reports sent to /bin/cat. */
+static size_t read_echo(struct tb_console *c, char *buf, size_t size) {
+    size_t used = 0;
+    struct pollfd p = {.fd = c->pty.master, .events = POLLIN};
+    while (used + 1 < size && poll(&p, 1, 100) > 0) {
+        ssize_t n = read(c->pty.master, buf + used, size - 1 - used);
+        if (n <= 0) {
+            break;
+        }
+        used += (size_t)n;
+    }
+    buf[used] = '\0';
+    return used;
+}
+
+static int count_substr(const char *haystack, const char *needle) {
+    int count = 0;
+    size_t nlen = strlen(needle);
+    for (const char *p = haystack; (p = strstr(p, needle)) != NULL;
+        p += nlen) {
+        count++;
+    }
+    return count;
+}
+
+static void check_scroll(void) {
+    /* Pure distance gathering: both directions, reversal, lift, bad step. */
+    double rest = 0.0;
+    CHECK(tb_scroll_gather(&rest, -6.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, -6.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, -6.0, 16.0) == -1);
+    CHECK(tb_scroll_gather(&rest, -14.0, 16.0) == -1);
+    CHECK(tb_scroll_gather(&rest, 10.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, 10.0, 16.0) == 1);
+    CHECK(tb_scroll_gather(&rest, 30.0, 16.0) == 2);
+    /* Change of direction cancels the remainder first. */
+    rest = 0.0;
+    CHECK(tb_scroll_gather(&rest, -10.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, 12.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, 15.0, 16.0) == 1);
+    /* Lifting the fingers (0) drops what is left. */
+    rest = 0.0;
+    CHECK(tb_scroll_gather(&rest, -15.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, 0.0, 16.0) == 0 && rest == 0.0);
+    CHECK(tb_scroll_gather(&rest, -10.0, 16.0) == 0);
+    CHECK(tb_scroll_gather(&rest, -16.0, 0.0) == 0);
+    CHECK(tb_scroll_gather(&rest, -16.0, -1.0) == 0);
+
+    /* Two-finger/continuous scroll on a terminal: one row per cell_h. */
+    struct tb_console *c = &app.desk.term[SMALL];
+    double row = (double)app.desk.view[SMALL].font.cell_h;
+    CHECK(row > 0.0);
+    tb_desk_focus_on(&app.desk, SMALL);
+    go(SMALL, 1, 1);
+    tb_gesture_scroll(&app, 0.0);
+    CHECK(c->term.view_offset == 0);
+
+    tb_gesture_scroll(&app, -row * 0.4);
+    tb_gesture_scroll(&app, -row * 0.4);
+    CHECK(c->term.view_offset == 0);
+    tb_gesture_scroll(&app, -row * 0.4);
+    CHECK(c->term.view_offset == 1);
+    tb_gesture_scroll(&app, -row * 0.8);
+    CHECK(c->term.view_offset == 2);
+
+    /* Reversing direction scrolls back down. */
+    tb_gesture_scroll(&app, row * 0.5);
+    CHECK(c->term.view_offset == 2);
+    tb_gesture_scroll(&app, row * 0.6);
+    CHECK(c->term.view_offset == 1);
+
+    /* Lifting drops the remainder so the next gesture starts fresh. */
+    tb_gesture_scroll(&app, -row * 0.9);
+    CHECK(c->term.view_offset == 1);
+    tb_gesture_scroll(&app, 0.0);
+    tb_gesture_scroll(&app, -row * 0.5);
+    CHECK(c->term.view_offset == 1);
+    tb_gesture_scroll(&app, 0.0);
+    tb_gesture_scroll(&app, row * 2.0);
+    tb_gesture_scroll(&app, 0.0);
+    CHECK(c->term.view_offset == 0);
+
+    /* A program that asks for the mouse gets one report per notch (3 rows). */
+    char buf[256];
+    (void)read_echo(c, buf, sizeof(buf));
+    feed(SMALL, "\033[?1000h\033[?1006h");
+    tb_gesture_scroll(&app, -row * 2.0);
+    CHECK(read_echo(c, buf, sizeof(buf)) == 0);
+    tb_gesture_scroll(&app, -row * 1.5);
+    (void)read_echo(c, buf, sizeof(buf));
+    CHECK(count_substr(buf, "[<64;") == 1);
+    tb_gesture_scroll(&app, 0.0);
+    tb_gesture_scroll(&app, row * 6.0);
+    (void)read_echo(c, buf, sizeof(buf));
+    CHECK(count_substr(buf, "[<65;") == 2);
+    tb_gesture_scroll(&app, 0.0);
+
+    /* Holding Shift withholds two-finger scroll reports from the program,
+     * matching tb_gesture_wheel. */
+    tb_keyboard_key(&app, KEY_LEFTSHIFT, true);
+    tb_gesture_scroll(&app, -row * 3.0);
+    CHECK(c->term.view_offset == 0);
+    CHECK(read_echo(c, buf, sizeof(buf)) == 0);
+    tb_gesture_scroll(&app, 0.0);
+    tb_keyboard_key(&app, KEY_LEFTSHIFT, false);
+    feed(SMALL, "\033[?1000l\033[?1006l");
+
+    /* A lift does not wake a blank display; movement wakes without scrolling. */
+    struct tb_output *o = app.seat.card.outputs;
+    app.seat.card.count = 2;
+    o[SMALL].blank = true;
+    tb_gesture_scroll(&app, 0.0);
+    CHECK(o[SMALL].blank);
+    tb_gesture_scroll(&app, -row * 2.0);
+    CHECK(!o[SMALL].blank && c->term.view_offset == 0);
+    tb_gesture_scroll(&app, 0.0);
+    app.seat.card.count = 0;
+}
+
 /* On a blank display a click or the wheel only wakes it. */
 static void check_blank(void) {
     struct tb_console *c = &app.desk.term[LARGE];
@@ -269,6 +389,7 @@ int main(void) {
     check_paste();
     check_program();
     check_wheel();
+    check_scroll();
     check_blank();
     check_workspace_click();
     check_mode_click();

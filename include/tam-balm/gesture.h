@@ -27,6 +27,8 @@ struct tb_gesture {
      * said again. */
     struct tb_console *told;
     int told_col, told_row;
+    /* Continuous/two-finger scroll distance not yet worth a row or notch. */
+    double scroll_rest;
 };
 
 /* From the mouse. ctx is the struct tb_app; see input.h. */
@@ -35,6 +37,11 @@ void tb_gesture_jump(void *ctx, double fx, double fy);
 void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
     uint32_t time);
 void tb_gesture_wheel(void *ctx, int v120);
+void tb_gesture_scroll(void *ctx, double dy);
+
+/* Gather continuous scroll distance until it reaches one step. A zero dy
+ * means the fingers lifted and drops what is left. */
+int tb_scroll_gather(double *rest, double dy, double step);
 
 /* Tell every view whether it has the pointer. */
 void tb_gesture_place_pointer(struct tb_app *a);

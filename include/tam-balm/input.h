@@ -20,6 +20,9 @@ struct libinput_device;
 typedef void (*tb_input_key_fn)(void *ctx, uint32_t code, bool pressed);
 /* A mouse wheel turned: 120 to a notch, positive towards the user. */
 typedef void (*tb_input_wheel_fn)(void *ctx, int v120);
+/* Continuous or two-finger scrolling: distance in pixels, positive towards
+ * the user; 0 when the fingers lift or scrolling stops. */
+typedef void (*tb_input_scroll_fn)(void *ctx, double dy);
 /* A mouse moved, by so many pixels. */
 typedef void (*tb_input_motion_fn)(void *ctx, double dx, double dy);
 /* A device that says where it points, such as a virtual machine's mouse:
@@ -33,6 +36,7 @@ typedef void (*tb_input_button_fn)(void *ctx, uint32_t button, bool pressed,
 struct tb_input_events {
     tb_input_key_fn key;
     tb_input_wheel_fn wheel;
+    tb_input_scroll_fn scroll;
     tb_input_motion_fn motion;
     tb_input_jump_fn jump;
     tb_input_button_fn button;

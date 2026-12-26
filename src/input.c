@@ -40,6 +40,19 @@ static const struct libinput_interface interface = {
     .close_restricted = close_restricted,
 };
 
+/* Turn on tapping and disable-while-typing on devices that support them,
+ * as tam-pane does. */
+static void configure_device(struct libinput_device *dev) {
+    if (libinput_device_config_tap_get_finger_count(dev) > 0) {
+        (void)libinput_device_config_tap_set_enabled(dev,
+            LIBINPUT_CONFIG_TAP_ENABLED);
+    }
+    if (libinput_device_config_dwt_is_available(dev)) {
+        (void)libinput_device_config_dwt_set_enabled(dev,
+            LIBINPUT_CONFIG_DWT_ENABLED);
+    }
+}
+
 static void light_leds(struct tb_input *in, struct libinput_device *dev) {
     unsigned leds = 0;
     if (in->caps) {
@@ -122,6 +135,7 @@ static void on_event(struct tb_input *in, struct libinput_event *ev) {
     case LIBINPUT_EVENT_DEVICE_ADDED: {
         struct libinput_device *dev = libinput_event_get_device(ev);
         track_device(in, dev);
+        configure_device(dev);
         light_leds(in, dev);
         break;
     }
@@ -174,6 +188,19 @@ static void on_event(struct tb_input *in, struct libinput_event *ev) {
                 LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL)) {
             in->events->wheel(in->ctx,
                 (int)libinput_event_pointer_get_scroll_value_v120(p,
+                    LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
+        }
+        break;
+    }
+    case LIBINPUT_EVENT_POINTER_SCROLL_FINGER:
+    case LIBINPUT_EVENT_POINTER_SCROLL_CONTINUOUS: {
+        struct libinput_event_pointer *p =
+            libinput_event_get_pointer_event(ev);
+        if (libinput_event_pointer_has_axis(p,
+                LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL) &&
+            in->events->scroll != NULL) {
+            in->events->scroll(in->ctx,
+                libinput_event_pointer_get_scroll_value(p,
                     LIBINPUT_POINTER_AXIS_SCROLL_VERTICAL));
         }
         break;

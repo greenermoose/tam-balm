@@ -1,7 +1,6 @@
 # P04: Other machines
 
-- **Status:** not started. 0.4.1 can start now; it depends on nothing in
-  P02 or P03.
+- **Status:** in progress. Touchpads landed early as 0.2.7.
 - **Goal:** `tam-balm` works on Fred's laptops and on Alpine.
 - **Versions:** 0.4.1 to 0.5.0.
 
@@ -9,6 +8,7 @@
 
 ### 0.4.1: Touchpads
 
+- **Status:** done, 2026-12-25 (landed early as 0.2.7).
 - **Files:** `src/input.c`, `src/gesture.c`, `tests/test_input.c`,
   `tests/test_gesture.c`.
 - **Work:** turn on tapping, and turn off the touchpad while typing, when

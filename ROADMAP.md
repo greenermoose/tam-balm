@@ -3,12 +3,14 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.2.6` (branch `dev`)
+- **Current version:** `0.2.7` (branch `dev`)
 - **Progress:** PH01 is done: every display (0.1.0) and the mouse (0.2.0).
   In PH02, to the desktop and back,
   `tam-balm` listens on a private socket and runs `tam-desktop` on the VT (0.2.4),
   `PrtSc` saves a PNG of the focused display (0.2.5),
   and `tam-pkexec` passwords are verified in the VM (0.2.6).
+  From PH04, touchpad tapping, disable-while-typing and two-finger scrolling
+  landed early (0.2.7).
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -80,7 +82,7 @@ And on 2026-12-25:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.4.1** | Touchpads: tapping and two-finger scrolling | Planned |
+| **0.4.1** | Touchpads: tapping and two-finger scrolling | Done (2026-12-25, landed early as 0.2.7) |
 | **0.4.2** | Alpine: musl, elogind, with and without udevd | Planned |
 | **0.4.3** | A Grow recipe, only on Fred's word | Planned |
 | **0.5.0** | Fred's trial on `slowhp` and `toughbook` | Planned |

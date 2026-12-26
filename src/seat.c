@@ -365,6 +365,7 @@ static int take_devices(struct tb_app *a, bool again, char *err,
     /* The keyboard before the picture: if it fails, nothing has changed. */
     static const struct tb_input_events input = {
         .key = tb_keyboard_key, .wheel = tb_gesture_wheel,
+        .scroll = tb_gesture_scroll,
         .motion = tb_gesture_motion, .jump = tb_gesture_jump,
         .button = tb_gesture_button,
     };

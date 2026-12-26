@@ -1,0 +1,44 @@
+W21 TOUCHPADS (0.2.7)
+
+Date: 2026-12-25
+AI harness: Antigravity
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice for tam-balm."
+  Fred: "[Approved] implementation_plan.md"
+
+DONE
+
+  - Enabled tap-to-click and disable-while-typing (DWT) on capable
+    libinput devices on LIBINPUT_EVENT_DEVICE_ADDED in src/input.c,
+    matching tam-pane's src/backend/input_device.c.
+  - Handled LIBINPUT_EVENT_POINTER_SCROLL_FINGER and
+    LIBINPUT_EVENT_POINTER_SCROLL_CONTINUOUS vertical scroll events in
+    src/input.c and wired tb_gesture_scroll() through src/seat.c.
+  - Added tb_scroll_gather() and tb_gesture_scroll() in src/gesture.c
+    and tb_console_scroll() in src/console.c: gathers pixel distance
+    until it makes a row (focused view's cell_h, fallback 16.0) or a
+    notch's worth (3 * row_px) for mouse-reporting programs, dropping
+    any remainder on finger lift (dy == 0), VT leave, blank wake, or
+    console close.
+  - Added check_scroll() in tests/test_gesture.c covering distance
+    gathering in both directions, direction reversal, finger lifts,
+    mouse-reporting programs, Shift override, and blank displays, while
+    leaving all existing wheel tests unchanged.
+  - Updated VERSION to 0.2.7 (P04 Touchpads slice landed early, keeping
+    0.3.0 for Fred's P02 trial), README, ROADMAP.md, plans/P04-machines.md,
+    and work/WHATNOW.
+  - Verified make test, make sanitize, and TAM_MAKE_WATCH=0 make test-vm
+    pass.
+
+FAILED
+
+  None.
+
+HANDOFF
+
+  Next is 0.3.0 (Fred's P02 trial on real hardware) in plans/P02-handoff.md,
+  or 0.4.2 (Alpine: musl, elogind, with and without udevd) in
+  plans/P04-machines.md. Nothing installed.
