@@ -403,6 +403,28 @@ static int open_uevents(void) {
     return fd;
 }
 
+/* Linux input char devices have major 13; udevd records their tags in
+ * /run/udev/data/c13:<minor>. */
+bool tb_input_udev_ready(const char *data_dir) {
+    const char *path = data_dir != NULL ? data_dir : "/run/udev/data";
+    DIR *dir = opendir(path);
+    if (dir == NULL) {
+        return false;
+    }
+    bool found = false;
+    struct dirent *de;
+    while ((de = readdir(dir)) != NULL) {
+        const char *name = de->d_name;
+        if (strncmp(name, "c13:", 4) == 0 && name[4] != '\0' &&
+            name[4 + strspn(name + 4, "0123456789")] == '\0') {
+            found = true;
+            break;
+        }
+    }
+    closedir(dir);
+    return found;
+}
+
 int tb_input_open(struct tb_input *in, tam_loop_t *loop,
     struct tb_session *session, const struct tb_input_events *events,
     void *ctx, char *err, size_t errlen) {
@@ -412,6 +434,12 @@ int tb_input_open(struct tb_input *in, tam_loop_t *loop,
     in->events = events;
     in->ctx = ctx;
     in->uevent_fd = -1;
+    if (!tb_input_udev_ready(NULL)) {
+        snprintf(err, errlen,
+            "udevd is not running (no input metadata in /run/udev/data); "
+            "libinput needs udevd to open keyboards");
+        return -1;
+    }
     in->li = libinput_path_create_context(&interface, in);
     if (in->li == NULL ||
         tam_loop_watch(loop, libinput_get_fd(in->li), TAM_FD_READ,
@@ -420,8 +448,7 @@ int tb_input_open(struct tb_input *in, tam_loop_t *loop,
         tb_input_close(in);
         return -1;
     }
-    /* Listen before looking, so a device plugged in between is not missed.
-     * Without udevd there is no hotplug, but what is plugged in works. */
+    /* Listen before looking, so a device plugged in between is not missed. */
     in->uevent_fd = open_uevents();
     if (in->uevent_fd >= 0) {
         (void)tam_loop_watch(loop, in->uevent_fd, TAM_FD_READ, on_uevent, in);

@@ -1,0 +1,55 @@
+W22 ALPINE: MUSL, ELOGIND/OPENRC, AND UDEVD (0.2.8)
+
+Date: 2026-12-26
+AI harness: Antigravity
+AI model: Gemini
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice of tam-balm"
+  Fred: "[Approved] implementation_plan.md"
+  Fred: "The LuaJIT problem you reported has a different cause and fix
+    than you suggested. the fix is to install tam-moon first, then run
+    the test with Alpine's Lua name:
+    make -C ../tam-moon LUA=lua5.5 install
+    make LUA=lua5.5 test"
+  Fred: "Do you have a work claim on tam-balm?"
+
+DONE
+
+  - Investigated Alpine 3.25 (musl 1.2.6, GCC 15.2.0, OpenRC 0.64.3,
+    elogind 255.24, eudev 3.2.15) offline using cached local resources and
+    recorded findings in plans/P04-machines.md before editing code.
+  - Confirmed tam-balm and libtam compile cleanly under musl with zero
+    warnings; only test_shot failed on Alpine because pngtopnm (netpbm) is
+    not installed.
+  - Added a self-contained PNG/fixed-Huffman DEFLATE decoder in
+    tests/test_shot.c (still also running pngtopnm when installed) so
+    make LUA=lua5.5 test verifies every pixel under musl and sanitizers.
+  - Fixed Makefile's RUN_SESSION fallback when MAKE_TIMER is empty.
+  - Observed in an Alpine VM that without udevd, libinput_path_add_device()
+    blocks ~3s per /dev/input/event* node printing "libinput bug: udev
+    device never initialized". Added tb_input_udev_ready() in src/input.c
+    (declared in include/tam-balm/input.h, unit-tested in tests/test_input.c)
+    to check /run/udev/data for c13:* entries before touching libinput,
+    refusing immediately and politely while leaving tty1 untouched.
+  - Updated arch/system.md to document that libinput requires udevd.
+  - Added tests/vm-alpine.lua to verify musl tam-balm in an Alpine QEMU VM
+    (OpenRC + dbus + elogind) both with udevd and without udevd.
+  - Bumped VERSION to 0.2.8 (P04 0.4.2 landed early, keeping 0.3.0 for
+    Fred's P02 trial) and updated README, ROADMAP.md, plans/P04-machines.md,
+    and work/WHATNOW.
+  - Verified Arch make test, make sanitize, TAM_MAKE_WATCH=0 make test-vm,
+    Alpine musl make LUA=lua5.5 test (with tam-moon installed), and
+    tests/vm-alpine.lua all pass.
+
+FAILED
+
+  - Initial Alpine container test ran make-timer.lua with stock lua5.5
+    without tam-moon installed; corrected by installing tam-moon first.
+
+HANDOFF
+
+  All ready agent slices in tam-balm are done. Next is 0.3.0 (Fred's P02
+  trial on real hardware) and Fred's decision on the P04 0.4.2 open point:
+  require udevd (eudev) on Alpine, or find another input path without it.

@@ -1,9 +1,52 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <arpa/inet.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "check.h"
 #include "tam-balm/input.h"
+
+static void touch(const char *dir, const char *name) {
+    char path[256];
+    int n = snprintf(path, sizeof(path), "%s/%s", dir, name);
+    CHECK(n > 0 && (size_t)n < sizeof(path));
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    CHECK(fd >= 0);
+    if (fd >= 0) {
+        CHECK(close(fd) == 0);
+    }
+}
+
+static void test_udev_ready(void) {
+    CHECK(!tb_input_udev_ready("/nonexistent/tam-balm-udev-check"));
+    char tmpl[] = "/tmp/tam-balm-udev-XXXXXX";
+    char *dir = mkdtemp(tmpl);
+    CHECK(dir != NULL);
+    if (dir == NULL) {
+        return;
+    }
+    CHECK(!tb_input_udev_ready(dir));
+    touch(dir, "+dmi:id");
+    touch(dir, "c226:0");
+    touch(dir, "c13:");
+    touch(dir, "c13:abc");
+    CHECK(!tb_input_udev_ready(dir));
+    touch(dir, "c13:64");
+    CHECK(tb_input_udev_ready(dir));
+
+    char path[256];
+    static const char *const files[] = {
+        "+dmi:id", "c226:0", "c13:", "c13:abc", "c13:64",
+    };
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s", dir, files[i]);
+        (void)unlink(path);
+    }
+    (void)rmdir(dir);
+}
 
 /* Build a message as udevd sends it. */
 static size_t message(char *buf, const char *props, size_t props_len) {
@@ -58,5 +101,6 @@ int main(void) {
     uint32_t bad = 0xfffffff0u;
     memcpy(buf + 16, &bad, 4);
     CHECK(!tb_input_parse_uevent(buf, len, &added, path, sizeof(path)));
+    test_udev_ready();
     CHECK_DONE("test_input");
 }

@@ -116,9 +116,9 @@ flowchart TD
   ordinary kernel memory for each display, drawn by the CPU and swapped at
   the next refresh. The kernel also says when a display is plugged in or
   out.
-- **udevd to tam-balm** (netlink, `src/input.c`). It says when a keyboard
-  or mouse is ready to use. Without udevd, what was plugged in at the start
-  still works.
+- **udevd to tam-balm** (netlink, `src/input.c`). It tags input devices in
+  `/run/udev/data` and announces hotplug events. Without udevd, libinput
+  cannot open keyboards, so `tam-balm` refuses before touching the display.
 - **evdev to tam-balm** (`src/input.c`, libinput). Every key and mouse
   event, while its VT is in front.
 - **tam-balm to tam-clam** (`src/console.c` over `libtam-vte`). Each

@@ -17,10 +17,11 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.2.7:
+  Version 0.2.8:
 
-  - Takes the displays, keyboard and VT through the login session, so it
-    needs no root and no setuid.
+  - Takes the displays, keyboard and VT through the login session
+    (systemd-logind or elogind), so it needs no root and no setuid.
+    Refuses promptly before touching the display if udevd is not running.
   - Shows a full-screen terminal on every connected display, each at its
     own resolution. Nine terminals, each started when first shown.
   - Follows displays plugged in and out while it runs. No terminal is
@@ -74,7 +75,8 @@ WHAT IT DOES
 BUILDING
 
   Needs a C17 compiler, make, libinput, and libtam 0.37.0 or later under
-  LIBTAM_PREFIX (default $HOME/.local), with its kms and session archives:
+  LIBTAM_PREFIX (default $HOME/.local), with its kms and session archives
+  (on Alpine, install tam-moon first and pass LUA=lua5.5):
 
     make -C ../libtam install install-kms install-tam-session
 

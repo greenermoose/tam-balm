@@ -76,4 +76,9 @@ void tb_input_set_leds(struct tb_input *in, bool caps, bool num);
 bool tb_input_parse_uevent(const char *buf, size_t len, bool *added,
     char *path, size_t path_size);
 
+/* True when udevd has populated input-device metadata under data_dir
+ * (defaults to "/run/udev/data" when NULL). Without it, libinput blocks for
+ * several seconds per event node and refuses every keyboard. */
+bool tb_input_udev_ready(const char *data_dir);
+
 #endif
