@@ -1,6 +1,6 @@
 # P02: To the desktop and back
 
-- **Status:** in progress, at 0.2.6. `tam-stem` 0.3.19 can start now; then
+- **Status:** in progress, at 0.2.6; `tam-stem` 0.3.24 is done. Next:
   0.3.0 (Fred's trial).
 - **Goal:** Start the graphical desktop from `tam-balm` with a command, and
   come back to the same shells.
@@ -109,6 +109,8 @@ and the rows in ROADMAP.md are renumbered in the same commit.
 
 ### tam-stem 0.3.19: `tam-desktop` asks tam-balm
 
+- **Status:** done, 2026-12-25 (landed as `tam-stem` 0.3.24; fixes B3–B7
+  took 0.3.19–0.3.23).
 - **Needs:** 0.2.4 on `dev`. Work in the `tam-stem` repository.
 - **Files:** `src/desktop/session/console.lua`,
   `tests/test_console_desktop.lua`, `src/desktop/session/desktop` for the

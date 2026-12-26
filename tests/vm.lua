@@ -187,6 +187,38 @@ local function build_image(kernel)
     assert(pk ~= "", "tam-pkexec not found")
     sh("cp '" .. pk .. "' " .. DIR .. "/share/tam-pkexec && chmod 755 " ..
         DIR .. "/share/tam-pkexec")
+    local stem_dir = "../tam-stem/src/desktop/session"
+    if os.execute("test -f '" .. stem_dir .. "/console.lua'") then
+        local rdir = DIR .. "/share/real-desktop"
+        sh("mkdir -p " .. rdir .. "/bin " .. rdir ..
+            "/share/tamlinux/session " .. rdir .. "/share/tamlinux/lua")
+        sh("cp '" .. stem_dir .. "/desktop' " .. rdir ..
+            "/bin/tam-desktop && chmod 755 " .. rdir .. "/bin/tam-desktop")
+        sh("cp '" .. stem_dir .. "/console.lua' " .. rdir ..
+            "/share/tamlinux/session/console.lua && chmod 755 " .. rdir ..
+            "/share/tamlinux/session/console.lua")
+        if os.execute("test -d ../libtam/lua/tam") then
+            sh("cp -r ../libtam/lua/tam " .. rdir .. "/share/tamlinux/lua/")
+        end
+        write(rdir .. "/bin/tam-pane-session", table.concat({
+            "#!/bin/sh",
+            "bad=''",
+            "[ -z \"${TAM_BALM_SOCKET+x}\" ] || bad=\"${bad}sock=$TAM_BALM_SOCKET \"",
+            "[ -z \"${TAM_BALM_REPORT_FD+x}\" ] || bad=\"${bad}report=$TAM_BALM_REPORT_FD \"",
+            "[ \"$XDG_VTNR\" = \"1\" ] || bad=\"${bad}vtnr=$XDG_VTNR \"",
+            "[ -n \"$XDG_SEAT\" ] || bad=\"${bad}no-seat \"",
+            "[ -z \"$bad\" ] || printf '%s\\n' \"$bad\" > /tmp/real-session-err",
+            ": > /tmp/real-session-ran",
+            "mode=$(cat /tmp/real-session-mode 2>/dev/null || echo ok)",
+            "case \"$mode\" in",
+            "  ok) exit 0 ;;",
+            "  fail) exit 7 ;;",
+            "esac",
+        }, "\n") .. "\n")
+        sh("chmod 755 " .. rdir .. "/bin/tam-pane-session")
+        write(DIR .. "/share/balm-real.sh",
+            "#!/bin/sh\nPATH=/share/real-desktop/bin:/share:/usr/bin exec tam-balm \"$@\"\n")
+    end
     sh("cd " .. root .. " && find . | cpio -o -H newc -R 0:0 --quiet " ..
         "> ../initrd")
 end
@@ -612,6 +644,54 @@ local function check_handoff()
     expect_text_console("SIGTERM forwards to tam-desktop and returns to login")
     assert(select(2, run("test -e /tmp/desktop-got-term")) == 0,
         "tam-desktop did not receive SIGTERM")
+
+    -- End-to-end handoff with the real tam-desktop and a stand-in tam-pane-session.
+    if select(2, run("test -x /share/real-desktop/bin/tam-desktop")) == 0 then
+        start_balm("sh /share/balm-real.sh")
+
+        run("rm -f /tmp/real-session-ran /tmp/real-session-err " ..
+            "/tmp/real-rc /tmp/real-err && echo ok > /tmp/real-session-mode")
+        type_text("tam-desktop 2>/tmp/real-err; echo $? > /tmp/real-rc\n")
+        wait_for("real tam-desktop to finish", "test -s /tmp/real-rc")
+        local rrc = run("cat /tmp/real-rc")
+        assert(rrc == "0", "real tam-desktop failed (rc=" .. rrc .. "): " ..
+            run("cat /tmp/real-err 2>/dev/null || true"))
+        assert(select(2, run("test -e /tmp/real-session-ran")) == 0,
+            "stand-in tam-pane-session did not run")
+        local serr = run("cat /tmp/real-session-err 2>/dev/null || true")
+        assert(serr == "", "stand-in tam-pane-session env check failed: " .. serr)
+        ok("real tam-desktop hands off to stand-in tam-pane-session and returns")
+
+        -- Refusal on VT is relayed via TAM_BALM_REPORT_FD back to the terminal.
+        run("rm -f /tmp/real-refuse-rc /tmp/real-refuse-err && " ..
+            "cp /usr/bin/sleep /tmp/tam-pane && chmod 755 /tmp/tam-pane && " ..
+            "(su -s /bin/sh tam -c '/tmp/tam-pane 60 </dev/null >/dev/null 2>&1 &')")
+        wait_for("dummy tam-pane process", "pgrep -u tam -x tam-pane")
+        type_text("tam-desktop 2>/tmp/real-refuse-err; echo $? > /tmp/real-refuse-rc\n")
+        wait_for("real tam-desktop refusal", "test -s /tmp/real-refuse-rc")
+        local ref_rc = run("cat /tmp/real-refuse-rc")
+        local ref_err = run("cat /tmp/real-refuse-err 2>/dev/null || true")
+        run("pkill -x tam-pane || true; rm -f /tmp/tam-pane")
+        wait_for("dummy tam-pane to stop", "! pgrep -u tam -x tam-pane")
+        assert(ref_rc == "1", "real tam-desktop did not exit 1 on refusal: " .. ref_rc)
+        assert(ref_err:find("a graphical session is active or still stopping", 1, true),
+            "unexpected real tam-desktop refusal: " .. ref_err)
+        ok("real tam-desktop reports refusals back via TAM_BALM_REPORT_FD")
+
+        -- Non-zero session exit status is reported back.
+        run("rm -f /tmp/real-fail-rc /tmp/real-fail-err && echo fail > /tmp/real-session-mode")
+        type_text("tam-desktop 2>/tmp/real-fail-err; echo $? > /tmp/real-fail-rc\n")
+        wait_for("real tam-desktop failure", "test -s /tmp/real-fail-rc")
+        local fail_rc = run("cat /tmp/real-fail-rc")
+        local fail_err = run("cat /tmp/real-fail-err 2>/dev/null || true")
+        assert(fail_rc == "1", "real tam-desktop did not exit 1 on failure: " .. fail_rc)
+        assert(fail_err:find("status 7", 1, true),
+            "unexpected real tam-desktop failure: " .. fail_err)
+        ok("real tam-desktop reports session exit status back")
+
+        run("pkill -TERM -x tam-balm")
+        expect_text_console("real tam-desktop checks return to login")
+    end
 end
 
 local function check_all()
