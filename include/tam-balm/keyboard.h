@@ -32,6 +32,9 @@ void tb_keyboard_stop_repeat(struct tb_app *a);
 
 /* Do what one of our keys does. */
 void tb_keyboard_run(struct tb_app *a, struct tb_action action);
+/* The macros were read again. Says so on the status line when they have a
+ * mistake. ctx is the struct tb_app. */
+void tb_keyboard_macros_changed(void *ctx);
 /* Put what was last marked into the terminal with the keyboard. */
 void tb_keyboard_paste(struct tb_app *a);
 

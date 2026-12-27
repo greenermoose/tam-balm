@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <termios.h>
 #include <unistd.h>
 
 #define READ_CHUNK 16384
@@ -293,31 +294,78 @@ bool tb_console_markable(const struct tb_console *c) {
     return can_scroll(c);
 }
 
-bool tb_console_paste(struct tb_console *c, const char *text) {
-    size_t len = strlen(text);
-    bool bracketed = c->term.bracketed_paste;
-    bool scrolled = c->term.view_offset != 0;
-    /* As in tam-last: nothing in the text may end the brackets early. */
-    char *safe = strdup(text);
-    if (safe == NULL || len == 0) {
-        free(safe);
+/* Queue text in paste brackets, all of it or none. */
+static bool queue_bracketed(struct tb_console *c, const char *text,
+    size_t len) {
+    char *out = malloc(len + 12);
+    if (out == NULL) {
         return false;
     }
-    for (size_t i = 0; bracketed && i < len; i++) {
-        if (safe[i] == '\033') {
-            safe[i] = ' ';
-        }
+    memcpy(out, "\033[200~", 6);
+    /* As in tam-last: nothing in the text may end the brackets early. */
+    for (size_t i = 0; i < len; i++) {
+        out[6 + i] = text[i] == '\033' ? ' ' : text[i];
+    }
+    memcpy(out + 6 + len, "\033[201~", 6);
+    bool queued = tam_vte_pty_queue(&c->pty, out, len + 12) == 0;
+    free(out);
+    return queued;
+}
+
+bool tb_console_paste(struct tb_console *c, const char *text) {
+    size_t len = strlen(text);
+    bool scrolled = c->term.view_offset != 0;
+    if (len == 0) {
+        return false;
     }
     tam_vte_term_reset_view(&c->term);
-    if (bracketed) {
-        (void)tam_vte_pty_queue(&c->pty, "\033[200~", 6);
+    if (c->term.bracketed_paste) {
+        (void)queue_bracketed(c, text, len);
+    } else {
+        (void)tam_vte_pty_queue(&c->pty, text, len);
     }
-    (void)tam_vte_pty_queue(&c->pty, safe, len);
-    if (bracketed) {
-        (void)tam_vte_pty_queue(&c->pty, "\033[201~", 6);
-    }
-    free(safe);
     return scrolled;
+}
+
+/* Programs that ask for a password hide what is typed but still take it a
+ * line at a time. A shell's prompt or an editor turns both off. */
+static bool asks_password(const struct tb_console *c) {
+    struct termios t;
+    return tcgetattr(c->pty.master, &t) == 0 && (t.c_lflag & ECHO) == 0 &&
+        (t.c_lflag & ICANON) != 0;
+}
+
+/* As in tam-last: C0, DEL and C1 could act as keys, such as Enter. */
+static bool has_control(const char *text, size_t len) {
+    const unsigned char *p = (const unsigned char *)text;
+    for (size_t i = 0; i < len; i++) {
+        if (p[i] < 0x20 || p[i] == 0x7f || (p[i] == 0xc2 && i + 1 < len &&
+                p[i + 1] >= 0x80 && p[i + 1] <= 0x9f)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+enum tb_insert tb_console_insert(struct tb_console *c, const char *text,
+    size_t len) {
+    if (asks_password(c)) {
+        return TB_INSERT_PASSWORD;
+    }
+    bool paste = has_control(text, len);
+    if (paste && !c->term.bracketed_paste) {
+        return TB_INSERT_WOULD_RUN;
+    }
+    if (paste ? !queue_bracketed(c, text, len) :
+            tam_vte_pty_queue(&c->pty, text, len) != 0) {
+        return TB_INSERT_FULL;
+    }
+    /* As typing does. */
+    tam_vte_compose_reset(&c->compose);
+    tam_vte_term_reset_view(&c->term);
+    (void)tb_console_unmark(c);
+    c->pressed = false;
+    return TB_INSERT_DONE;
 }
 
 int tb_console_notches(struct tb_console *c, int v120) {

@@ -3,11 +3,14 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W25
+Updated: 2026-12-27, with W26
 
 
 STATE
 
+  0.4.4 on dev (W26): text macros, from the files tam-pane reads
+  (plans/P05-macros.md). Checked in the VM and installed on bosgame in
+  ~/.local, ahead of the Tamlinux copy (0.4.0); make uninstall goes back.
   0.4.0 on dev (W25): PH03 done. Fred tried 0.3.2 on bosgame on 2026-12-26
   and all four steps of P03 worked. 0.4.0 is the same code. 0.3.2 is
   installed (0.2.8 beside it) and start at login is off again.
@@ -41,7 +44,7 @@ NEXT
 
 WAITING FOR FRED
 
-  Nothing.
+  Quit tam-balm, start it again, and try Meta+Alt+C and Meta+Alt+2.
 
 
 WATCH OUT

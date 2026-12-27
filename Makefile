@@ -50,19 +50,21 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla \
 	-Iinclude -I$(LIBTAM_PREFIX)/include \
 	-ffile-prefix-map=$(CURDIR)=. -MMD -MP
 LIBTAMS = $(addprefix $(LIBTAM_PREFIX)/lib/,libtam-kms.a libtam-session.a \
-	libtam-vte.a libtam-keymap.a libtam.a)
+	libtam-actions.a libtam-vte.a libtam-keymap.a libtam.a)
 LDLIBS = $(LIBTAMS) -linput -lm
 
 CORE_SRCS = src/session.c src/card.c src/input.c src/console.c src/keys.c \
 	src/workspace.c src/view.c src/desk.c src/order.c src/mode.c \
 	src/idle.c src/config.c src/pointer.c src/mouse.c src/app.c src/seat.c \
-	src/keyboard.c src/gesture.c src/handoff.c src/shot.c
+	src/keyboard.c src/gesture.c src/handoff.c src/shot.c \
+	src/macros.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
 	$(B)/tests/test_input $(B)/tests/test_workspace \
 	$(B)/tests/test_desk $(B)/tests/test_mode \
 	$(B)/tests/test_idle $(B)/tests/test_pointer $(B)/tests/test_mouse \
-	$(B)/tests/test_gesture $(B)/tests/test_handoff $(B)/tests/test_shot
+	$(B)/tests/test_gesture $(B)/tests/test_handoff $(B)/tests/test_shot \
+	$(B)/tests/test_macros
 
 all:
 	+@$(RUN_SESSION) "tam-balm: all" $(MAKE) --no-print-directory _all

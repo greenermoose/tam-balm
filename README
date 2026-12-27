@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.4.0:
+  Version 0.4.4:
 
   - Takes the displays, keyboard and VT through the login session
     (systemd-logind or elogind), so it needs no root and no setuid.
@@ -48,6 +48,12 @@ WHAT IT DOES
     of the terminals. In a full-screen program, or one that asks for the
     mouse, hold Shift to mark. Typing takes the mark away. In a program
     without bracketed paste, each pasted line break acts like Enter.
+  - Types your text macros: Meta+Alt and a key, from the same files as
+    tam-pane (~/.config/tamlinux/actions). It never presses Enter. A macro
+    of several lines goes as a paste, and only to a program that takes
+    bracketed paste. Nothing is typed at a hidden password prompt. An
+    edited file works at once; a mistake in it keeps the last good macros
+    and shows on the status line.
   - A program that asks for the mouse gets the three buttons, dragging,
     movement and the wheel, in the SGR or the old format. Holding Shift
     keeps the mouse for tam-balm.

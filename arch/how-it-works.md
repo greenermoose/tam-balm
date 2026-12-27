@@ -109,6 +109,14 @@ messages, after it has described the device. When the kernel had to drop
 some of those messages, `/dev/input` is read again. A key held on two keyboards
 is one key. The wheel scrolls the terminal with the keyboard.
 
+## Macros (`src/macros.c`)
+
+`libtam-actions` reads the same action files as `tam-pane`. A key that is
+not one of ours, wakes no display and answers no question is looked up
+there. `tb_console_insert()` types the text, all of it or nothing: see
+[P05](../plans/P05-macros.md) for when it refuses. The user's file is
+watched, and read again when it changes.
+
 ## Mouse reports (`src/mouse.c`)
 
 A program asks for the mouse with the usual private modes (1000, 1002,

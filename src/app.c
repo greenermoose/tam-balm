@@ -285,6 +285,7 @@ void tb_app_free(struct tb_app *a) {
         }
     }
     tb_desk_free(&a->desk);
+    tb_macros_free(&a->macros);
     free(a->gesture.copied);
     a->gesture.copied = NULL;
 }

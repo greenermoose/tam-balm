@@ -3,13 +3,13 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.0` (branch `dev`)
+- **Current version:** `0.4.4` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
   build/tests, OpenRC + elogind VM, prompt refusal without udevd) landed
-  early (0.2.8). PH03, start at login, is under way (`0.3.1`
-  done); next is `0.3.2`.
+  early (0.2.8). PH03, start at login, is done (0.4.0). Text macros (PH05)
+  are built (0.4.4) and wait for Fred's trial.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -24,6 +24,7 @@ displays and gives each program a full-screen terminal.
 | **PH02** | 0.2.1 to 0.3.0 | To the desktop and back | [P02-handoff.md](plans/P02-handoff.md) | Done (2026-12-26) |
 | **PH03** | 0.3.1 to 0.4.0 | Start at login | [P03-login.md](plans/P03-login.md) | Done (2026-12-26) |
 | **PH04** | 0.4.1 to 0.5.0 | Laptops and Alpine | [P04-machines.md](plans/P04-machines.md) | Planned |
+| **PH05** | 0.4.4 | Text macros, as in `tam-pane` | [P05-macros.md](plans/P05-macros.md) | Built; Fred's trial is left |
 
 ## Decided
 
@@ -85,6 +86,12 @@ And on 2026-12-25:
 | **0.4.2** | Alpine: musl, elogind, with and without udevd | Done (2026-12-26, landed early as 0.2.8) |
 | **0.4.3** | A Grow recipe, only on Fred's word | Planned |
 | **0.5.0** | Fred's trial on `slowhp` and `toughbook` | Planned |
+
+### Phase PH05: Text macros (0.4.4) — [P05-macros.md](plans/P05-macros.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.4.4** | Meta+Alt and a key types a macro (KB30) | Built (2026-12-27); Fred's trial is left |
 
 ## How a milestone is done
 

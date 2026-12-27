@@ -2,8 +2,8 @@
 
 `tam-balm` follows the
 [Tamlinux keybinding standard](https://github.com/greenermoose/tam-idol/blob/dev/keys/keybindings.md).
-It keeps only the keys below. Every other key goes to the program in the
-terminal, encoded as `tam-last` encodes it.
+It keeps only the keys below and your macros. Every other key goes to the
+program in the terminal, encoded as `tam-last` encodes it.
 
 | Key | What it does | Since |
 | --- | --- | --- |
@@ -15,6 +15,17 @@ terminal, encoded as `tam-last` encodes it.
 | `Meta+Shift+M` | Change mode: Set, Mirror, Separate, and round again. Nothing with one display | 0.0.6 |
 | `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
 | `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |
+
+## Your text macros
+
+| Key | What it does | Since |
+| --- | --- | --- |
+| `Meta+Alt` and a key you chose | Type that macro's text, without `Enter` | 0.4.4 |
+
+They are the macros `tam-pane` uses, in `~/.config/tamlinux/actions`;
+`tam-keys` edits them. `tam-balm`'s own keys come first. When a macro cannot
+be typed, the status line says why. A chord with no macro goes to the
+program.
 
 ## At a shell prompt
 

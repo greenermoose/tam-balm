@@ -104,6 +104,19 @@ bool tb_console_markable(const struct tb_console *c);
 /* Give the program text as pasted. Returns true when the screen changed. */
 bool tb_console_paste(struct tb_console *c, const char *text);
 
+enum tb_insert {
+    TB_INSERT_DONE,
+    /* Nothing was sent, because: */
+    TB_INSERT_PASSWORD,  /* the program hides what is typed */
+    TB_INSERT_WOULD_RUN, /* it would take a line break as Enter */
+    TB_INSERT_FULL,      /* it is not reading */
+};
+
+/* Type a macro's text, all of it or nothing. Text with line breaks goes as a
+ * paste. The screen may have changed. */
+enum tb_insert tb_console_insert(struct tb_console *c, const char *text,
+    size_t len);
+
 /* Number the changes made since the last call. */
 void tb_console_sync(struct tb_console *c);
 

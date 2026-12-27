@@ -116,6 +116,9 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
         snprintf(err, errlen, "cannot start the event loop");
         return -1;
     }
+    (void)tb_macros_load(&a->macros);
+    (void)tb_macros_watch(&a->macros, a->loop, tb_keyboard_macros_changed, a);
+    tb_keyboard_macros_changed(a);
     tb_seat_show(a);
     return 0;
 }
@@ -156,6 +159,8 @@ static void usage(FILE *out) {
         "      uses the whole screen or the mouse, hold Shift to mark.\n"
         "      A program that asks for the mouse gets the buttons, movement\n"
         "      and wheel. A click on the mode in the status line changes it.\n"
+        "      Your text macros, such as Meta+Alt+C, type their text. They\n"
+        "      are the ones tam-pane uses, in ~/.config/tamlinux/actions.\n"
         "      PrtSc saves what the focused display shows as a PNG.\n"
         "      Ctrl+Alt+F1 to F12 switch to another VT.\n"
         "\n"

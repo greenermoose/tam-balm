@@ -794,12 +794,56 @@ local function check_handoff()
     end
 end
 
+local function save_macros(word)
+    local folder = "/home/tam/.config/tamlinux"
+    run("mkdir -p " .. folder .. " && printf '%s\\n' 'version 1' " ..
+        "'action one' '  context editor' '  chord Meta+Alt+c' " ..
+        "'  text echo " .. word .. " >> /tmp/macro' 'end' " ..
+        "'action two' '  context editor' '  chord Meta+Alt+slash' " ..
+        "'  text <<END' 'echo a >> /tmp/lines' 'echo b >> /tmp/lines' " ..
+        "'END' 'end' > " .. folder .. "/new && chown -R tam:tam " ..
+        "/home/tam/.config && mv " .. folder .. "/new " .. folder ..
+        "/actions")
+end
+
+-- A macro's text waits at tam-clam's prompt until Enter, and arrives once.
+local function check_macros()
+    local function waits(what, name, file, expected)
+        run("rm -f " .. file)
+        monitor("sendkey " .. name .. " 10")
+        run("sleep 0.5")
+        local _, ran = run("test -e " .. file)
+        assert(ran ~= 0, what .. " ran before Enter")
+        monitor("sendkey ret 10")
+        wait_for(what, "test \"$(cat " .. file .. ")\" = \"$(printf '" ..
+            expected .. "')\"")
+        ok(what)
+    end
+    waits("Meta+Alt+C types its macro once", "meta_l-alt-c", "/tmp/macro",
+        "first")
+    waits("a macro of two lines waits for Enter", "meta_l-alt-slash",
+        "/tmp/lines", "a\\nb")
+    save_macros("second")
+    run("sleep 0.5")
+    waits("an edited macro works at once", "meta_l-alt-c", "/tmp/macro",
+        "second")
+    type_text("sh /share/secret.sh\n")
+    wait_for("the password prompt", "test -e /tmp/asking")
+    monitor("sendkey meta_l-alt-c 10")
+    run("sleep 0.5")
+    type_text("typed\n")
+    wait_for("the password", "test -s /tmp/secret")
+    assert(run("cat /tmp/secret") == "typed", "a macro went to a password")
+    ok("no macro goes to a password prompt")
+end
+
 local function check_all()
     read_until(machine.ser_out, "READY\r?\n")
     wait_for("the login shell", "pgrep -u tam -x bash")
     wait_for("the display driver", "test -e /dev/dri/card0")
     assert(not ours(screenshot("before")), "the console looks like ours")
 
+    save_macros("first")
     start_balm("tam-balm")
     ok("takes the display from the text console")
     local pid = run("pgrep -x tam-balm")
@@ -808,6 +852,7 @@ local function check_all()
     wait_for("the typed command", "test -s /tmp/typed")
     assert(run("cat /tmp/typed") == "Typed-OK", "wrong text was typed")
     ok("keys reach the program")
+    check_macros()
 
     run("sleep 1") -- the shell's prompt has settled
     local usage = "sed 's/.*) //' /proc/" .. pid ..
@@ -1110,6 +1155,11 @@ local function make_displays()
     write(DIR .. "/share/displays.sh", table.concat(lines, "\n") .. "\n")
 end
 
+local function make_password_program()
+    write(DIR .. "/share/secret.sh", "stty -echo\n: > /tmp/asking\n" ..
+        "read -r word\nstty echo\necho \"$word\" > /tmp/secret\n")
+end
+
 local function make_mouse_program()
     write(DIR .. "/share/mouse.sh", table.concat({ "stty raw -echo",
         "printf '\\033[?1002h\\033[?1006h'", "cat > /tmp/mouse",
@@ -1400,6 +1450,7 @@ kernel = capture("uname -r")
 build_image(kernel)
 if MACHINE == "one" then
     make_mouse_program()
+    make_password_program()
     boot(ONE, check_all)
 else
     make_displays()

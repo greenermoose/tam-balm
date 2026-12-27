@@ -15,6 +15,7 @@
 #include "tam-balm/gesture.h"
 #include "tam-balm/handoff.h"
 #include "tam-balm/keyboard.h"
+#include "tam-balm/macros.h"
 #include "tam-balm/seat.h"
 
 struct tb_app;
@@ -39,6 +40,7 @@ struct tb_app {
     struct tb_desk desk;
     struct tb_slot slots[TB_WS_TERMINALS];
     struct tb_keyboard keyboard;
+    struct tb_macros macros;
     struct tb_gesture gesture;
     struct tb_handoff handoff;
     struct tb_shot_job shot;

@@ -86,6 +86,59 @@ void tb_keyboard_paste(struct tb_app *a) {
     tb_app_flush(a, c);
 }
 
+#define NOT_LOADED "Macros not loaded: "
+
+void tb_keyboard_macros_changed(void *ctx) {
+    struct tb_app *a = ctx;
+    if (a->macros.error[0] != '\0') {
+        char text[TB_VIEW_NOTICE_MAX];
+        snprintf(text, sizeof(text), NOT_LOADED "%s", a->macros.error);
+        tb_desk_notice(&a->desk, text);
+    } else if (strncmp(a->desk.notice, NOT_LOADED,
+            sizeof(NOT_LOADED) - 1) == 0) {
+        tb_desk_notice(&a->desk, ""); /* put right */
+    } else {
+        return;
+    }
+    tb_app_request_draw(a);
+}
+
+/* Type the macro on this key, if there is one. Returns true when the key was
+ * used up. */
+static bool run_macro(struct tb_app *a, uint32_t code) {
+    const struct tam_action_entry *e =
+        tb_macros_find(&a->macros, &a->keyboard.kbd, code);
+    struct tb_console *c = tb_desk_focused(&a->desk);
+    if (e == NULL || c == NULL || c->closed ||
+        (e->kind != TAM_ACTION_TEXT && e->kind != TAM_ACTION_TEMPLATE)) {
+        return false;
+    }
+    const char *why = NULL;
+    if (e->kind == TAM_ACTION_TEMPLATE) {
+        why = "Macro not typed: tam-balm does not fill in templates";
+    } else {
+        switch (tb_console_insert(c, e->text, e->text_len)) {
+        case TB_INSERT_DONE:
+            break;
+        case TB_INSERT_PASSWORD:
+            why = "Macro not typed: the program is asking for a password";
+            break;
+        case TB_INSERT_WOULD_RUN:
+            why = "Macro not typed: here each of its lines would run";
+            break;
+        case TB_INSERT_FULL:
+            why = "Macro not typed: the program is not reading";
+            break;
+        }
+    }
+    if (why != NULL) {
+        tb_desk_notice(&a->desk, why);
+    }
+    tb_app_request_draw(a);
+    tb_app_flush(a, c);
+    return true;
+}
+
 void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
     /* What the action changes, the user is looking at. */
     struct tb_console *was[TB_WS_MAX_OUTPUTS];
@@ -208,6 +261,10 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
             tb_desk_ask(&a->desk, false);
             tb_app_request_draw(a);
         }
+        return;
+    }
+    if (run_macro(a, code)) {
+        k->ours[code / 8] |= bit;
         return;
     }
     if (code == TAM_VTE_KEY_CAPSLOCK || code == TAM_VTE_KEY_NUMLOCK) {

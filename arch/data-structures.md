@@ -17,6 +17,7 @@ tb_app                     the running program (app.h)
 |  `- tb_view [0..8]       one display's font, layout and what it has drawn
 |- tb_slot [9]             what the loop knows about each terminal
 |- tb_keyboard             held keys, modifiers and the repeating key
+|- tb_macros               the action files as last read without a mistake
 `- tb_gesture              the pointer, held buttons and marked text
 ```
 

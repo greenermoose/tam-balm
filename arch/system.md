@@ -128,7 +128,9 @@ flowchart TD
   on with `tools/login-on.sh`, a text console login runs `tam-balm` as a
   command; Bash is there when it ends.
 - **Files.** `~/.config/tam-balm/tam-balm.ini` and
-  `~/.config/tam-balm/displays` are read; `~/.local/state/tam-balm/mode` is
+  `~/.config/tam-balm/displays` are read;
+  `~/.config/tamlinux/actions`, which holds the text macros, is read and
+  watched; `~/.local/state/tam-balm/mode` is
   read and written.
 
 Planned for 0.3.0 ([P02](../plans/P02-handoff.md)):
