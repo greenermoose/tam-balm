@@ -3,10 +3,16 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-28, with W27
+Updated: 2026-12-28, with W28
 
 
 STATE
+
+  W28 on dev: subdued Large Tamlinux tree backdrop wallpaper in
+  src/view.c (dim green leaves, dim gold/brown trunk) on active console
+  unwritten cells (hidden on alt_screen) and below the note on empty
+  displays. make test and make sanitize pass. Installed in ~/.local/bin
+  for Fred's trial. (Uncommitted 0.4.5 login-recovery files preserved.)
 
   0.4.5 on dev (W27): console login hang recovery (tam-balm --login
   watchdog in src/login.c) and POSIX-compatible config/at-login.sh with

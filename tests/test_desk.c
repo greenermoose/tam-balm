@@ -171,11 +171,22 @@ int main(void) {
     CHECK(d.view[0].ask[0] == '\0' && d.view[2].ask[0] == '\0');
     static uint32_t pixels[480 * 300];
     tb_view_draw(&d.view[2], 0, pixels, 480 * sizeof(pixels[0]));
-    size_t ink = 0;
+    size_t ink = 0, leaf_px = 0, trunk_px = 0;
     for (size_t i = 0; i < 480 * 300; i++) {
-        ink += pixels[i] != pixels[0];
+        uint32_t px = pixels[i];
+        ink += px != pixels[0];
+        unsigned r = (px >> 16) & 0xffu;
+        unsigned g = (px >> 8) & 0xffu;
+        unsigned b = px & 0xffu;
+        if (i >= (size_t)d.view[2].status_h * 480 && px != pixels[0]) {
+            if (g > r + 10 && g > b + 10 && g < 128) {
+                leaf_px++;
+            } else if (r > g + 5 && g > b + 5 && r < 128) {
+                trunk_px++;
+            }
+        }
     }
-    CHECK(ink > 0 && !d.view[2].stale_all[0]);
+    CHECK(ink > 0 && leaf_px > 0 && trunk_px > 0 && !d.view[2].stale_all[0]);
     check_pointer(&d.view[2]);
     tb_desk_focus(&d, 1);
     CHECK(shows(&d) == 120 && opened == 6);

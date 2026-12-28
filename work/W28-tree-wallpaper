@@ -1,0 +1,46 @@
+W28 TREE BACKDROP WALLPAPER
+
+Date: 2026-12-28
+AI harness: agy 1.6.4
+AI model: gemini-neon-medium
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred: "Add a large Tamlinux tree (see ASCII art for source) to the
+  backdrop as wallpaper. Make the leaves green and the trunk tan (brown
+  or gold on text consoles). Wallpaper should show subdued text to make
+  it clear that this is wall paper and not active text. This wallpaper
+  should appear for text sessions (tam-balm) and graphical sessions
+  (tam-pane). Include the wallpaper in Tamlinux 0.9.3."
+
+  Fred: "put the tree wallpaper wherever makes the most sense. It could
+  be below the No terminal here message and can be below active rows.
+  Before a shell has written into a terminal or a console, the backdrop
+  is showing. On that backdrop is where I want the tree wallpaper to
+  appear. Not distracting, but there as a branding element for Tamlinux
+  so that screenshots show that Tamlinunx is being used."
+
+DONE
+
+  - Updated src/view.c to render the Large Tamlinux tree (6 rows x 8
+    cols from tamlinux/ASCII-ART) in subdued dim green (leaves) and dim
+    gold/brown (trunk) on both:
+      1. Active console unwritten backdrop cells (hidden on alt_screen,
+         occluded by written text, non-default backgrounds, inverse,
+         selection, and cursor).
+      2. Empty displays below the "No terminal here." note.
+  - Added leaf/trunk pixel checks to tests/test_desk.c and
+    tests/test_console.c while preserving incremental-vs-full redraw
+    parity and pointer restoration.
+  - Verified make test and make sanitize (ASan/UBSan) pass and installed
+    to ~/.local/bin for Fred's trial.
+  - Preserved uncommitted 0.4.5 login-recovery files in the working tree.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Ready for Fred's live trial and Tamlinux 0.9.3 inclusion.

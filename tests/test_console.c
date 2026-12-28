@@ -97,6 +97,25 @@ int main(void) {
     tb_view_draw(&v, 1, map[1], PITCH);
     CHECK(!tb_view_stale(&v, 1) && same_picture(map[0], map[1]));
     CHECK(guard_intact(map[0]));
+    /* Subdued Large Tamlinux tree appears on the active console's unwritten backdrop. */
+    size_t leaf_px = 0, trunk_px = 0;
+    for (int y = v.status_h; y < HEIGHT; y++) {
+        for (int x = 0; x < WIDTH; x++) {
+            uint32_t px = map[0][(size_t)y * (size_t)WIDTH + (size_t)x];
+            if (px == c.term.pal.bg) {
+                continue;
+            }
+            unsigned r = (px >> 16) & 0xffu;
+            unsigned g = (px >> 8) & 0xffu;
+            unsigned b = px & 0xffu;
+            if (g > r + 10 && g > b + 10 && g < 128) {
+                leaf_px++;
+            } else if (r > g + 5 && g > b + 5 && r < 128) {
+                trunk_px++;
+            }
+        }
+    }
+    CHECK(leaf_px > 0 && trunk_px > 0);
 
     /* Keys reach the program; Shift works; buffers catch up separately. */
     tam_vte_kbd_key(&kbd, TAM_VTE_KEY_LEFTSHIFT, true);
