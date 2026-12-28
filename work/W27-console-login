@@ -1,0 +1,43 @@
+W27 CONSOLE LOGIN RECOVERY AND DEFAULT HOOK (0.4.5)
+
+Date: 2026-12-28
+AI harness: Codex 0.180.0, Antigravity (agy) 1.6.4
+AI model: gpt-6.2-sol, gemini-neon-medium
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "For Tamlinux 0.9.3, when you login from a console you should get
+  tam-balm running tam-clam, not bash or whatever other shell the rootstock
+  provides. I want users to go straight into a productive TUI environment
+  without having to type tam-balm."
+  Fred approved the plan: "Plan accepted. Proceed."
+  Fred: "One of my codex sessions was working on automatically launching
+  tam-balm at a console login. Review its session logs, take over its work
+  claims, and complete the project."
+
+DONE
+
+  - Added src/login.c and include/tam-balm/login.h: tam-balm --login runs
+    the console under a separate monitor process with a 2s event-loop
+    heartbeat and a 12s hang timeout (30s startup). A stopped or hung
+    console is killed and returns to the login shell without SysRq or SSH.
+  - Updated config/at-login.sh to work across POSIX login shells, check
+    both tam-balm and tam-clam, honor ~/.config/tam-balm/no-autostart,
+    avoid launching twice alongside a legacy opt-in, display recovery
+    instructions, and launch tam-balm --login.
+  - Updated tests/command.sh and tests/vm.lua (including SIGSTOP hang
+    recovery without SysRq/SSH and an optional Grow profile login check).
+  - Verified make test, make sanitize, and TAM_MAKE_WATCH=0 make test-vm.
+
+FAILED
+
+  - The initial VM run hit the 280s QEMU timeout in tests/vm.lua after
+    adding the 12s hang-recovery check; bumped the VM timeout to 420s
+    (450s in Makefile) and moved expect_bash before check_default_login.
+
+HANDOFF
+
+  - Wire /etc/profile.d/tamlinux.sh in tam-bud (Grow) to source
+    at-login.sh once tam-bud's active claim clears, then run multi-rootstock
+    VM verification and Fred's laptop trials (0.5.0).

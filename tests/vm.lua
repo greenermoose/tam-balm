@@ -15,6 +15,7 @@ local MACHINE = arg[2]
 assert(MACHINE == "one" or MACHINE == "three",
     "usage: lua tests/vm.lua PROGRAM one|three")
 local DIR = "build/vm-" .. MACHINE
+local GROW_PROFILE = os.getenv("TAM_BALM_TEST_GROW_PROFILE")
 local WIDTH, HEIGHT = 1280, 720
 local BACKGROUND = "\x1a\x1b\x26" -- the terminal's background color
 local MEMORY_LIMIT_KB = 37478     -- half of tam-pane plus one tam-last
@@ -127,6 +128,12 @@ local function build_image(kernel)
     sh("cp " .. BIN .. " " .. DIR .. "/share/tam-balm")
     sh("cp config/at-login.sh tools/login-on.sh tools/login-off.sh " .. DIR ..
         "/share/")
+    if GROW_PROFILE then
+        local profile = read(GROW_PROFILE)
+            :gsub("/usr/lib/tamlinux/current/share/tam%-balm", "/share")
+            :gsub("/usr/lib/tamlinux/current/bin/tam%-balm", "/share/tam-balm")
+        write(DIR .. "/share/grow-profile", "export PATH=/share:$PATH\n" .. profile)
+    end
     sh("cc -O1 -static -o " .. DIR .. "/share/ask-balm tests/vm/ask.c")
     write(DIR .. "/share/tam-desktop", table.concat({
         "#!/bin/sh",
@@ -242,7 +249,7 @@ local function start(kernel, displays)
     machine = {}
     sh("cd " .. DIR .. " && rm -f mon.in mon.out ser.in ser.out && " ..
         "mkfifo mon.in mon.out ser.in ser.out")
-    sh(table.concat({ "timeout 280 qemu-system-x86_64 -enable-kvm -cpu host",
+    sh(table.concat({ "timeout 420 qemu-system-x86_64 -enable-kvm -cpu host",
         -- Without VMware's mouse port the mouse is one with a wheel.
         "-machine pc,vmport=off",
         "-m 1024 -smp 2 -nodefaults -no-reboot -display none -nic none",
@@ -297,10 +304,11 @@ local function run(command)
     return output, tonumber(status)
 end
 
-local function wait_for(what, command)
+local function wait_for(what, command, attempts)
+    local limit = attempts or 100
     local _, status = run("n=0; until " .. command ..
-        " >/dev/null 2>&1; do n=$((n+1)); [ $n -lt 100 ] || break; " ..
-        "sleep 0.1; done; [ $n -lt 100 ]")
+        " >/dev/null 2>&1; do n=$((n+1)); [ $n -lt " .. limit .. " ] || break; " ..
+        "sleep 0.1; done; [ $n -lt " .. limit .. " ]")
     if status ~= 0 then
         monitor("screendump " .. DIR .. "/failed.ppm")
         error("waited too long for " .. what .. "\n" ..
@@ -398,10 +406,10 @@ end
 
 -- Log out of tty1 and in again, and wait for the new login's Bash.
 local function log_in_again(what)
-    local shell = run("pgrep -t tty1 -u tam -x bash")
+    local shell = run("pgrep -o -t tty1 -u tam -x bash")
     assert(shell:match("^%d+$"), "not one login shell: " .. shell)
     type_text("exit\n")
-    wait_for(what, "p=$(pgrep -t tty1 -u tam -x bash) && " ..
+    wait_for(what, "p=$(pgrep -o -t tty1 -u tam -x bash) && " ..
         "[ $p != " .. shell .. " ]")
 end
 
@@ -413,6 +421,28 @@ local function expect_bash(what)
     type_text("touch /tmp/back\n")
     wait_for(what .. ": Bash to answer", "test -e /tmp/back")
     ok(what)
+end
+
+local function check_default_login()
+    run("cp /share/grow-profile /etc/profile")
+    log_in_again("an ordinary console login with the Grow profile")
+    wait_for("the default tam-clam", "pgrep -x tam-clam")
+    wait_for_picture("the default tam-balm", "default-login", ours)
+    run("rm -f /tmp/default-prompt")
+    type_text("touch /tmp/default-prompt\n")
+    wait_for("tam-clam to answer", "test -e /tmp/default-prompt")
+    monitor("sendkey meta_l-q")
+    expect_text_console("closing the default console returns to the login shell")
+
+    local config = "/home/tam/.config/tam-balm"
+    local _, st = run("mkdir -p " .. config ..
+        " && touch " .. config .. "/no-autostart && chown -R tam:tam /home/tam/.config")
+    assert(st == 0, "failed to create no-autostart")
+    log_in_again("a login after opting out")
+    expect_bash("an opted-out console login stays in Bash")
+    run("rm " .. config .. "/no-autostart /etc/profile")
+    log_in_again("a login after removing the default profile")
+    expect_bash("without the Grow profile console login stays in Bash")
 end
 
 -- However tam-balm fails at login, there is a Bash that answers.
@@ -432,6 +462,7 @@ local function check_failures(home)
 
     run("mkdir -p /tmp/broken && printf '#!/bin/sh\\nexit 1\\n' " ..
         ">/tmp/broken/tam-balm && chmod 755 /tmp/broken/tam-balm")
+    run("ln -s /share/tam-clam /tmp/broken/tam-clam")
     path("/tmp/broken:/usr/bin")
     log_in_again("a login with a tam-balm that fails")
     wait_for("the mark", "test -e " .. mark)
@@ -460,10 +491,11 @@ local function check_failures(home)
     type_text("touch /tmp/second\n")
     wait_for("Bash on VT 3 to answer", "test -e /tmp/second")
     ok("tam-balm stopped and left: Bash on another VT, with the reason")
-    run("kill -KILL " .. pid)
     type_text("exit\n")
     run("chvt 1")
-    expect_text_console("and the first login is Bash again")
+    wait_for("the monitor to stop the hung console", "! pgrep -x tam-balm", 350)
+    expect_text_console("the stopped console returns to Bash without SysRq or SSH")
+    wait_for("the reason on VT 1", "grep -q 'console stopped responding' /dev/vcs1")
     run("rm " .. mark)
 end
 
@@ -1129,6 +1161,9 @@ local function check_all()
     check_pkexec()
     check_handoff()
     check_login()
+    if GROW_PROFILE then
+        check_default_login()
+    end
 end
 
 -- Three displays --------------------------------------------------------

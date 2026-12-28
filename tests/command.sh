@@ -20,10 +20,12 @@ stub=$tmp/bin
 mkdir "$stub" "$tmp/none"
 printf '#!/bin/sh\necho "$FAKE_TTY"\n' >"$stub/tty"
 printf '#!/bin/sh\necho "$FAKE_UID"\n' >"$stub/id"
-printf '#!/bin/sh\necho started\nexit ${FAKE_STATUS-0}\n' >"$stub/tam-balm"
+printf '#!/bin/sh\n[ "$1" = --login ] || exit 2\necho "started"\nexit ${FAKE_STATUS-0}\n' >"$stub/tam-balm"
+printf '#!/bin/sh\nexit 0\n' >"$stub/tam-clam"
 chmod 755 "$stub"/*
 cp "$stub/tty" "$stub/id" "$tmp/none/"
 ln -s "$(command -v rm)" "$stub/rm"
+ln -s "$(command -v grep)" "$stub/grep"
 run=$tmp/run
 mark=$run/tam-balm.login
 mkdir "$run"
@@ -38,10 +40,17 @@ login() {
     shift 2
     $detach env -i HOME="$tmp" PATH="$path" FAKE_TTY=/dev/tty1 FAKE_UID=1000 \
         XDG_RUNTIME_DIR="$run" "$@" "$bash" --norc --noprofile $flags -c \
-        '. config/at-login.sh; echo "after $? $(type -t tam_balm_at_login)"' \
+        '[ -z "${FAKE_LOGIN-}" ] || BASH_ARGV0=-bash
+        . config/at-login.sh
+        if [ -n "${FAKE_TWICE-}" ]; then
+            unset TAM_BALM_DEFAULT_LOGIN
+            . config/at-login.sh
+        fi
+        echo "after $? $(type -t tam_balm_at_login)"' \
         </dev/null 2>/dev/null
 }
-[ "$(login -il "$stub" | tr '\n' ,)" = "started,after 0 ," ] ||
+out=$(login -il "$stub" | tail -2 | tr '\n' ,)
+[ "$out" = "started,after 0 ," ] ||
     fail "did not start at login, or left something behind"
 quiet() {
     what=$1
@@ -59,23 +68,44 @@ quiet "under X" -il "$stub" DISPLAY=:0
 quiet "on a pseudo-terminal" -il "$stub" FAKE_TTY=/dev/pts/0
 quiet "on a serial line" -il "$stub" FAKE_TTY=/dev/ttyS0
 quiet "on /dev/tty" -il "$stub" FAKE_TTY=/dev/tty
-quiet "when not installed" -il "$tmp/none"
+quiet "in a nested Bash -l under the Grow profile" -il "$stub" \
+    TAM_BALM_DEFAULT_LOGIN="$stub/tam-balm"
+out=$(login -il "$stub" FAKE_LOGIN=1 FAKE_TWICE=1 \
+    TAM_BALM_DEFAULT_LOGIN="$stub/tam-balm")
+[ "$(printf '%s\n' "$out" | grep -c '^started$')" = 1 ] || fail "Grow and opt-in hook: $out"
+mkdir -p "$tmp/.local/share/tam-balm"
+printf '%s\n' '# Read by Bash at login, through the line tools/login-on.sh adds.' \
+    >"$tmp/.local/share/tam-balm/at-login.sh"
+printf '%s\n' 'if [ -r "$HOME/.local/share/tam-balm/at-login.sh" ]; then . "$HOME/.local/share/tam-balm/at-login.sh"; fi  # tam-balm: start at login' \
+    >"$tmp/.bash_profile"
+quiet "before a legacy opt-in" -il "$stub" FAKE_LOGIN=1 \
+    TAM_BALM_DEFAULT_LOGIN="$stub/tam-balm"
+rm "$tmp/.bash_profile" "$tmp/.local/share/tam-balm/at-login.sh"
+out=$(login -il "$tmp/none")
+case $out in *"not installed"*"after 0 ") ;; *) fail "missing tam-balm: $out" ;; esac
+cp "$stub/tam-balm" "$tmp/none/"
+out=$(login -il "$tmp/none")
+case $out in *"tam-clam is unavailable"*"after 0 ") ;; *) fail "missing tam-clam: $out" ;; esac
+mkdir -p "$tmp/.config/tam-balm"
+touch "$tmp/.config/tam-balm/no-autostart"
+quiet "with user opt-out" -il "$stub"
+rm "$tmp/.config/tam-balm/no-autostart"
 [ ! -e "$mark" ] || fail "left a mark without starting"
 # A clean end leaves no mark; any other keeps Bash from then on.
 for status in 1 127 137; do
     rm -f "$mark"
-    [ "$(login -il "$stub" FAKE_STATUS=$status | tr '\n' ,)" = \
+    [ "$(login -il "$stub" FAKE_STATUS=$status | tail -2 | tr '\n' ,)" = \
         "started,after 0 ," ] || fail "status $status: no start, or no Bash"
     [ -e "$mark" ] || fail "status $status: no mark"
     out=$(login -il "$stub")
     echo "$out" | grep -qx started && fail "started after status $status"
     case $out in
-        *"did not end cleanly"*"  tam-balm"*"rm $mark"*"after 0 ") ;;
+        *"did not end cleanly"*"  tam-balm --login"*"remove $mark"*"after 0 ") ;;
         *) fail "status $status: no reason given: $out" ;;
     esac
 done
 rm "$mark"
-[ "$(login -il "$stub" | tr '\n' ,)" = "started,after 0 ," ] &&
+[ "$(login -il "$stub" | tail -2 | tr '\n' ,)" = "started,after 0 ," ] &&
     [ ! -e "$mark" ] || fail "a clean end left a mark"
 # No place for the mark: stay in Bash and say why.
 for dir in "" "$tmp/nowhere"; do

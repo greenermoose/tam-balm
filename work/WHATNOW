@@ -3,11 +3,17 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W26
+Updated: 2026-12-28, with W27
 
 
 STATE
 
+  0.4.5 on dev (W27): console login hang recovery (tam-balm --login
+  watchdog in src/login.c) and POSIX-compatible config/at-login.sh with
+  tam-clam check, no-autostart opt-out, legacy opt-in coexistence, and
+  on-screen recovery instructions. make test, make sanitize, and
+  TAM_MAKE_WATCH=0 make test-vm pass (including SIGSTOP recovery without
+  SysRq or SSH).
   0.4.4 on dev (W26): text macros, from the files tam-pane reads
   (plans/P05-macros.md). Checked in the VM and installed on bosgame in
   ~/.local, ahead of the Tamlinux copy (0.4.0); make uninstall goes back.
@@ -38,9 +44,11 @@ STATE
 
 NEXT
 
-  1. 0.5.0 in plans/P04-machines.md: Fred's trial on slowhp and
+  1. Wire Grow's /etc/profile.d/tamlinux.sh in tam-bud to source
+     at-login.sh with TAM_BALM_DEFAULT_LOGIN, and verify fresh installs
+     and upgrades across Alpine, Arch, Gentoo and Void VMs.
+  2. 0.5.0 in plans/P04-machines.md: Fred's trial on slowhp and
      toughbook.
-  2. 0.4.3 in plans/P04-machines.md (Grow recipe): only on Fred's word.
 
 WAITING FOR FRED
 

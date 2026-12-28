@@ -3,13 +3,14 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.4` (branch `dev`)
+- **Current version:** `0.4.5` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
   build/tests, OpenRC + elogind VM, prompt refusal without udevd) landed
   early (0.2.8). PH03, start at login, is done (0.4.0). Text macros (PH05)
-  are built (0.4.4) and wait for Fred's trial.
+  are built (0.4.4) and wait for Fred's trial. Login hang recovery is in
+  0.4.5 for the Tamlinux 0.9.3 default.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,

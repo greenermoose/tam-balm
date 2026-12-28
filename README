@@ -17,6 +17,8 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.5 adds recovery when tam-balm stops responding at login.
+
   Version 0.4.4:
 
   - Takes the displays, keyboard and VT through the login session
@@ -114,21 +116,27 @@ USING IT
 
   Ctrl+Alt+F1 to F12 switch to another VT.
 
-  To have it start when you log in on a text console, after make install:
+  Tamlinux 0.9.3 is scheduled to start tam-balm with tam-clam when you
+  sign in on a text console. To use the login shell by default, create
+  an empty file named no-autostart in ~/.config/tam-balm/ (or under your
+  XDG_CONFIG_HOME). Remove it to restore automatic startup.
+
+  For a standalone install, you can turn it on from Bash:
 
     sh tools/login-on.sh      add one line to ~/.bash_profile
     sh tools/login-off.sh     take that line out again
 
-  Bash stays your login shell, and is there when tam-balm ends. It does
-  not start for root, over ssh or inside a desktop. login-on.sh first
+  Your login shell is there when tam-balm ends. Automatic startup applies
+  to ordinary local text-console logins. login-on.sh first
   copies ~/.bash_profile to ~/.bash_profile.before-tam-balm. If you gave
   make install a PREFIX, give login-on.sh the same one.
 
-  If tam-balm does not end cleanly, your next login stays in Bash and says
-  so. It stays that way until you remove the file it names, log out
-  everywhere or reboot. The same happens when you log in on a second VT
-  while tam-balm runs. A tam-balm that hangs keeps the keyboard, so
-  Ctrl+Alt+F3 does nothing: use Alt+SysRq+R first, or log in over ssh.
+  When the login instance stops responding, its monitor ends it and the
+  console returns to your login shell. The next login also uses that shell
+  after an unclean exit, until you remove the marker it names, log out
+  everywhere or reboot. The marker also keeps a second login from starting
+  tam-balm while the first one owns the console. Use tam-balm --login for a
+  manually launched session with hang recovery.
 
   A text console is not told where the displays stand. List their names,
   left to right, one per line, in ~/.config/tam-balm/displays. Displays not

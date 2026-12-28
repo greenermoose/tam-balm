@@ -13,6 +13,7 @@
 #include "tam-balm/app.h"
 #include "tam-balm/config.h"
 #include "tam-balm/handoff.h"
+#include "tam-balm/login.h"
 #include "tam-balm/mode.h"
 
 #if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 37
@@ -25,6 +26,7 @@ struct options {
     const char *layout;
     double size;
     char *const *argv;
+    bool login;
 };
 
 static void on_signal(int signo, void *data) {
@@ -141,6 +143,7 @@ static void usage(FILE *out) {
         "  -f, --font FILE     TrueType font\n"
         "  -s, --size POINTS   text size (default 10)\n"
         "  -l, --layout NAME   keyboard layout (default us)\n"
+        "      --login         start tam-clam with automatic hang recovery\n"
         "  -e PROGRAM [ARG]... run this instead of tam-clam\n"
         "  -V, --version       print the version\n"
         "  -h, --help          show this help\n"
@@ -215,6 +218,8 @@ static void parse_options(int argc, char **argv, struct options *opt) {
                 fprintf(stderr, "tam-balm: the size must be from 4 to 72\n");
                 exit(2);
             }
+        } else if (strcmp(arg, "--login") == 0) {
+            opt->login = true;
         } else if (strcmp(arg, "-e") == 0) {
             (void)option_value(argc, argv, &i);
             opt->argv = &argv[i];
@@ -233,20 +238,17 @@ static bool on_text_console(void) {
         tty[8] != '\0' && tty[8 + strspn(tty + 8, "0123456789")] == '\0';
 }
 
-int main(int argc, char **argv) {
-    struct options opt = {.size = 10};
-    parse_options(argc, argv, &opt);
-    if (!on_text_console()) {
-        fputs("tam-balm: start this from a text console (Ctrl+Alt+F3, then "
-            "log in), not from a terminal window\n", stderr);
-        return 1;
-    }
-
+static int run_console(int heartbeat, void *data) {
+    struct options opt = *(struct options *)data;
     char *shell[2] = {NULL, NULL};
     if (opt.argv == NULL && (shell[0] = find_command("tam-clam")) != NULL) {
         opt.argv = shell;
         /* So programs that start a shell start this one. */
         setenv("SHELL", shell[0], 1);
+    }
+    if (opt.login && shell[0] == NULL) {
+        fputs("tam-balm: tam-clam is unavailable. Staying at your login shell.\n", stderr);
+        return 1;
     }
 
     static struct tb_app app;
@@ -280,6 +282,10 @@ int main(int argc, char **argv) {
 
     app.loop = tam_loop_new();
     bool ok = app.loop != NULL;
+    if (ok && heartbeat >= 0 && tb_login_watch(app.loop, &heartbeat) < 0) {
+        snprintf(err, sizeof(err), "cannot monitor the event loop: %s", strerror(errno));
+        ok = false;
+    }
     for (size_t i = 0; ok && i < sizeof(signals) / sizeof(signals[0]); i++) {
         ok = tam_loop_add_signal(app.loop, signals[i], on_signal, &app) == 0;
     }
@@ -298,6 +304,7 @@ int main(int argc, char **argv) {
     sigprocmask(SIG_SETMASK, &before, NULL);
     if (!ok) {
         fprintf(stderr, "tam-balm: %s\n", err);
+        free(shell[0]);
         return 1;
     }
     if (app.exit_status == 126 || app.exit_status == 127) {
@@ -305,5 +312,21 @@ int main(int argc, char **argv) {
         fprintf(stderr, "tam-balm: %s could not be started\n",
             opt.argv != NULL ? opt.argv[0] : "the shell");
     }
+    free(shell[0]);
     return app.exit_status;
+}
+
+int main(int argc, char **argv) {
+    struct options opt = {.size = 10};
+    parse_options(argc, argv, &opt);
+    if (opt.login && opt.argv != NULL) {
+        fputs("tam-balm: --login starts tam-clam and cannot be used with -e\n", stderr);
+        return 2;
+    }
+    if (!on_text_console()) {
+        fputs("tam-balm: start this from a text console (Ctrl+Alt+F3, then "
+            "log in), not from a terminal window\n", stderr);
+        return 1;
+    }
+    return opt.login ? tb_login_run(run_console, &opt) : run_console(-1, &opt);
 }
