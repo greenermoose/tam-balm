@@ -14,6 +14,12 @@
 #define ARROW_W 12
 #define ARROW_H 19
 
+/* The right end of the status line: the name and version, a space, and the
+ * X in three columns, as wide a target as a workspace's number. */
+#define TITLE "tam-balm v" TB_VERSION
+#define TITLE_COLS ((int)sizeof(TITLE) - 1)
+#define CLOSE_COLS 3
+
 /* Large Tamlinux tree (tamarack) from tamlinux/ASCII-ART (6 rows x 8 cols):
  *
  *    /\
@@ -328,9 +334,51 @@ static void say(struct tam_vte_term *t, const char *format, ...) {
     }
 }
 
+/* How many columns the workspaces, the mode and the scroll distance take. */
+static int status_left(const struct tb_view *v) {
+    int n = 3 * (int)v->workspaces;
+    if (v->mode != NULL) {
+        n += 2 + (int)strlen(v->mode);
+    }
+    const struct tam_vte_term *shown =
+        v->console != NULL ? &v->console->term : NULL;
+    if (shown != NULL && !shown->alt_screen && shown->view_offset > 0) {
+        n += snprintf(NULL, 0, "  %d %s back", shown->view_offset,
+            shown->view_offset == 1 ? "line" : "lines");
+    }
+    return n;
+}
+
+/* The first column of the X; -1 on an empty display, which has nothing to
+ * close, or one too narrow for it. */
+static int close_col(const struct tb_view *v) {
+    int col = (v->width - 2 * v->pad) / v->font.cell_w - CLOSE_COLS;
+    return v->console != NULL && col >= status_left(v) ? col : -1;
+}
+
+bool tb_view_on_close(const struct tb_view *v, int x, int y) {
+    int col = status_col(v, x, y), first = close_col(v);
+    return first >= 0 && col >= first && col < first + CLOSE_COLS;
+}
+
+/* The name and version before the X's place, left out where they would
+ * crowd the rest, and the X, lighter under the pointer. */
+static void draw_right(struct tb_view *v, struct tam_vte_term *t, int cols) {
+    int title = cols - CLOSE_COLS - 1 - TITLE_COLS;
+    if (title >= status_left(v) + 2) {
+        say(t, "\033[1;%dH%s", title + 1, TITLE);
+    }
+    int col = close_col(v);
+    if (col >= 0) {
+        say(t, "\033[1;%dH%s X \033[39;100m", col + 1,
+            tb_view_on_close(v, v->ptr_x, v->ptr_y)
+                ? "\033[97;48;5;243m" : "");
+    }
+}
+
 /* The workspaces, the one shown standing out and the one under the pointer
- * lighter, the mode, lighter too under the pointer, and how far back a scrolled screen is; or the
- * question. */
+ * lighter, the mode, lighter too under the pointer, and how far back a scrolled screen is, with
+ * the version and the X at the right; or the question. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     struct tam_vte_term t;
@@ -365,6 +413,7 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
             say(&t, "  %d %s back", shown->view_offset,
                 shown->view_offset == 1 ? "line" : "lines");
         }
+        draw_right(v, &t, cols);
     }
     tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad, 0,
         false, NULL, NULL);

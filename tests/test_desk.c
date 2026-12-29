@@ -120,6 +120,49 @@ static void check_hover(struct tb_view *v) {
     CHECK(memcmp(plain, over, sizeof(plain)) == 0);
 }
 
+/* The X at the right of the status line: three columns, only over a
+ * terminal, lighter under the pointer, and kept when the name no longer
+ * fits. */
+static void check_close(struct tb_view *v) {
+    static uint32_t plain[640 * 400], over[640 * 400];
+    size_t pitch = (size_t)v->width * sizeof(plain[0]);
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    int left = v->pad + (cols - 3) * v->font.cell_w;
+    int end = v->pad + cols * v->font.cell_w, y = v->status_h / 2;
+    CHECK(tb_view_on_close(v, left, y) && tb_view_on_close(v, end - 1, y));
+    CHECK(!tb_view_on_close(v, left - 1, y) && !tb_view_on_close(v, end, y));
+    CHECK(!tb_view_on_close(v, left, v->status_h));
+
+    v->stale_all[0] = true;
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, plain, pitch);
+    memcpy(over, plain, (size_t)v->height * pitch);
+    tb_view_pointer(v, left + 2 * v->font.cell_w, y);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(over[left] != plain[left]);
+    tb_view_pointer(v, -1, -1);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(memcmp(plain, over, (size_t)v->height * pitch) == 0);
+
+    tb_view_ask(v, "?");
+    CHECK(!tb_view_on_close(v, left, y));
+    tb_view_ask(v, "");
+
+    /* Room for the X and not the name. */
+    int width = v->width;
+    int narrow = 3 * (int)v->workspaces + 2 + (int)strlen(v->mode) + 3;
+    v->width = 2 * v->pad + narrow * v->font.cell_w;
+    CHECK(tb_view_on_close(v, v->pad + (narrow - 1) * v->font.cell_w, y));
+    v->width -= v->font.cell_w; /* nor for the X */
+    CHECK(!tb_view_on_close(v, v->pad + (narrow - 2) * v->font.cell_w, y));
+    v->width = width;
+
+    struct tb_console *c = v->console;
+    tb_view_attach(v, NULL);
+    CHECK(!tb_view_on_close(v, left, y));
+    tb_view_attach(v, c);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -196,6 +239,7 @@ int main(void) {
     CHECK(shows(&d) == 123 && opened == 7);
     check_pointer(&d.view[2]); /* over a terminal too */
     check_hover(&d.view[2]);
+    check_close(&d.view[2]);
     tb_desk_focus_on(&d, 0);
     CHECK(tb_desk_focused(&d) == &d.term[0] && d.view[0].focused);
     tb_desk_focus_on(&d, 9);

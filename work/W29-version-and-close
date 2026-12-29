@@ -1,0 +1,33 @@
+W29 VERSION AND CLOSE X
+
+Date: 2026-12-29
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred: "Display tam-balm and the version number in the top right of
+  tam-balm windows so you know what version of tam-balm you're running,
+  e.g tam-balm v0.4.5. To the right of that, display an X that you can
+  click to close that tam-balm window."
+
+  Fred: "Start the plan"
+
+DONE
+
+  - src/view.c draws the name, version and X; tb_view_on_close() is the
+    hit test. A click on the X runs the Meta+Q action.
+  - The Makefile rebuilds view.o when VERSION changes.
+  - Tests for position, hover, question, narrow and empty displays, and
+    the click. make test, make sanitize and make test-vm pass; the top
+    right was checked in a virtual machine screenshot.
+
+FAILED
+
+  - The first click test ran after the mode click, with both displays
+    mirroring one terminal. It now returns to Set mode first.
+
+HANDOFF
+
+  - Fred's trial. If stray clicks close work, make the X ask first.

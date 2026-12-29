@@ -277,7 +277,8 @@ static void release(struct tb_app *a) {
 }
 
 /* A left click gives the keyboard to the display under the pointer, and
- * there chooses a workspace or changes the mode on the status line, goes to
+ * there chooses a workspace, changes the mode or closes the terminal on the
+ * status line, goes to
  * the program that asks for the mouse, or starts marking text. A right click goes to such a program or pastes. The
  * middle button only goes to one: many mice make it hard to press, so
  * nothing of ours depends on it. */
@@ -335,6 +336,11 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
         }
         if (tb_view_on_mode(v, x, y)) {
             tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_MODE});
+            return;
+        }
+        /* The click has moved the keyboard here, so this is Meta+Q. */
+        if (tb_view_on_close(v, x, y)) {
+            tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_CLOSE});
             return;
         }
     }

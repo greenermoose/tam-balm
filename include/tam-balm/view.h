@@ -85,6 +85,9 @@ unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y);
 /* Is pixel x, y of the display on the mode's name in the status line? The
  * name under the pointer stands out. */
 bool tb_view_on_mode(const struct tb_view *v, int x, int y);
+/* Is pixel x, y of the display on the X at the right of the status line,
+ * which closes the terminal shown there? It stands out under the pointer. */
+bool tb_view_on_close(const struct tb_view *v, int x, int y);
 /* Bring buffer index up to date. map holds height rows of pitch bytes. */
 void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch);
 

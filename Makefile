@@ -80,7 +80,7 @@ $(B)/%.o: src/%.c Makefile
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 # These report the version, so rebuild them when VERSION changes.
-$(B)/main.o $(B)/console.o: VERSION
+$(B)/main.o $(B)/console.o $(B)/view.o: VERSION
 
 $(B)/tests/test_%: tests/test_%.c $(CORE_OBJS) $(LIBTAMS) tests/check.h
 	@mkdir -p $(@D)

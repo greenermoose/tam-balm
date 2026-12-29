@@ -3,10 +3,15 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-28, with W28
+Updated: 2026-12-29, with W29
 
 
 STATE
+
+  W29 on dev, 0.4.6: "tam-balm v0.4.6" and an X at the right of the
+  status line; a click on the X closes that terminal, as Meta+Q does.
+  make test, make sanitize and make test-vm pass. Installed in
+  ~/.local/bin for Fred's trial, with 0.4.5 kept as tam-balm-0.4.5.
 
   W28 on dev: subdued Large Tamlinux tree backdrop wallpaper in
   src/view.c (dim green leaves, dim gold/brown trunk) on active console
@@ -59,6 +64,7 @@ NEXT
 WAITING FOR FRED
 
   Quit tam-balm, start it again, and try Meta+Alt+C and Meta+Alt+2.
+  Then look at the top right of the status line and click the X.
 
 
 WATCH OUT
