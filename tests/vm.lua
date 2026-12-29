@@ -1242,6 +1242,26 @@ local function check_three()
     end
     ok("Meta+period goes round three terminals")
 
+    local function focused_tty()
+        run("rm -f /tmp/tty")
+        type_text("tty > /tmp/tty\n")
+        wait_for("the terminal's name", "test -s /tmp/tty")
+        return ttys[run("cat /tmp/tty")]
+    end
+    key("meta_l-right")
+    assert(focused_tty() == 2, "Meta+Right did not move to display 2")
+    key("meta_l-right")
+    assert(focused_tty() == 3, "Meta+Right did not move to display 3")
+    key("meta_l-right")
+    assert(focused_tty() == 1, "Meta+Right did not wrap to display 1")
+    key("meta_l-left")
+    assert(focused_tty() == 3, "Meta+Left did not wrap to display 3")
+    key("meta_l-left")
+    assert(focused_tty() == 2, "Meta+Left did not move to display 2")
+    key("meta_l-left")
+    assert(focused_tty() == 1, "Meta+Left did not return to display 1")
+    ok("Meta+Left and Meta+Right move and wrap across three displays")
+
     local function click(dx, only_move)
         for _ = 1, 30 do
             monitor("mouse_move " .. dx .. " 0")

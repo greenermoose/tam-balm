@@ -1,0 +1,45 @@
+W34 META+LEFT AND META+RIGHT DISPLAY FOCUS SWITCHING
+
+Date: 2026-12-29
+AI harness: agy 1.6.5
+AI model: gemini-neon-medium
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred:
+
+    "/plan In tam-balm, understand Meta + Left or Meta + Right as ways to
+    change focus to left or right window, respectively. This should work
+    across displays, so you can easily change focus from one display to
+    another. Ask if you have questions."
+    (Chose wrap-around at the left/right edges, matching Meta+, and Meta+.)
+    "Commit your changes."
+
+DONE
+
+  - Bound Meta+Left to TB_ACTION_FOCUS_PREV and Meta+Right to
+    TB_ACTION_FOCUS_NEXT in src/keys.c, alongside Meta+, and Meta+.,
+    moving keyboard focus left or right across displays with wrap-around,
+    waking blanked displays, consuming the chord on a single display, and
+    leaving other arrow modifier combinations untouched.
+  - Updated --help in src/main.c, keys/keybindings.md, README, ROADMAP.md,
+    and bumped VERSION to 0.4.11.
+  - Added unit tests in tests/test_keys.c and a three-display QEMU check
+    in tests/vm.lua. make test and make sanitize pass; the new three-
+    display VM check passes. Installed to ~/.local/bin.
+
+TRANSCRIPT
+
+  Retained privately by the author.
+
+FAILED
+
+  - Two unrelated pre-existing checks in make test-vm (vm three idle check
+    and vm one handoff picture comparison) failed when the 0.4.10 status-
+    line clock ticked across the :00 minute rollover during the run.
+
+HANDOFF
+
+  - Fred's trial on a multi-display text console: verify Meta+Left and
+    Meta+Right focus movement and wrap-around across displays.

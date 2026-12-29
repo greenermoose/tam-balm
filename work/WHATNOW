@@ -3,10 +3,14 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W33
+Updated: 2026-12-29, with W34
 
 
 STATE
+
+  W34 on dev, 0.4.11: Meta+Left and Meta+Right move keyboard focus
+  between displays (left/right with wrap-around), alongside Meta+comma
+  and Meta+period.
 
   W33 on dev, 0.4.10: centered date and time on the status line
   (default Tue 29 Dec 13:02), Sunday-first current-month calendar popup

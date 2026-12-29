@@ -17,6 +17,10 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.11 adds Meta+Left and Meta+Right to move the keyboard focus
+  between displays, left or right with wrap-around, alongside Meta+comma
+  and Meta+period.
+
   Version 0.4.10 shows the current date and time centered on the status
   line (defaulting to Tue 29 Dec 13:02). Pointing at it shows a
   Sunday-first current-month calendar with today highlighted, and right
@@ -46,7 +50,8 @@ WHAT IT DOES
   - Follows displays plugged in and out while it runs. No terminal is
     closed by unplugging one.
   - Meta+1 to 9 show a workspace (one terminal per display), Meta+Tab goes
-    back, Meta+comma and Meta+period move the keyboard between displays.
+    back, Meta+Left, Meta+Right, Meta+comma and Meta+period move the
+    keyboard between displays.
   - A status line on each display shows the workspaces and, with more than
     one display, the mode. The
     workspace number under the pointer is highlighted, and a left click
