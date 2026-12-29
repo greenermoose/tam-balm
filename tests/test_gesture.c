@@ -362,7 +362,7 @@ static void check_close_click(void) {
     const struct tb_view *v = &app.desk.view[LARGE];
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     /* The mode click left both showing one terminal. */
-    tb_ws_set_mode(&app.desk.ws, TB_WS_SET);
+    tb_ws_set_mode(&app.desk.ws, TB_WS_TUPLE);
     tb_desk_workspace(&app.desk, 1);
     go(LARGE, cols - 2, 0);
     tb_gesture_motion(&app, 0, -v->font.cell_h);

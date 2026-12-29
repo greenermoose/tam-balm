@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.7` (branch `dev`)
+- **Current version:** `0.4.8` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -55,7 +55,7 @@ And on 2026-12-25:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.0.1** | One display, one shell, keyboard, VT switching | Done (2026-12-24) |
-| **0.1.0** | Every display: focus, workspaces, Set, Mirror and Wend modes, unplugging, blanking | Done (2026-12-24) |
+| **0.1.0** | Every display: focus, workspaces, Tuple, Mirror and Wend modes, unplugging, blanking | Done (2026-12-24) |
 | **0.1.4** | The mouse: pointer, focus, copy and paste, scrolling, status line, reports to programs | Done (2026-12-24) |
 | **0.1.7** | Review: four faults fixed, less code, `main.c` split, mouse rules under unit test | Done (2026-12-25) |
 | **0.1.8** | Right click pastes; the middle button is not used | Done (2026-12-25) |

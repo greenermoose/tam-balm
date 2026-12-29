@@ -161,7 +161,7 @@ static void tag_tip(const struct tb_desk *d, size_t view, unsigned number,
 static void mode_tip(const struct tb_desk *d,
     char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]) {
     static const char *const does[] = {
-        "Set: each display shows its own tag of one set",
+        "Tuple: each display shows its own tag of one tuple",
         "Mirror: every display shows the same tag",
         "Wend: each display chooses its own tag",
     };
@@ -201,7 +201,7 @@ static void notes(struct tb_desk *d) {
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         open_tags |= (unsigned)d->open[n] << n;
     }
-    bool sets = d->count > 1 && d->ws.mode == TB_WS_SET;
+    bool sets = d->count > 1 && d->ws.mode == TB_WS_TUPLE;
     for (size_t i = 0; i < d->count; i++) {
         char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX] = {{0}};
         if (d->view[i].console == NULL) {

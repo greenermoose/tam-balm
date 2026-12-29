@@ -4,8 +4,8 @@
 
 #include <string.h>
 
-static const char *const mode_names[] = { "set", "mirror", "wend" };
-static const char *const mode_labels[] = { "Set", "Mirror", "Wend" };
+static const char *const mode_names[] = { "tuple", "mirror", "wend" };
+static const char *const mode_labels[] = { "Tuple", "Mirror", "Wend" };
 #define MODES (sizeof(mode_names) / sizeof(mode_names[0]))
 
 static const struct tb_ws_view first = { 1, 1 };
@@ -26,18 +26,18 @@ static bool view_back(struct tb_ws_view *v) {
     return v->now != now;
 }
 
-static bool in_set(const struct tb_workspaces *w) {
-    return w->count > 1 && w->mode == TB_WS_SET;
+static bool in_tuple(const struct tb_workspaces *w) {
+    return w->count > 1 && w->mode == TB_WS_TUPLE;
 }
 
 unsigned tb_ws_count(const struct tb_workspaces *w) {
-    return in_set(w) ? TB_WS_TERMINALS / (unsigned)w->count : TB_WS_TERMINALS;
+    return in_tuple(w) ? TB_WS_TERMINALS / (unsigned)w->count : TB_WS_TERMINALS;
 }
 
 /* Where a choice made on this display is recorded. */
 static struct tb_ws_view *selector(struct tb_workspaces *w, size_t output) {
-    if (w->count > 1 && w->mode == TB_WS_SET) {
-        return &w->set;
+    if (w->count > 1 && w->mode == TB_WS_TUPLE) {
+        return &w->tuple;
     }
     if (w->count > 1 && w->mode == TB_WS_MIRROR) {
         return &w->mirror;
@@ -45,7 +45,7 @@ static struct tb_ws_view *selector(struct tb_workspaces *w, size_t output) {
     return &w->outputs[output].shown;
 }
 
-static uint8_t set_terminal(const struct tb_workspaces *w, size_t output,
+static uint8_t tuple_terminal(const struct tb_workspaces *w, size_t output,
     unsigned workspace) {
     return (uint8_t)((workspace - 1) * w->count + output + 1);
 }
@@ -55,33 +55,33 @@ static void apply(struct tb_workspaces *w) {
     for (size_t i = 0; i < w->count; i++) {
         struct tb_ws_view *shown = &w->outputs[i].shown;
         struct tb_ws_view *from = selector(w, i);
-        if (in_set(w)) {
-            shown->now = set_terminal(w, i, from->now);
-            shown->before = set_terminal(w, i, from->before);
+        if (in_tuple(w)) {
+            shown->now = tuple_terminal(w, i, from->now);
+            shown->before = tuple_terminal(w, i, from->before);
         } else {
             *shown = *from;
         }
     }
 }
 
-/* More displays make fewer workspaces in Set mode. */
-static void clamp_set(struct tb_workspaces *w) {
-    if (!in_set(w)) {
+/* More displays make fewer workspaces in Tuple mode. */
+static void clamp_tuple(struct tb_workspaces *w) {
+    if (!in_tuple(w)) {
         return;
     }
     uint8_t count = (uint8_t)tb_ws_count(w);
-    if (w->set.now > count) {
-        w->set.now = count;
+    if (w->tuple.now > count) {
+        w->tuple.now = count;
     }
-    if (w->set.before > count) {
-        w->set.before = count;
+    if (w->tuple.before > count) {
+        w->tuple.before = count;
     }
 }
 
 void tb_ws_init(struct tb_workspaces *w) {
     memset(w, 0, sizeof(*w));
-    w->mode = TB_WS_SET;
-    w->set = first;
+    w->mode = TB_WS_TUPLE;
+    w->tuple = first;
     w->mirror = first;
 }
 
@@ -119,7 +119,7 @@ int tb_ws_set_outputs(struct tb_workspaces *w, const uint32_t *ids,
     memcpy(w->outputs, next, count * sizeof(next[0]));
     w->count = count;
 
-    clamp_set(w);
+    clamp_tuple(w);
     /* Down to one display, it goes on showing what it showed. */
     if (count > 1) {
         apply(w);
@@ -145,7 +145,7 @@ void tb_ws_set_mode(struct tb_workspaces *w, enum tb_ws_mode mode) {
         }
     }
     w->mode = mode;
-    clamp_set(w);
+    clamp_tuple(w);
     apply(w);
 }
 
@@ -178,7 +178,7 @@ unsigned tb_ws_selected(const struct tb_workspaces *w, size_t output) {
     if (output >= w->count) {
         return 0;
     }
-    return in_set(w) ? w->set.now : w->outputs[output].shown.now;
+    return in_tuple(w) ? w->tuple.now : w->outputs[output].shown.now;
 }
 
 unsigned tb_ws_terminal(const struct tb_workspaces *w, size_t output) {

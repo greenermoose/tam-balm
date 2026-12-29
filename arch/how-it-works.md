@@ -98,11 +98,11 @@ switch still works, which also drops the question.
 
 ## Workspaces (`src/workspace.c`)
 
-Which of nine terminals each display shows, in the Set, Mirror and
+Which of nine terminals each display shows, in the Tuple, Mirror and
 Wend modes, with tam-pane's rules. It is plain data with no display
 code, and displays are known by an id so a choice follows its display.
 Meta+Shift+M goes to the next mode. `src/mode.c` saves it in
-`~/.local/state/tam-balm/mode` and reads it at start; Set is the default.
+`~/.local/state/tam-balm/mode` and reads it at start; Tuple is the default.
 
 ## Input (`src/input.c`)
 

@@ -9,7 +9,7 @@
 #include <tam.h>
 
 enum tb_ws_mode tb_mode_load(const char *path) {
-    enum tb_ws_mode mode = TB_WS_SET;
+    enum tb_ws_mode mode = TB_WS_TUPLE;
     size_t len = 0;
     char *text = path != NULL ? tam_fs_read(path, 16, &len) : NULL;
     if (text != NULL && strlen(text) == len) {

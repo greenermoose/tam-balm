@@ -25,8 +25,8 @@ int main(void) {
     CHECK(path != NULL && strncmp(path, dir, strlen(dir)) == 0 &&
         strcmp(path + strlen(dir), "/tam-balm/mode") == 0);
 
-    CHECK(tb_mode_load(path) == TB_WS_SET); /* nothing saved yet */
-    CHECK(tb_mode_load(NULL) == TB_WS_SET);
+    CHECK(tb_mode_load(path) == TB_WS_TUPLE); /* nothing saved yet */
+    CHECK(tb_mode_load(NULL) == TB_WS_TUPLE);
     CHECK(tb_mode_save(path, TB_WS_MIRROR) == 0);
     CHECK(tb_mode_load(path) == TB_WS_MIRROR);
     CHECK(tb_mode_save(path, TB_WS_WEND) == 0);
@@ -35,16 +35,16 @@ int main(void) {
     CHECK(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600);
 
     put(path, "sideways\n", 9);
-    CHECK(tb_mode_load(path) == TB_WS_SET);
+    CHECK(tb_mode_load(path) == TB_WS_TUPLE);
     put(path, "mirror\0x", 8);
-    CHECK(tb_mode_load(path) == TB_WS_SET);
+    CHECK(tb_mode_load(path) == TB_WS_TUPLE);
     put(path, "mirror mirror mirror\n", 21);
-    CHECK(tb_mode_load(path) == TB_WS_SET);
-    CHECK(tb_mode_save(NULL, TB_WS_SET) == -1);
+    CHECK(tb_mode_load(path) == TB_WS_TUPLE);
+    CHECK(tb_mode_save(NULL, TB_WS_TUPLE) == -1);
 
     CHECK(unlink(path) == 0);
     CHECK(mkfifo(path, 0600) == 0);
-    CHECK(tb_mode_load(path) == TB_WS_SET); /* and does not wait */
+    CHECK(tb_mode_load(path) == TB_WS_TUPLE); /* and does not wait */
     CHECK(unlink(path) == 0);
     path[strlen(path) - strlen("/mode")] = '\0';
     CHECK(rmdir(path) == 0 && rmdir(dir) == 0);

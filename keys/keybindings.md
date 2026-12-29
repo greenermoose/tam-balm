@@ -12,7 +12,7 @@ program in the terminal, encoded as `tam-last` encodes it.
 | `Meta+Shift+Q` | Quit: asks first; `Enter` closes every terminal and returns to the login shell, any other key stays | 0.0.9 |
 | `Meta+1` to `Meta+9` | Show a workspace, starting a shell in each empty terminal it covers | 0.0.3 |
 | `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
-| `Meta+Shift+M` | Change mode: Set, Mirror, Wend, and round again. Nothing with one display | 0.0.6 |
+| `Meta+Shift+M` | Change mode: Tuple, Mirror, Wend, and round again. Nothing with one display | 0.0.6 |
 | `Meta+,` and `Meta+.` | Move the keyboard to the display on the left or right, as in `tam-pane` | 0.0.3 |
 | `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |
 
@@ -61,10 +61,10 @@ else; the `tam-balm` keys above still do their own job.
 
 The status line shows the tags a display can show. `[2]` is the one it
 shows, on the accent color when it has the keyboard, and `4·` is another
-with an open terminal. In Set mode three displays show tags 1 4 7, 2 5 8
+with an open terminal. In Tuple mode three displays show tags 1 4 7, 2 5 8
 and 3 6 9.
 
-In Set mode, with three displays there are three workspaces of three terminals. With one
+In Tuple mode, with three displays there are three workspaces of three terminals. With one
 display there are nine. A closed terminal leaves its display empty until
 its workspace number is pressed.
 

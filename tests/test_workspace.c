@@ -29,7 +29,7 @@ static void one_display(void) {
     CHECK(!tb_ws_select(&w, 1, 2));
     CHECK(tb_ws_back(&w, 0) && tb_ws_terminal(&w, 0) == 1);
     CHECK(tb_ws_back(&w, 0) && tb_ws_terminal(&w, 0) == 9);
-    CHECK(!tb_ws_cycle(&w) && w.mode == TB_WS_SET);
+    CHECK(!tb_ws_cycle(&w) && w.mode == TB_WS_TUPLE);
 }
 
 static void set_mode(void) {
@@ -74,7 +74,7 @@ static void wend_mode(void) {
     CHECK(tb_ws_back(&w, 1) && shows(&w) == 115);
 
     /* The choices survive a visit to the other modes. */
-    CHECK(tb_ws_cycle(&w) && w.mode == TB_WS_SET && shows(&w) == 123);
+    CHECK(tb_ws_cycle(&w) && w.mode == TB_WS_TUPLE && shows(&w) == 123);
     CHECK(tb_ws_cycle(&w) && tb_ws_cycle(&w) && w.mode == TB_WS_WEND);
     CHECK(shows(&w) == 115);
 
@@ -119,19 +119,19 @@ static void refusals(void) {
     CHECK(tb_ws_set_outputs(&w, many, TB_WS_MAX_OUTPUTS + 1) == -1);
     CHECK(w.count == 2 && tb_ws_terminal(&w, 1) == 2);
     tb_ws_set_mode(&w, (enum tb_ws_mode)7);
-    CHECK(w.mode == TB_WS_SET);
+    CHECK(w.mode == TB_WS_TUPLE);
 }
 
 static void names(void) {
-    enum tb_ws_mode mode = TB_WS_SET;
-    for (int i = TB_WS_SET; i <= TB_WS_WEND; i++) {
+    enum tb_ws_mode mode = TB_WS_TUPLE;
+    for (int i = TB_WS_TUPLE; i <= TB_WS_WEND; i++) {
         CHECK(tb_ws_mode_parse(tb_ws_mode_name((enum tb_ws_mode)i), &mode));
         CHECK(mode == (enum tb_ws_mode)i);
     }
     CHECK(tb_ws_mode_parse("mirror\n", &mode) && mode == TB_WS_MIRROR);
     CHECK(!tb_ws_mode_parse("", &mode));
     CHECK(!tb_ws_mode_parse("mirrors", &mode));
-    CHECK(!tb_ws_mode_parse("set\nmirror", &mode));
+    CHECK(!tb_ws_mode_parse("tuple\nmirror", &mode));
     CHECK(mode == TB_WS_MIRROR);
 }
 

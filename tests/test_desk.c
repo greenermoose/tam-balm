@@ -202,7 +202,7 @@ static void check_tags(struct tb_desk *d) {
 
     tb_view_pointer(v, v->pad + (3 * (int)v->workspaces + 2) * cw, y);
     tb_desk_tips(d);
-    CHECK(strncmp(v->tip[0], "Set:", 4) == 0);
+    CHECK(strncmp(v->tip[0], "Tuple:", 4) == 0);
     CHECK(strcmp(v->tip[1], "Click or Meta+Shift+M changes to Mirror") == 0);
 
     /* Gone with the pointer, leaving the picture as it was. */
@@ -224,7 +224,7 @@ int main(void) {
     tb_desk_init(&d, argv, on_opened, NULL);
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(opened == 0);
-    /* Set mode: one terminal each, started as they are shown. */
+    /* Tuple mode: one terminal each, started as they are shown. */
     CHECK(tb_desk_start(&d, 1, err, sizeof(err)) == 0);
     CHECK(opened == 3 && shows(&d) == 123);
     CHECK(tb_desk_focused(&d) == &d.term[1]);
@@ -304,7 +304,7 @@ int main(void) {
     CHECK(d.term[1].term.cols == small_cols &&
         d.term[1].term.rows == small_rows);
     /* Back on its own display it grows again. */
-    tb_ws_set_mode(&d.ws, TB_WS_SET);
+    tb_ws_set_mode(&d.ws, TB_WS_TUPLE);
     tb_desk_workspace(&d, 1);
     CHECK(shows(&d) == 123 && d.term[1].term.cols > small_cols);
 
@@ -330,7 +330,7 @@ int main(void) {
         struct tb_view *v = &d.view[i];
         int cols, fitted;
         CHECK(v->status_h == v->font.cell_h && v->workspaces == 3 &&
-            v->workspace == 1 && strcmp(v->mode, "Set") == 0);
+            v->workspace == 1 && strcmp(v->mode, "Tuple") == 0);
         CHECK(tb_view_fit(v, false, &cols, &fitted) == 0);
         CHECK(fitted == (v->height - v->status_h - 2 * v->pad) /
             v->font.cell_h);
@@ -339,7 +339,7 @@ int main(void) {
 
     CHECK(tb_desk_sharing(&d, 1) == 2u && tb_desk_sharing(&d, 9) == 0);
 
-    /* The mode key: set, mirror, wend and round again. */
+    /* The mode key: tuple, mirror, wend and round again. */
     int before = opened;
     CHECK(tb_desk_cycle(&d));
     CHECK(shows(&d) == 222 && opened == before); /* where it was left */
@@ -360,7 +360,7 @@ int main(void) {
     CHECK(d.view[d.focus].workspace == 2 &&
         d.view[(d.focus + 1) % 3].workspace == 1);
     CHECK(tb_desk_cycle(&d));
-    CHECK(strcmp(d.view[0].mode, "Set") == 0 && shows(&d) == 123);
+    CHECK(strcmp(d.view[0].mode, "Tuple") == 0 && shows(&d) == 123);
 
     /* Unplugging closes no terminal. Two displays show two each. */
     CHECK(tb_desk_focused(&d) == &d.term[0]);
@@ -376,7 +376,7 @@ int main(void) {
     CHECK(plug(&d, "12", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 12 && d.focus == 0);
     CHECK(plug(&d, "2", err, sizeof(err)) == 0);
-    CHECK(!tb_desk_cycle(&d) && d.ws.mode == TB_WS_SET);
+    CHECK(!tb_desk_cycle(&d) && d.ws.mode == TB_WS_TUPLE);
     CHECK(d.view[0].workspaces == 9);
     /* One display has no mode to choose: none shown, nothing to click. */
     CHECK(d.view[0].mode == NULL && !tb_view_on_mode(&d.view[0],

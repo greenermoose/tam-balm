@@ -12,7 +12,7 @@ tb_app                     the running program (app.h)
 |  |  `- tb_output [0..8]  one lit or blank display, two buffers
 |  `- tb_input             libinput and its devices
 |- tb_desk                 the terminals and the displays that show them
-|  |- tb_workspaces        the Set, Mirror and Wend rules
+|  |- tb_workspaces        the Tuple, Mirror and Wend rules
 |  |- tb_console [9]       one terminal: program, screen, scrollback
 |  `- tb_view [0..8]       one display's font, layout and what it has drawn
 |- tb_slot [9]             what the loop knows about each terminal

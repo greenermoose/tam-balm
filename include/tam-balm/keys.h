@@ -13,7 +13,7 @@ enum tb_action_kind {
     TB_ACTION_BACK,      /* the workspace shown before */
     TB_ACTION_FOCUS_PREV,
     TB_ACTION_FOCUS_NEXT,
-    TB_ACTION_MODE,      /* the next of Set, Mirror and Wend */
+    TB_ACTION_MODE,      /* the next of Tuple, Mirror and Wend */
     TB_ACTION_QUIT,      /* ask first, then close every terminal */
     TB_ACTION_PASTE,     /* what was last marked with the mouse */
     TB_ACTION_SCREENSHOT /* save what the focused display shows as a PNG */

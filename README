@@ -17,10 +17,12 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.8 calls the Set mode Tuple.
+
   Version 0.4.7 shows on each status line the tags that display can
   show: [2] is the one it shows, on the accent color when it has the
   keyboard, and 4 with a dot is another with an open terminal. Pointing at
-  a tag or at Set, Mirror or Wend says what it is and what a click does.
+  a tag or at Tuple, Mirror or Wend says what it is and what a click does.
   The Separate mode is now called Wend.
 
   Version 0.4.6 shows the name and version at the right of the status
@@ -46,7 +48,7 @@ WHAT IT DOES
   - The status line ends with tam-balm's name and version and, over a
     terminal, an X. A left click on the X closes that terminal, as Meta+Q
     does, without asking. A narrow display drops the name before the X.
-  - Meta+Shift+M changes between Set, Mirror and Wend, with tam-pane's
+  - Meta+Shift+M changes between Tuple, Mirror and Wend, with tam-pane's
     rules, and the mode is remembered.
   - Blanks a display that has been left unused for five minutes. Each
     display has its own time.
@@ -190,7 +192,7 @@ WHERE THINGS ARE
     idle           each display's idle time
     config         the settings file
     keys           the keys tam-balm keeps
-    workspace      the Set, Mirror and Wend rules
+    workspace      the Tuple, Mirror and Wend rules
     app            what the parts share; drawing; the terminals' programs
     seat           taking the displays and devices; lighting, blanking
     keyboard       what a key does
