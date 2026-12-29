@@ -344,6 +344,16 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
             return;
         }
     }
+    if (button == BTN_RIGHT && g->reporting == NULL &&
+        (size_t)index < a->desk.count) {
+        const struct tb_view *v = &a->desk.view[index];
+        int x = (int)g->pointer.x, y = (int)g->pointer.y;
+        if (tb_view_on_clock(v, x, y)) {
+            tb_keyboard_run(a, (struct tb_action){
+                .kind = TB_ACTION_CLOCK_FORMAT});
+            return;
+        }
+    }
     if (report_press(a, (size_t)index, which)) {
         return;
     }

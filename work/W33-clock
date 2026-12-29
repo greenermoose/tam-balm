@@ -1,0 +1,47 @@
+W33 STATUS-LINE CLOCK AND CALENDAR HOVER
+
+Date: 2026-12-29
+AI harness: agy 1.6.5
+AI model: gemini-neon-medium
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred:
+
+    "/plan In the center of the top bar of tam-balm, show the current date
+    and time. On mouse over, show a current month calendar. On right mouse
+    click, change format of date and time display. Default to Tue 29 Dec
+    13:02 format. Ask if you have questions."
+    "/plan Bump version to 0.4.10. update the plan"
+    "install it to ~/.local/bin/"
+    "commit your change"
+
+DONE
+
+  - Added src/clock.c and include/tam-balm/clock.h with the eight tam-dock
+    date and time formats (default Tue 29 Dec 13:02), Sunday-first month
+    calendar popup with today highlighted and a right-click hint line,
+    minute-boundary scheduling, and ~/.local/state/tam-balm/clock-format
+    persistence.
+  - Updated view, desk, gesture, keyboard, app, seat, and main to center
+    the clock on the status line, drop the version title before the clock
+    and the clock before X on narrow displays, show the centered calendar
+    popup on hover, cycle formats on right click without pasting, and
+    pause the minute timer while another VT or tam-desktop owns the screen.
+  - Added tests/test_clock.c and extended tests/test_console.c and
+    tests/test_desk.c. Bumped VERSION to 0.4.10 and updated README and
+    ROADMAP.md. make test and make sanitize pass. Installed to ~/.local/bin.
+
+TRANSCRIPT
+
+  Retained privately by the author.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Fred's trial on a text VT: verify the centered clock, calendar hover,
+    right-click format cycling, and persistence across restarts.

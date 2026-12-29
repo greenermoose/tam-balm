@@ -213,6 +213,90 @@ static void check_tags(struct tb_desk *d) {
     CHECK(memcmp(plain, over, size) == 0);
 }
 
+/* Centered clock on the status line, calendar hover popup, format cycling,
+ * and narrow-display collision priority (title drops before clock, clock
+ * drops before X). */
+static void check_clock(struct tb_desk *d) {
+    static uint32_t plain[640 * 400], over[640 * 400];
+    struct tb_view *v = &d->view[1];
+    size_t pitch = (size_t)v->width * sizeof(plain[0]);
+    size_t size = (size_t)v->height * pitch;
+    int cw = v->font.cell_w, y = v->status_h / 2;
+
+    struct tm tm;
+    memset(&tm, 0, sizeof(tm));
+    tm.tm_year = 2026 - 1900;
+    tm.tm_mon = 11;
+    tm.tm_mday = 29;
+    tm.tm_wday = 2;
+    tm.tm_hour = 13;
+    tm.tm_min = 2;
+    tm.tm_yday = 362;
+    tb_desk_clock(d, &tm);
+    CHECK(strcmp(v->clock, "Tue 29 Dec 13:02") == 0);
+
+    int cols = (v->width - 2 * v->pad) / cw;
+    int clen = (int)strlen(v->clock);
+    int ccol = (cols - clen) / 2;
+    int cx = v->pad + ccol * cw;
+    CHECK(tb_view_on_clock(v, cx, y));
+    CHECK(tb_view_on_clock(v, cx + clen * cw - 1, y));
+    CHECK(!tb_view_on_clock(v, cx - 1, y));
+    CHECK(!tb_view_on_clock(v, cx + clen * cw, y));
+
+    v->stale_all[0] = true;
+    tb_view_pointer(v, -1, -1);
+    tb_desk_tips(d);
+    tb_view_draw(v, 0, plain, pitch);
+
+    /* Hovering the clock highlights it and opens the month calendar popup. */
+    tb_view_pointer(v, cx + 2 * cw, y);
+    tb_desk_tips(d);
+    CHECK(strstr(v->tip[0], "December 2026") != NULL);
+    CHECK(strcmp(v->tip[1], "Su Mo Tu We Th Fr Sa") == 0);
+    CHECK(strstr(v->tip[6], "\033[1;30;46m29\033[22;97;48;5;238m") != NULL);
+    CHECK(strcmp(v->tip[7], "Right-click: format") == 0);
+    memcpy(over, plain, size);
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(over[cx] != plain[cx]);
+    size_t under = (size_t)(v->status_h * 3) * (size_t)v->width +
+        (size_t)(cx + 2 * cw);
+    CHECK(over[under] != plain[under]);
+
+    /* Leaving the clock clears the popup and restores the frame. */
+    tb_view_pointer(v, -1, -1);
+    tb_desk_tips(d);
+    CHECK(v->tip[0][0] == '\0');
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(memcmp(plain, over, size) == 0);
+
+    /* Cycling formats updates the status-line clock text. */
+    tb_desk_cycle_clock_format(d);
+    CHECK(strcmp(v->clock, "Tue 29 Dec 1:02 PM") == 0);
+    for (int i = 1; i < TB_CLOCK_FORMAT_COUNT; i++) {
+        tb_desk_cycle_clock_format(d);
+    }
+    CHECK(strcmp(v->clock, "Tue 29 Dec 13:02") == 0);
+
+    /* Narrow display: clock stays when title no longer fits, and drops
+     * before X when even narrower. */
+    int saved_w = v->width;
+    int left = 3 * (int)v->workspaces + 2 + (int)strlen(v->mode);
+    int mid_cols = 2 * (left + 2) + clen;
+    v->width = 2 * v->pad + mid_cols * cw;
+    int mid_x = v->pad + ((mid_cols - clen) / 2) * cw;
+    CHECK(tb_view_on_clock(v, mid_x, y));
+    CHECK(tb_view_on_close(v, v->pad + (mid_cols - 1) * cw, y));
+
+    int tight_cols = left + 5;
+    v->width = 2 * v->pad + tight_cols * cw;
+    CHECK(!tb_view_on_clock(v, v->pad + (tight_cols / 2) * cw, y));
+    CHECK(tb_view_on_close(v, v->pad + (tight_cols - 1) * cw, y));
+    v->width = saved_w;
+
+    tb_desk_clock(d, NULL);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -230,6 +314,7 @@ int main(void) {
     CHECK(tb_desk_focused(&d) == &d.term[1]);
     CHECK(d.view[1].focused && !d.view[0].focused && !d.view[2].focused);
     check_tags(&d);
+    check_clock(&d);
     /* Each takes its own display's size. */
     CHECK(d.term[0].term.cols < d.term[2].term.cols &&
         d.term[2].term.cols < d.term[1].term.cols);

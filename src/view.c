@@ -172,6 +172,14 @@ void tb_view_notice(struct tb_view *v, const char *text) {
     }
 }
 
+void tb_view_clock(struct tb_view *v, const char *text) {
+    const char *next = text != NULL ? text : "";
+    if (strncmp(v->clock, next, sizeof(v->clock) - 1) != 0) {
+        snprintf(v->clock, sizeof(v->clock), "%s", next);
+        mark_all(v);
+    }
+}
+
 void tb_view_pointer(struct tb_view *v, int x, int y) {
     bool here = x >= 0 && y >= 0;
     v->ptr_x = here ? x : -1;
@@ -369,16 +377,54 @@ static int close_col(const struct tb_view *v) {
     return v->console != NULL && col >= status_left(v) ? col : -1;
 }
 
+/* The first column of the centered clock; -1 when empty or too narrow to fit
+ * between the left items and the close X. */
+static int clock_col(const struct tb_view *v, int *len_out) {
+    int len = (int)strlen(v->clock);
+    if (len <= 0) {
+        return -1;
+    }
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    int first = (cols - len) / 2;
+    int left = status_left(v);
+    int right = close_col(v);
+    int limit = right >= 0 ? right - 1 : cols;
+    if (first < left + 2 || first + len > limit) {
+        return -1;
+    }
+    if (len_out != NULL) {
+        *len_out = len;
+    }
+    return first;
+}
+
+bool tb_view_on_clock(const struct tb_view *v, int x, int y) {
+    int col = status_col(v, x, y), len = 0;
+    int first = clock_col(v, &len);
+    return first >= 0 && col >= first && col < first + len;
+}
+
 bool tb_view_on_close(const struct tb_view *v, int x, int y) {
     int col = status_col(v, x, y), first = close_col(v);
     return first >= 0 && col >= first && col < first + CLOSE_COLS;
 }
 
-/* The name and version before the X's place, left out where they would
- * crowd the rest, and the X, lighter under the pointer. */
+/* The centered clock, the name and version before the X's place (left out
+ * before the clock when space is tight), and the X, lighter under the
+ * pointer. */
 static void draw_right(struct tb_view *v, struct tam_vte_term *t, int cols) {
+    int clen = 0, ccol = clock_col(v, &clen);
+    if (ccol >= 0) {
+        say(t, "\033[1;%dH%s%s\033[39;100m", ccol + 1,
+            tb_view_on_clock(v, v->ptr_x, v->ptr_y)
+                ? "\033[97;48;5;243m" : "", v->clock);
+    }
     int title = cols - CLOSE_COLS - 1 - TITLE_COLS;
-    if (title >= status_left(v) + 2) {
+    int min_title = status_left(v) + 2;
+    if (ccol >= 0 && ccol + clen + 2 > min_title) {
+        min_title = ccol + clen + 2;
+    }
+    if (title >= min_title) {
         say(t, "\033[1;%dH%s", title + 1, TITLE);
     }
     int col = close_col(v);
@@ -444,6 +490,17 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
 static int text_cols(const char *s) {
     int n = 0;
     for (; *s != '\0'; s++) {
+        if (*s == '\033' && s[1] == '[') {
+            s += 2;
+            while (*s != '\0' && ((unsigned char)*s < 0x40 ||
+                    (unsigned char)*s > 0x7e)) {
+                s++;
+            }
+            if (*s == '\0') {
+                break;
+            }
+            continue;
+        }
         n += ((unsigned char)*s & 0xc0) != 0x80;
     }
     return n;
@@ -463,8 +520,21 @@ static void draw_tip(struct tb_view *v, uint8_t *map, size_t pitch) {
     }
     wide = wide > cols ? cols : wide;
     unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
-    int col = over != 0 ? 3 * ((int)over - 1) : 3 * (int)v->workspaces + 2;
-    col = col + wide > cols ? cols - wide : col;
+    int col;
+    if (over != 0) {
+        col = 3 * ((int)over - 1);
+    } else if (tb_view_on_clock(v, v->ptr_x, v->ptr_y)) {
+        int clen = 0, ccol = clock_col(v, &clen);
+        col = ccol >= 0 ? ccol + (clen - wide) / 2 : (cols - wide) / 2;
+    } else {
+        col = 3 * (int)v->workspaces + 2;
+    }
+    if (col + wide > cols) {
+        col = cols - wide;
+    }
+    if (col < 0) {
+        col = 0;
+    }
     struct tam_vte_term t;
     if (tam_vte_term_init(&t, cols, TB_VIEW_TIP_LINES) < 0) {
         return;

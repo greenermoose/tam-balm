@@ -16,7 +16,8 @@ enum tb_action_kind {
     TB_ACTION_MODE,      /* the next of Tuple, Mirror and Wend */
     TB_ACTION_QUIT,      /* ask first, then close every terminal */
     TB_ACTION_PASTE,     /* what was last marked with the mouse */
-    TB_ACTION_SCREENSHOT /* save what the focused display shows as a PNG */
+    TB_ACTION_SCREENSHOT, /* save what the focused display shows as a PNG */
+    TB_ACTION_CLOCK_FORMAT /* cycle the status-line clock format */
 };
 
 struct tb_action {

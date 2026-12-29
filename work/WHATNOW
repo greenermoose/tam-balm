@@ -3,10 +3,17 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W32
+Updated: 2026-12-29, with W33
 
 
 STATE
+
+  W33 on dev, 0.4.10: centered date and time on the status line
+  (default Tue 29 Dec 13:02), Sunday-first current-month calendar popup
+  on mouse over with today highlighted, and right-click cycling through
+  the eight tam-dock formats (saved in
+  ~/.local/state/tam-balm/clock-format). make test and make sanitize
+  pass. Installed in ~/.local/bin for Fred's trial.
 
   W32 on dev, 0.4.9: key repeat comes from
   ~/.config/tamlinux/keyboard.ini, as in the desktop (250 ms, 40 a second

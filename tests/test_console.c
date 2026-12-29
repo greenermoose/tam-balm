@@ -332,6 +332,26 @@ int main(void) {
     CHECK(!tb_view_on_mode(&v, first, v.status_h));
     tb_view_ask(&v, "Quit?"); /* the question covers it */
     CHECK(!tb_view_on_mode(&v, first, 0));
+    tb_view_ask(&v, "");
+
+    /* Centered clock in the status line. */
+    tb_view_clock(&v, "Tue 29 Dec 13:02");
+    int status_cols = (v.width - 2 * v.pad) / cw;
+    int clen = (int)strlen("Tue 29 Dec 13:02");
+    int cfirst = v.pad + ((status_cols - clen) / 2) * cw;
+    CHECK(tb_view_on_clock(&v, cfirst, 0));
+    CHECK(tb_view_on_clock(&v, cfirst + clen * cw - 1, v.status_h - 1));
+    CHECK(!tb_view_on_clock(&v, cfirst - 1, 0));
+    CHECK(!tb_view_on_clock(&v, cfirst + clen * cw, 0));
+    CHECK(!tb_view_on_clock(&v, cfirst, v.status_h));
+    tb_view_ask(&v, "Quit?");
+    CHECK(!tb_view_on_clock(&v, cfirst, 0));
+    tb_view_ask(&v, "");
+    tb_view_notice(&v, "Saved");
+    CHECK(!tb_view_on_clock(&v, cfirst, 0));
+    tb_view_notice(&v, "");
+    tb_view_clock(&v, "");
+    CHECK(!tb_view_on_clock(&v, cfirst, 0));
 
     tb_view_close(&small);
     tb_view_close(&v);

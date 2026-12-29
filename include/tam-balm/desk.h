@@ -7,7 +7,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
+#include "tam-balm/clock.h"
 #include "tam-balm/console.h"
 #include "tam-balm/view.h"
 #include "tam-balm/workspace.h"
@@ -32,6 +34,9 @@ struct tb_desk {
     bool started;
     bool asking;         /* whether to quit */
     char notice[TB_VIEW_NOTICE_MAX]; /* shown on the status line until a key */
+    enum tb_clock_format clock_format;
+    struct tm clock_tm;
+    bool have_clock;
     char *const *argv;
     const char *socket_path; /* TAM_BALM_SOCKET for each terminal, or NULL */
     /* A terminal started. */
@@ -74,6 +79,11 @@ size_t tb_desk_close(struct tb_desk *d, size_t index);
 void tb_desk_ask(struct tb_desk *d, bool asking);
 /* Show a notice on every display's status line; empty clears it. */
 void tb_desk_notice(struct tb_desk *d, const char *text);
+/* Set the clock's format, cycle to the next format, or update the time
+ * shown on every display's status line. */
+void tb_desk_set_clock_format(struct tb_desk *d, enum tb_clock_format fmt);
+void tb_desk_cycle_clock_format(struct tb_desk *d);
+void tb_desk_clock(struct tb_desk *d, const struct tm *tm);
 /* Put the help box on each display for what its pointer is on. */
 void tb_desk_tips(struct tb_desk *d);
 /* Choose terminal sizes again, after a program asked for a footer. */

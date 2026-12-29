@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.8` (branch `dev`)
+- **Current version:** `0.4.10` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -12,7 +12,10 @@ displays and gives each program a full-screen terminal.
   are built (0.4.4) and wait for Fred's trial. Login hang recovery is in
   0.4.5 for the Tamlinux 0.9.3 default. 0.4.6 adds the version and a
   close X to the status line. 0.4.7 shows each display's tags there, with
-  hover help, renames Separate to Wend, and waits for Fred's trial.
+  hover help, renames Separate to Wend, and waits for Fred's trial. 0.4.8
+  renames Set to Tuple, 0.4.9 reads shared key repeat settings, and 0.4.10
+  adds the centered date/time clock with calendar hover and right-click
+  format cycling.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,

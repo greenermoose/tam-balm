@@ -17,6 +17,12 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.10 shows the current date and time centered on the status
+  line (defaulting to Tue 29 Dec 13:02). Pointing at it shows a
+  Sunday-first current-month calendar with today highlighted, and right
+  clicking cycles through the eight tam-dock date and time formats,
+  remembered across restarts.
+
   Version 0.4.8 calls the Set mode Tuple.
 
   Version 0.4.7 shows on each status line the tags that display can
@@ -45,9 +51,12 @@ WHAT IT DOES
     one display, the mode. The
     workspace number under the pointer is highlighted, and a left click
     on it shows that workspace. The mode name is highlighted the same way.
-  - The status line ends with tam-balm's name and version and, over a
-    terminal, an X. A left click on the X closes that terminal, as Meta+Q
-    does, without asking. A narrow display drops the name before the X.
+  - The status line shows the date and time in the center, and ends with
+    tam-balm's name and version and, over a terminal, an X. A left click
+    on the X closes that terminal, as Meta+Q does, without asking. Pointing
+    at the clock shows a current-month calendar; right clicking it changes
+    the format. A narrow display drops the name before the clock, and the
+    clock before the X.
   - Meta+Shift+M changes between Tuple, Mirror and Wend, with tam-pane's
     rules, and the mode is remembered.
   - Blanks a display that has been left unused for five minutes. Each
@@ -89,7 +98,9 @@ WHAT IT DOES
   - Meta+Q or the shell's exit closes one terminal. Closing the last one
     gives the text console back, as does a crash. An empty display says
     how to open a terminal again.
-  - Sleeps when nothing changes: no periodic timers, no cursor blink.
+  - Sleeps when nothing changes: no cursor blink, and only a single
+    minute-boundary wakeup for the status-line clock (paused while another
+    VT or tam-desktop owns the screen).
 
   What comes next is in ROADMAP.md.
 
@@ -203,6 +214,7 @@ WHERE THINGS ARE
     view           a terminal drawn on one display
     desk           the nine terminals and which display shows which
     mode           the saved mode
+    clock          the status-line clock, calendar popup, and saved format
     idle           each display's idle time
     config         the settings file
     keys           the keys tam-balm keeps

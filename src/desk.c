@@ -180,8 +180,20 @@ void tb_desk_tips(struct tb_desk *d) {
             tag_tip(d, i, number, tip);
         } else if (tb_view_on_mode(v, v->ptr_x, v->ptr_y)) {
             mode_tip(d, tip);
+        } else if (tb_view_on_clock(v, v->ptr_x, v->ptr_y) && d->have_clock) {
+            tb_clock_calendar(&d->clock_tm, tip);
         }
         tb_view_tip(v, tip);
+    }
+}
+
+static void update_clock(struct tb_desk *d) {
+    char text[TB_VIEW_CLOCK_MAX] = "";
+    if (d->have_clock) {
+        tb_clock_format(d->clock_format, &d->clock_tm, text, sizeof(text));
+    }
+    for (size_t i = 0; i < d->count; i++) {
+        tb_view_clock(&d->view[i], text);
     }
 }
 
@@ -226,6 +238,7 @@ static void notes(struct tb_desk *d) {
             sets ? (unsigned)i + 1 : 1, sets ? (unsigned)d->count : 1,
             open_tags);
     }
+    update_clock(d);
 }
 
 /* Put the right terminal on every display. Open the empty ones for the
@@ -264,6 +277,27 @@ void tb_desk_ask(struct tb_desk *d, bool asking) {
 void tb_desk_notice(struct tb_desk *d, const char *text) {
     snprintf(d->notice, sizeof(d->notice), "%s", text != NULL ? text : "");
     notes(d);
+}
+
+void tb_desk_set_clock_format(struct tb_desk *d, enum tb_clock_format fmt) {
+    d->clock_format = (unsigned)fmt < TB_CLOCK_FORMAT_COUNT
+        ? fmt : TB_CLOCK_SHORT_DATE_24;
+    update_clock(d);
+}
+
+void tb_desk_cycle_clock_format(struct tb_desk *d) {
+    d->clock_format = tb_clock_next(d->clock_format);
+    update_clock(d);
+}
+
+void tb_desk_clock(struct tb_desk *d, const struct tm *tm) {
+    if (tm != NULL) {
+        d->clock_tm = *tm;
+        d->have_clock = true;
+    } else {
+        d->have_clock = false;
+    }
+    update_clock(d);
 }
 
 static void show_started(struct tb_desk *d) {

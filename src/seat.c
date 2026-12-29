@@ -217,6 +217,7 @@ static void on_active(void *ctx, bool active) {
         tb_card_pause(&s->card);
         tb_desk_ask(&a->desk, false); /* not to be answered later */
         stop_blanking(a);
+        tb_app_clock_stop(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
         if (s->have_input) {
             tb_input_suspend(&s->input);
@@ -232,6 +233,7 @@ static void on_active(void *ctx, bool active) {
     (void)resync(a);
     /* Coming back to this VT is using every display. */
     (void)tb_idle_use(&s->card, ~0u, now_ms());
+    tb_app_clock_start(a);
     tb_seat_show(a);
     /* After logind's own messages about the devices have been read. */
     (void)tam_loop_defer(a->loop, resume_input, a);
@@ -404,6 +406,7 @@ static void return_to_screen(struct tb_app *a) {
         return;
     }
     tb_input_set_leds(&s->input, a->keyboard.kbd.caps, a->keyboard.kbd.num);
+    tb_app_clock_start(a);
     tb_seat_show(a);
 }
 

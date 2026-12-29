@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "tam-balm/app.h"
+#include "tam-balm/clock.h"
 #include "tam-balm/config.h"
 #include "tam-balm/mode.h"
 
@@ -67,6 +68,15 @@ static void save_mode(const struct tb_app *a) {
     char *path = tb_path(TAM_XDG_STATE, "mode");
     if (tb_mode_save(path, a->desk.ws.mode) < 0) {
         fprintf(stderr, "tam-balm: cannot save the mode: %s\n",
+            strerror(errno));
+    }
+    free(path);
+}
+
+static void save_clock_format(const struct tb_app *a) {
+    char *path = tb_path(TAM_XDG_STATE, "clock-format");
+    if (tb_clock_save(path, a->desk.clock_format) < 0) {
+        fprintf(stderr, "tam-balm: cannot save the clock format: %s\n",
             strerror(errno));
     }
     free(path);
@@ -184,6 +194,10 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
             tb_app_screenshot(a);
         }
         return;
+    case TB_ACTION_CLOCK_FORMAT:
+        tb_desk_cycle_clock_format(&a->desk);
+        save_clock_format(a);
+        break;
     case TB_ACTION_NONE:
         break;
     }

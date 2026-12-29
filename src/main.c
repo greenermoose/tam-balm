@@ -11,6 +11,7 @@
 #include <tam.h>
 
 #include "tam-balm/app.h"
+#include "tam-balm/clock.h"
 #include "tam-balm/config.h"
 #include "tam-balm/handoff.h"
 #include "tam-balm/login.h"
@@ -43,6 +44,7 @@ static void on_signal(int signo, void *data) {
 
 static void handoff_give(void *ctx) {
     struct tb_app *a = ctx;
+    tb_app_clock_stop(a);
     tb_gesture_leave(a);
     tb_desk_ask(&a->desk, false);
     tb_desk_notice(&a->desk, "");
@@ -121,6 +123,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
     (void)tb_macros_load(&a->macros);
     (void)tb_macros_watch(&a->macros, a->loop, tb_keyboard_macros_changed, a);
     tb_keyboard_macros_changed(a);
+    tb_app_clock_start(a);
     tb_seat_show(a);
     return 0;
 }
@@ -274,6 +277,9 @@ static int run_console(int heartbeat, void *data) {
     char *mode_path = tb_path(TAM_XDG_STATE, "mode");
     tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
     free(mode_path);
+    char *clock_path = tb_path(TAM_XDG_STATE, "clock-format");
+    tb_desk_set_clock_format(&app.desk, tb_clock_load(clock_path));
+    free(clock_path);
     char err[512] = "out of memory";
     /* Blocked here, delivered through the loop, so we always clean up. */
     static const int signals[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};

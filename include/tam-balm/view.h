@@ -17,8 +17,9 @@ struct tb_console;
 #define TB_VIEW_NOTE_MAX 64
 #define TB_VIEW_ASK_MAX 96
 #define TB_VIEW_NOTICE_MAX 256
-#define TB_VIEW_TIP_LINES 3
+#define TB_VIEW_TIP_LINES 10
 #define TB_VIEW_TIP_MAX 96
+#define TB_VIEW_CLOCK_MAX 48
 
 struct tb_view_config {
     const char *font_path; /* NULL: the first usable monospace font */
@@ -44,6 +45,7 @@ struct tb_view {
     bool focused;
     char ask[TB_VIEW_ASK_MAX]; /* a question; empty: none */
     char notice[TB_VIEW_NOTICE_MAX]; /* a one-key status notice; empty: none */
+    char clock[TB_VIEW_CLOCK_MAX]; /* centered date and time; empty: none */
     /* What an empty display says, one line each. */
     char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX];
     int scale;             /* of the pointer's picture */
@@ -76,6 +78,8 @@ void tb_view_tip(struct tb_view *v,
 void tb_view_ask(struct tb_view *v, const char *question);
 /* A short notice on the status line; empty takes it away. */
 void tb_view_notice(struct tb_view *v, const char *text);
+/* The centered date and time on the status line; empty takes it away. */
+void tb_view_clock(struct tb_view *v, const char *text);
 /* Where the mouse pointer's tip is on this display; negative: not here. */
 void tb_view_pointer(struct tb_view *v, int x, int y);
 /* What to say while empty; lines too long for the display are cut. */
@@ -98,6 +102,9 @@ unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y);
 /* Is pixel x, y of the display on the mode's name in the status line? The
  * name under the pointer stands out. */
 bool tb_view_on_mode(const struct tb_view *v, int x, int y);
+/* Is pixel x, y of the display on the centered clock in the status line? It
+ * stands out under the pointer. */
+bool tb_view_on_clock(const struct tb_view *v, int x, int y);
 /* Is pixel x, y of the display on the X at the right of the status line,
  * which closes the terminal shown there? It stands out under the pointer. */
 bool tb_view_on_close(const struct tb_view *v, int x, int y);

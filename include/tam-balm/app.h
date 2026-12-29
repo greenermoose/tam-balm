@@ -44,6 +44,7 @@ struct tb_app {
     struct tb_gesture gesture;
     struct tb_handoff handoff;
     struct tb_shot_job shot;
+    int clock_timer;
     int exit_status;
     bool program; /* -e PROGRAM, whose exit status is ours */
     bool unwatched; /* a terminal we could not listen to */
@@ -70,5 +71,8 @@ void tb_app_flush(struct tb_app *a, struct tb_console *c);
 void tb_app_close_terminal(struct tb_app *a, size_t index, int status);
 /* Save what the focused display shows as a PNG in a child process. */
 void tb_app_screenshot(struct tb_app *a);
+/* Start (or refresh) the minute-boundary clock timer, or stop it while away. */
+void tb_app_clock_start(struct tb_app *a);
+void tb_app_clock_stop(struct tb_app *a);
 
 #endif

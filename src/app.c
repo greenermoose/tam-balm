@@ -6,8 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
+#include "tam-balm/clock.h"
 #include "tam-balm/shot.h"
 
 /* A program that asks us to hold the picture and then dies must not freeze
@@ -96,6 +98,36 @@ static void draw(void *data) {
 
 void tb_app_request_draw(struct tb_app *a) {
     (void)tam_loop_defer(a->loop, draw, a);
+}
+
+static bool on_clock_tick(void *data) {
+    struct tb_app *a = data;
+    a->clock_timer = 0;
+    tb_app_clock_start(a);
+    tb_app_request_draw(a);
+    return false;
+}
+
+void tb_app_clock_stop(struct tb_app *a) {
+    if (a->clock_timer > 0 && a->loop != NULL) {
+        tam_loop_timer_cancel(a->loop, a->clock_timer);
+    }
+    a->clock_timer = 0;
+}
+
+void tb_app_clock_start(struct tb_app *a) {
+    tb_app_clock_stop(a);
+    struct timespec ts = {0};
+    if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
+        struct tm tm;
+        if (localtime_r(&ts.tv_sec, &tm) != NULL) {
+            tb_desk_clock(&a->desk, &tm);
+        }
+    }
+    if (a->loop != NULL) {
+        a->clock_timer = tam_loop_timer(a->loop, tb_clock_next_tick_ms(&ts),
+            on_clock_tick, a);
+    }
 }
 
 /* A terminal started: listen to it and wait for its program. */
@@ -269,6 +301,7 @@ void tb_app_init(struct tb_app *a, char *const *argv) {
 }
 
 void tb_app_free(struct tb_app *a) {
+    tb_app_clock_stop(a);
     if (a->shot.pid > 0) {
         tam_loop_remove_child(a->loop, a->shot.pid);
         while (waitpid(a->shot.pid, NULL, 0) < 0 && errno == EINTR) {
