@@ -10,12 +10,11 @@
 #include "tam-balm/config.h"
 #include "tam-balm/mode.h"
 
-#define REPEAT_DELAY_MS 600 /* as in tam-pane */
-#define REPEAT_EVERY_MS 40
-
 void tb_keyboard_init(struct tb_keyboard *k, const char *layout) {
     memset(k, 0, sizeof(*k));
     tam_vte_kbd_init(&k->kbd);
+    k->repeat.delay = TB_REPEAT_DELAY_DEFAULT;
+    k->repeat.rate = TB_REPEAT_RATE_DEFAULT;
     const struct tam_vte_layout *found =
         layout != NULL ? tam_vte_layout_find(layout) : NULL;
     if (found != NULL) {
@@ -58,8 +57,8 @@ static bool on_repeat(void *data) {
 
 static bool on_repeat_start(void *data) {
     struct tb_app *a = data;
-    a->keyboard.repeat_timer = tam_loop_timer(a->loop, REPEAT_EVERY_MS,
-        on_repeat, a);
+    a->keyboard.repeat_timer = tam_loop_timer(a->loop,
+        1000 / a->keyboard.repeat.rate, on_repeat, a);
     (void)on_repeat(a);
     return false;
 }
@@ -275,7 +274,7 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
     send_key(a, code, TAM_VTE_KEY_PRESS);
     if (!tam_vte_key_is_modifier(code)) {
         k->repeat_code = code;
-        k->repeat_timer = tam_loop_timer(a->loop, REPEAT_DELAY_MS,
+        k->repeat_timer = tam_loop_timer(a->loop, k->repeat.delay,
             on_repeat_start, a);
     }
 }

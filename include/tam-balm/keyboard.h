@@ -9,6 +9,7 @@
 
 #include <tam_vte_keys.h>
 
+#include "tam-balm/config.h"
 #include "tam-balm/keys.h"
 
 struct tb_app;
@@ -17,6 +18,7 @@ struct tb_keyboard {
     struct tam_vte_kbd kbd;
     int repeat_timer;
     uint32_t repeat_code;
+    struct tb_repeat repeat; /* the defaults until main reads the file */
     unsigned char ours[TAM_VTE_KEY_COUNT / 8]; /* held keys we kept */
 };
 

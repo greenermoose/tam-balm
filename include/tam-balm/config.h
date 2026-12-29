@@ -8,6 +8,18 @@
 #define TB_BLANK_AFTER_DEFAULT 300 /* seconds */
 #define TB_BLANK_AFTER_MAX 86400
 
+/* Key repeat, shared with the desktop session, whose profile in tam-twig
+ * reads the same file with the same defaults and limits. */
+#define TB_REPEAT_DELAY_DEFAULT 250 /* milliseconds */
+#define TB_REPEAT_DELAY_MAX 5000
+#define TB_REPEAT_RATE_DEFAULT 40 /* repeats per second */
+#define TB_REPEAT_RATE_MAX 200
+
+struct tb_repeat {
+    unsigned delay; /* before a held key repeats */
+    unsigned rate;
+};
+
 struct tb_config {
     unsigned blank_after; /* idle seconds before a display blanks; 0: never */
 };
@@ -20,5 +32,9 @@ char *tb_path(tam_xdg_kind_t kind, const char *leaf);
  * not an error. Returns 0, or -1 when something in it was not understood; the
  * rest still counts. */
 int tb_config_load(struct tb_config *cfg, const char *path);
+/* Read ~/.config/tamlinux/keyboard.ini at path the same way. */
+int tb_repeat_load(struct tb_repeat *repeat, const char *path);
+/* That file's path. The caller frees it; NULL when there is no home. */
+char *tb_repeat_path(void);
 
 #endif

@@ -163,6 +163,20 @@ USING IT
 
 SETTINGS
 
+  Key repeat is in ~/.config/tamlinux/keyboard.ini, which the desktop
+  session reads too, so a held key repeats the same in both.
+  config/keyboard.ini is an example:
+
+    [repeat]
+    # Milliseconds before a held key repeats, 1 to 5000.
+    delay = 250
+    # Repeats per second, 1 to 200.
+    rate = 40
+
+  With no file, the delay is 250 and the rate 40. A value out of range keeps
+  its default. Comments go on their own lines. tam-balm reads the file at
+  start; the desktop reads it at start and when tam-pane reloads.
+
   ~/.config/tam-balm/tam-balm.ini, read at start. config/tam-balm.ini is
   an example:
 

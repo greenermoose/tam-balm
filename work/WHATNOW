@@ -3,10 +3,15 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W31
+Updated: 2026-12-29, with W32
 
 
 STATE
+
+  W32 on dev, 0.4.9: key repeat comes from
+  ~/.config/tamlinux/keyboard.ini, as in the desktop (250 ms, 40 a second
+  without it). Installed in ~/.local/bin, with 0.4.8 kept as
+  tam-balm-0.4.8. Fred has not tried it.
 
   W31 on dev, 0.4.8: the Set mode is now called Tuple.
 

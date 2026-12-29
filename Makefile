@@ -64,7 +64,7 @@ TESTS = $(B)/tests/test_keys $(B)/tests/test_card $(B)/tests/test_console \
 	$(B)/tests/test_desk $(B)/tests/test_mode \
 	$(B)/tests/test_idle $(B)/tests/test_pointer $(B)/tests/test_mouse \
 	$(B)/tests/test_gesture $(B)/tests/test_handoff $(B)/tests/test_shot \
-	$(B)/tests/test_macros
+	$(B)/tests/test_macros $(B)/tests/test_repeat
 
 all:
 	+@$(RUN_SESSION) "tam-balm: all" $(MAKE) --no-print-directory _all

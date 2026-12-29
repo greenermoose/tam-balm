@@ -170,7 +170,8 @@ static void usage(FILE *out) {
         "List display names, left to right, one per line, in\n"
         "~/.config/tam-balm/displays.\n"
         "A display blanks after five idle minutes; set blank_after under\n"
-        "[display] in ~/.config/tam-balm/tam-balm.ini.\n", out);
+        "[display] in ~/.config/tam-balm/tam-balm.ini.\n"
+        "Key repeat is [repeat] in ~/.config/tamlinux/keyboard.ini.\n", out);
 }
 
 static const char *option_value(int argc, char **argv, int *i) {
@@ -264,6 +265,11 @@ static int run_console(int heartbeat, void *data) {
         fprintf(stderr, "tam-balm: %s is not all understood\n", config_path);
     }
     free(config_path);
+    char *repeat_path = tb_repeat_path();
+    if (tb_repeat_load(&app.keyboard.repeat, repeat_path) < 0) {
+        fprintf(stderr, "tam-balm: %s is not all understood\n", repeat_path);
+    }
+    free(repeat_path);
     app.seat.blank_after = (uint64_t)config.blank_after * 1000;
     char *mode_path = tb_path(TAM_XDG_STATE, "mode");
     tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
