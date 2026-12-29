@@ -64,6 +64,10 @@ void tb_desk_free(struct tb_desk *d);
 
 /* Show workspace number, starting any empty terminal it covers. */
 void tb_desk_workspace(struct tb_desk *d, unsigned number);
+/* Launch argv in the focused workspace if empty, else the first unused tag.
+ * Returns -1 with the reason in err if all 9 tags are open or launch fails. */
+int tb_desk_launch(struct tb_desk *d, char *const *argv, char *err,
+    size_t errlen);
 /* The workspace shown before. */
 void tb_desk_back(struct tb_desk *d);
 /* The next mode, starting any empty terminal it brings into view. False,

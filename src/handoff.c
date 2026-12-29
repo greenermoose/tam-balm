@@ -172,26 +172,43 @@ static void on_child_exit(pid_t pid, int status, void *data) {
     } else {
         format_error(h, status, reply, sizeof(reply));
     }
-    write_reply(h->reply_fd, reply);
     if (h->reply_fd >= 0) {
+        write_reply(h->reply_fd, reply);
         close(h->reply_fd);
         h->reply_fd = -1;
+    } else if (strncmp(reply, "error ", 6) == 0 && h->ops.notice != NULL) {
+        size_t len = strlen(reply);
+        while (len > 6 && (reply[len - 1] == '\n' || reply[len - 1] == '\r')) {
+            reply[--len] = '\0';
+        }
+        h->ops.notice(h->ctx, reply + 6);
     }
 }
 
-static void start_desktop(struct tb_handoff *h, int client_fd) {
+static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
+    size_t errlen) {
     int p[2];
     if (pipe(p) < 0) {
         write_reply(client_fd, "error cannot create report pipe\n");
-        close(client_fd);
-        return;
+        if (client_fd >= 0) {
+            close(client_fd);
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "cannot create report pipe");
+        }
+        return -1;
     }
     if (set_cloexec(p[0]) < 0 || set_nonblock(p[0]) < 0) {
         close(p[0]);
         close(p[1]);
         write_reply(client_fd, "error cannot configure report pipe\n");
-        close(client_fd);
-        return;
+        if (client_fd >= 0) {
+            close(client_fd);
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "cannot configure report pipe");
+        }
+        return -1;
     }
     h->reply_fd = client_fd;
     h->report_len = 0;
@@ -207,9 +224,14 @@ static void start_desktop(struct tb_handoff *h, int client_fd) {
             h->ops.take(h->ctx);
         }
         write_reply(h->reply_fd, "error cannot start tam-desktop\n");
-        close(h->reply_fd);
-        h->reply_fd = -1;
-        return;
+        if (h->reply_fd >= 0) {
+            close(h->reply_fd);
+            h->reply_fd = -1;
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "cannot start tam-desktop");
+        }
+        return -1;
     }
     if (pid == 0) {
         close(p[0]);
@@ -245,9 +267,32 @@ static void start_desktop(struct tb_handoff *h, int client_fd) {
             h->ops.take(h->ctx);
         }
         write_reply(h->reply_fd, "error cannot watch tam-desktop\n");
-        close(h->reply_fd);
-        h->reply_fd = -1;
+        if (h->reply_fd >= 0) {
+            close(h->reply_fd);
+            h->reply_fd = -1;
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "cannot watch tam-desktop");
+        }
+        return -1;
     }
+    return 0;
+}
+
+int tb_handoff_start_desktop(struct tb_handoff *h, char *err, size_t errlen) {
+    if (h->loop == NULL) {
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "handoff is not available");
+        }
+        return -1;
+    }
+    if (h->child > 0 || h->stopping) {
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "desktop is already running");
+        }
+        return -1;
+    }
+    return start_desktop(h, -1, err, errlen);
 }
 
 static void handle_line(struct tb_handoff_client *c) {
@@ -271,7 +316,7 @@ static void handle_line(struct tb_handoff_client *c) {
         close(fd);
         return;
     }
-    start_desktop(h, fd);
+    (void)start_desktop(h, fd, NULL, 0);
 }
 
 static void on_client_read(int fd, unsigned mask, void *data) {

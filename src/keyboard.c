@@ -33,6 +33,7 @@ void tb_keyboard_stop_repeat(struct tb_app *a) {
 void tb_keyboard_leave(struct tb_app *a) {
     struct tb_keyboard *k = &a->keyboard;
     tb_keyboard_stop_repeat(a);
+    tb_go_close(&a->go);
     tam_vte_kbd_leave(&k->kbd);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         tam_vte_compose_reset(&a->desk.term[n].compose);
@@ -184,7 +185,11 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
         }
         break;
     case TB_ACTION_QUIT:
+        tb_go_close(&a->go);
         tb_desk_ask(&a->desk, true);
+        break;
+    case TB_ACTION_GO_MENU:
+        tb_app_go_toggle(a);
         break;
     case TB_ACTION_PASTE:
         tb_keyboard_paste(a);
@@ -254,13 +259,39 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
     }
     struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
     if (action.kind != TB_ACTION_NONE &&
-        (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT)) {
+        (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT) &&
+        (!a->go.open || action.kind == TB_ACTION_SWITCH_VT ||
+            action.kind == TB_ACTION_GO_MENU)) {
         k->ours[code / 8] |= bit;
         tb_keyboard_run(a, action);
         return;
     }
     if (tb_seat_only_wakes(a, a->desk.focus)) {
         k->ours[code / 8] |= bit;
+        return;
+    }
+    if (a->go.open) {
+        if (!tam_vte_key_is_modifier(code)) {
+            k->ours[code / 8] |= bit;
+            if (code == TAM_VTE_KEY_ESC || code == TAM_VTE_KEY_Q) {
+                tb_app_go_close(a);
+            } else if (code == TAM_VTE_KEY_UP || code == TAM_VTE_KEY_K) {
+                tb_go_move(&a->go, -1);
+                tb_app_request_draw(a);
+            } else if (code == TAM_VTE_KEY_DOWN || code == TAM_VTE_KEY_J) {
+                tb_go_move(&a->go, 1);
+                tb_app_request_draw(a);
+            } else if (code == TAM_VTE_KEY_HOME) {
+                tb_go_select(&a->go, 0);
+                tb_app_request_draw(a);
+            } else if (code == TAM_VTE_KEY_END && a->go.count > 0) {
+                tb_go_select(&a->go, a->go.count - 1);
+                tb_app_request_draw(a);
+            } else if (code == TAM_VTE_KEY_ENTER ||
+                code == TAM_VTE_KEY_KPENTER) {
+                tb_app_go_activate(a, a->go.selected);
+            }
+        }
         return;
     }
     enum tb_answer answer =

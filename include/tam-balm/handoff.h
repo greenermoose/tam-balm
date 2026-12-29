@@ -18,6 +18,7 @@ struct tb_handoff_ops {
     void (*give)(void *ctx);
     void (*take)(void *ctx);
     void (*ended)(void *ctx, int status);
+    void (*notice)(void *ctx, const char *text); /* optional: internal errors */
     const char *command; /* NULL runs "tam-desktop" from PATH */
 };
 
@@ -59,6 +60,9 @@ void tb_handoff_close(struct tb_handoff *h);
 
 /* True while tam-desktop is running. */
 bool tb_handoff_running(const struct tb_handoff *h);
+/* Start tam-desktop directly (without a socket client), e.g. from the Go menu.
+ * Returns 0 once started, or -1 with the reason in err. */
+int tb_handoff_start_desktop(struct tb_handoff *h, char *err, size_t errlen);
 /* Forward SIGTERM to the running child and end with status once it exits. */
 void tb_handoff_stop(struct tb_handoff *h, int status);
 

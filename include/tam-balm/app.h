@@ -13,6 +13,7 @@
 
 #include "tam-balm/desk.h"
 #include "tam-balm/gesture.h"
+#include "tam-balm/go.h"
 #include "tam-balm/handoff.h"
 #include "tam-balm/keyboard.h"
 #include "tam-balm/macros.h"
@@ -42,6 +43,7 @@ struct tb_app {
     struct tb_keyboard keyboard;
     struct tb_macros macros;
     struct tb_gesture gesture;
+    struct tb_go_menu go;
     struct tb_handoff handoff;
     struct tb_shot_job shot;
     int clock_timer;
@@ -71,6 +73,10 @@ void tb_app_flush(struct tb_app *a, struct tb_console *c);
 void tb_app_close_terminal(struct tb_app *a, size_t index, int status);
 /* Save what the focused display shows as a PNG in a child process. */
 void tb_app_screenshot(struct tb_app *a);
+/* Toggle, close, or activate an entry in the Go menu. */
+void tb_app_go_toggle(struct tb_app *a);
+void tb_app_go_close(struct tb_app *a);
+void tb_app_go_activate(struct tb_app *a, size_t index);
 /* Start (or refresh) the minute-boundary clock timer, or stop it while away. */
 void tb_app_clock_start(struct tb_app *a);
 void tb_app_clock_stop(struct tb_app *a);

@@ -158,6 +158,42 @@ void tb_view_tip(struct tb_view *v,
     }
 }
 
+void tb_view_menu(struct tb_view *v, const char *const *labels, size_t count,
+    size_t selected) {
+    bool open = labels != NULL && count > 0;
+    if (count > TB_GO_MAX) {
+        count = TB_GO_MAX;
+    }
+    if (!open) {
+        if (v->menu_open || v->menu_count != 0) {
+            v->menu_open = false;
+            v->menu_count = 0;
+            v->menu_selected = 0;
+            mark_all(v);
+        }
+        return;
+    }
+    if (selected >= count) {
+        selected = count - 1;
+    }
+    bool changed = !v->menu_open || v->menu_count != count ||
+        v->menu_selected != selected;
+    for (size_t i = 0; i < count; i++) {
+        char next[TB_GO_LABEL_MAX];
+        snprintf(next, sizeof(next), "%s", labels[i] != NULL ? labels[i] : "");
+        if (strcmp(v->menu_labels[i], next) != 0) {
+            memcpy(v->menu_labels[i], next, sizeof(next));
+            changed = true;
+        }
+    }
+    v->menu_open = true;
+    v->menu_count = count;
+    v->menu_selected = selected;
+    if (changed) {
+        mark_all(v);
+    }
+}
+
 void tb_view_ask(struct tb_view *v, const char *question) {
     if (strncmp(v->ask, question, sizeof(v->ask) - 1) != 0) {
         snprintf(v->ask, sizeof(v->ask), "%s", question);
@@ -265,10 +301,16 @@ static int status_col(const struct tb_view *v, int x, int y) {
     return col < cols ? col : -1;
 }
 
+bool tb_view_on_go(const struct tb_view *v, int x, int y) {
+    int col = status_col(v, x, y);
+    return col >= 0 && col < TB_VIEW_GO_COLS;
+}
+
 unsigned tb_view_on_workspace(const struct tb_view *v, int x, int y) {
     int col = status_col(v, x, y);
-    return col >= 0 && col < 3 * (int)v->workspaces ? (unsigned)col / 3 + 1
-        : 0;
+    return col >= TB_VIEW_WS_COL &&
+        col < TB_VIEW_WS_COL + 3 * (int)v->workspaces
+        ? (unsigned)(col - TB_VIEW_WS_COL) / 3 + 1 : 0;
 }
 
 bool tb_view_on_mode(const struct tb_view *v, int x, int y) {
@@ -276,7 +318,7 @@ bool tb_view_on_mode(const struct tb_view *v, int x, int y) {
     if (v->mode == NULL || col < 0) {
         return false;
     }
-    int first = 3 * (int)v->workspaces + 2;
+    int first = TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2;
     return col >= first && col < first + (int)strlen(v->mode);
 }
 
@@ -355,9 +397,9 @@ static void say(struct tam_vte_term *t, const char *format, ...) {
     }
 }
 
-/* How many columns the workspaces, the mode and the scroll distance take. */
+/* How many columns Go, the workspaces, the mode and the scroll distance take. */
 static int status_left(const struct tb_view *v) {
-    int n = 3 * (int)v->workspaces;
+    int n = TB_VIEW_WS_COL + 3 * (int)v->workspaces;
     if (v->mode != NULL) {
         n += 2 + (int)strlen(v->mode);
     }
@@ -454,6 +496,9 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
         say(&t, "\033[100m\033[2K %s", v->notice);
     } else {
         say(&t, "\033[100m\033[2K"); /* the whole row gray */
+        const char *go_look = v->menu_open ? "\033[1;30;46m"
+            : tb_view_on_go(v, v->ptr_x, v->ptr_y) ? "\033[97;48;5;243m" : "";
+        say(&t, "%s Go \033[22;39;100m ", go_look);
         /* Moving the pointer on or off the line draws it again. */
         unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
         for (unsigned i = 1; i <= v->workspaces; i++) {
@@ -506,10 +551,91 @@ static int text_cols(const char *s) {
     return n;
 }
 
+static int menu_cols(const struct tb_view *v) {
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    int wide = TB_VIEW_GO_COLS;
+    for (size_t i = 0; i < v->menu_count; i++) {
+        int n = text_cols(v->menu_labels[i]) + 4;
+        if (n > wide) {
+            wide = n;
+        }
+    }
+    return wide > cols ? cols : wide;
+}
+
+static int menu_rows(const struct tb_view *v) {
+    if (!v->menu_open || v->menu_count == 0 || v->font.cell_h <= 0) {
+        return 0;
+    }
+    int max_rows = (v->height - v->status_h) / v->font.cell_h;
+    if (max_rows <= 0) {
+        return 0;
+    }
+    return (int)v->menu_count < max_rows ? (int)v->menu_count : max_rows;
+}
+
+int tb_view_on_menu(const struct tb_view *v, int x, int y) {
+    if (!v->menu_open || v->ask[0] != '\0' || v->notice[0] != '\0') {
+        return -1;
+    }
+    int rows = menu_rows(v);
+    int wide = menu_cols(v);
+    if (rows <= 0 || wide <= 0) {
+        return -1;
+    }
+    if (x < v->pad || x >= v->pad + wide * v->font.cell_w ||
+        y < v->status_h || y >= v->status_h + rows * v->font.cell_h) {
+        return -1;
+    }
+    return (y - v->status_h) / v->font.cell_h;
+}
+
+/* The Go dropdown menu, anchored under "Go" at column 0. */
+static void draw_menu(struct tb_view *v, uint8_t *map, size_t pitch) {
+    if (!v->menu_open || v->ask[0] != '\0' || v->notice[0] != '\0') {
+        return;
+    }
+    int rows = menu_rows(v);
+    int wide = menu_cols(v);
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    if (rows <= 0 || wide <= 0 || cols <= 0) {
+        return;
+    }
+    struct tam_vte_term t;
+    if (tam_vte_term_init(&t, cols, rows) < 0) {
+        return;
+    }
+    say(&t, "\033[?25l\033[?7l");
+    for (int i = 0; i < rows; i++) {
+        const char *look = (size_t)i == v->menu_selected
+            ? "\033[1;30;46m" : "\033[22;97;48;5;238m";
+        say(&t, "\033[%d;1H%s%*s\033[%d;1H  %s\033[22;39;49m", i + 1, look,
+            wide, "", i + 1, v->menu_labels[i]);
+    }
+    size_t x = (size_t)v->pad;
+    size_t span = (size_t)(wide * v->font.cell_w) * sizeof(*v->strip);
+    int cell_h = v->font.cell_h;
+    for (int i = 0; i < rows; i++) {
+        int at = v->status_h + i * cell_h;
+        if (at + cell_h > v->height) {
+            break;
+        }
+        tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
+            i, false, NULL, NULL);
+        for (int y = 0; y < cell_h; y++) {
+            uint8_t *line = map + (size_t)(at + y) * pitch;
+            memcpy(line + x * sizeof(*v->strip),
+                v->strip + (size_t)y * (size_t)v->width + x, span);
+            draw_pointer_line(v, (uint32_t *)(void *)line, at + y);
+        }
+    }
+    tam_vte_term_free(&t);
+}
+
 /* The help box, under what the pointer is on. It is drawn last, over the
  * terminal's rows. */
 static void draw_tip(struct tb_view *v, uint8_t *map, size_t pitch) {
-    if (v->tip[0][0] == '\0') {
+    if (v->menu_open || v->tip[0][0] == '\0') {
         return;
     }
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
@@ -521,13 +647,15 @@ static void draw_tip(struct tb_view *v, uint8_t *map, size_t pitch) {
     wide = wide > cols ? cols : wide;
     unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
     int col;
-    if (over != 0) {
-        col = 3 * ((int)over - 1);
+    if (tb_view_on_go(v, v->ptr_x, v->ptr_y)) {
+        col = 0;
+    } else if (over != 0) {
+        col = TB_VIEW_WS_COL + 3 * ((int)over - 1);
     } else if (tb_view_on_clock(v, v->ptr_x, v->ptr_y)) {
         int clen = 0, ccol = clock_col(v, &clen);
         col = ccol >= 0 ? ccol + (clen - wide) / 2 : (cols - wide) / 2;
     } else {
-        col = 3 * (int)v->workspaces + 2;
+        col = TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2;
     }
     if (col + wide > cols) {
         col = cols - wide;
@@ -782,6 +910,7 @@ void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
     } else {
         draw_console(v, index, map, pitch);
     }
+    draw_menu(v, map, pitch);
     draw_tip(v, map, pitch);
     v->ptr_drawn_x[index] = v->ptr_shown_x = v->ptr_x;
     v->ptr_drawn_y[index] = v->ptr_shown_y = v->ptr_y;

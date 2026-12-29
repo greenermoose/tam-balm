@@ -3,10 +3,16 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W34
+Updated: 2026-12-29, with W35
 
 
 STATE
+
+  W35 on dev, 0.4.12: far-left Go menu on the top status line (click Go
+  or Meta+Space) with PATH-filtered built-in Tamlinux defaults, optional
+  ~/.config/tam-balm/go.ini customization, direct tam-desktop VT handoff,
+  unused-workspace command launch, and quit-to-shell confirmation.
+  make test, make sanitize, and make test-vm pass.
 
   W34 on dev, 0.4.11: Meta+Left and Meta+Right move keyboard focus
   between displays (left/right with wrap-around), alongside Meta+comma

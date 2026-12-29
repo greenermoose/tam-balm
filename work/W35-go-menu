@@ -1,0 +1,52 @@
+W35 TOP-BAR GO MENU
+
+Date: 2026-12-29
+AI harness: agy 1.6.5
+AI model: gemini-neon-medium
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred:
+
+    "/plan In tam-balm, add a Go menu to the top bar, far left. This should
+    allow you to run commands, including tam-desktop, or quit from tam-balm
+    to return to the rootstock-provided console shell. Ask if you have
+    questions."
+    (Chose built-in defaults filtered by PATH plus optional go.ini, unused
+    workspace launch for commands, Meta+Space shortcut, and quit
+    confirmation.)
+    "[Approved] implementation_plan.md"
+
+DONE
+
+  - Added include/tam-balm/go.h, src/go.c, and config/go.ini for the Go
+    menu model, PATH-filtered built-in defaults (Desktop, Files, Editor,
+    Spreadsheet, Guide, Power, Quit to shell), optional
+    ~/.config/tam-balm/go.ini customization, and selection navigation.
+  - Updated view.h/c to draw the far-left Go button and dropdown menu
+    (shifting workspaces/mode by TB_VIEW_WS_COL), with hit-testing and
+    clean repaint on close.
+  - Added tb_handoff_start_desktop (with notice callback) in handoff.h/c
+    and tb_desk_launch (unused workspace across single, Tuple, Mirror, and
+    Wend modes) plus Go hover help in desk.h/c.
+  - Bound Meta+Space in keys.h/c, wired keyboard/mouse navigation and
+    activation in keyboard.c, gesture.c, app.h/c, and main.c, and updated
+    keys/keybindings.md, README, ROADMAP.md, and VERSION (0.4.12).
+  - Added tests/test_go.c and updated test_keys, test_console, test_desk,
+    test_gesture, and test_handoff. make test, make sanitize, and
+    TAM_STALL_LIMIT=120 make test-vm (vm one and vm three) all pass.
+
+TRANSCRIPT
+
+  Retained privately by the author.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Fred's trial on a text console: verify Go button hover/click,
+    Meta+Space toggle, command launch, tam-desktop handoff, and quit to
+    shell.

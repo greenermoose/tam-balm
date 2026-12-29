@@ -60,6 +60,12 @@ static void handoff_ended(void *ctx, int status) {
     tb_app_end(ctx, status);
 }
 
+static void handoff_notice(void *ctx, const char *text) {
+    struct tb_app *a = ctx;
+    tb_desk_notice(&a->desk, text);
+    tb_app_request_draw(a);
+}
+
 /* Full path of a command in $PATH, or NULL. The caller frees it. */
 static char *find_command(const char *name) {
     const char *path = getenv("PATH");
@@ -92,6 +98,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
             .give = handoff_give,
             .take = handoff_take,
             .ended = handoff_ended,
+            .notice = handoff_notice,
         };
         if (tb_handoff_open(&a->handoff, a->loop, sock, before, &ops, a,
                 herr, sizeof(herr)) == 0) {
@@ -155,6 +162,8 @@ static void usage(FILE *out) {
         "      Meta+Left, Meta+Right, Meta+comma and Meta+period move the\n"
         "      keyboard between displays.\n"
         "      Meta+Shift+M changes mode: tuple, mirror, wend.\n"
+        "      Meta+Space (or clicking Go at the far left of the status line)\n"
+        "      opens the Go menu to run commands, start tam-desktop, or quit.\n"
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"
@@ -280,6 +289,11 @@ static int run_console(int heartbeat, void *data) {
     char *clock_path = tb_path(TAM_XDG_STATE, "clock-format");
     tb_desk_set_clock_format(&app.desk, tb_clock_load(clock_path));
     free(clock_path);
+    char *go_path = tb_path(TAM_XDG_CONFIG, "go.ini");
+    if (tb_go_load(&app.go, go_path, NULL) < 0) {
+        fprintf(stderr, "tam-balm: %s is not all understood\n", go_path);
+    }
+    free(go_path);
     char err[512] = "out of memory";
     /* Blocked here, delivered through the loop, so we always clean up. */
     static const int signals[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};

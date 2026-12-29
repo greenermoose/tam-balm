@@ -13,6 +13,7 @@ program in the terminal, encoded as `tam-last` encodes it.
 | `Meta+1` to `Meta+9` | Show a workspace, starting a shell in each empty terminal it covers | 0.0.3 |
 | `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
 | `Meta+Shift+M` | Change mode: Tuple, Mirror, Wend, and round again. Nothing with one display | 0.0.6 |
+| `Meta+Space` | Open or close the Go menu on the far left of the status line (`Up`/`Down` or `j`/`k` move, `Enter` runs, `Escape` closes) | 0.4.12 |
 | `Meta+Left` / `Meta+Right`, `Meta+,` / `Meta+.` | Move the keyboard to the display on the left or right, wrapping around | 0.0.3 (arrows 0.4.11) |
 | `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |
 
@@ -46,6 +47,7 @@ for the mouse. Otherwise `PgUp` and `PgDn` go to the program.
 | Type | The arrow hides until the mouse moves or clicks again | 0.1.1 |
 | Drag, double click, triple click | Mark text, a word or a line; letting go copies it | 0.1.2 |
 | Right click | Paste what was copied | 0.1.8 |
+| Click `Go` in the status line | Open or close the Go menu to run commands, start `tam-desktop`, or quit to the console shell | 0.4.12 |
 | Click the mode in the status line | Change mode, as `Meta+Shift+M` | 0.1.4 |
 | Point at a tag or the mode in the status line | A box says what it is and what a click does | 0.4.7 |
 

@@ -17,6 +17,12 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.12 adds a Go menu at the far left of the status line,
+  opened by clicking Go or pressing Meta+Space. It runs built-in Tamlinux
+  commands found in PATH (or custom entries from ~/.config/tam-balm/go.ini)
+  in an unused workspace, starts tam-desktop via VT handoff, or asks to
+  quit tam-balm and return to the login shell.
+
   Version 0.4.11 adds Meta+Left and Meta+Right to move the keyboard focus
   between displays, left or right with wrap-around, alongside Meta+comma
   and Meta+period.
@@ -220,6 +226,7 @@ WHERE THINGS ARE
     desk           the nine terminals and which display shows which
     mode           the saved mode
     clock          the status-line clock, calendar popup, and saved format
+    go             the top-bar Go menu, built-in defaults, and go.ini
     idle           each display's idle time
     config         the settings file
     keys           the keys tam-balm keeps

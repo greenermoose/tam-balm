@@ -176,7 +176,12 @@ void tb_desk_tips(struct tb_desk *d) {
         struct tb_view *v = &d->view[i];
         char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX] = {{0}};
         unsigned number = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
-        if (number != 0) {
+        if (!v->menu_open && tb_view_on_go(v, v->ptr_x, v->ptr_y)) {
+            snprintf(tip[0], TB_VIEW_TIP_MAX,
+                "Go menu: run commands, desktop, or quit");
+            snprintf(tip[1], TB_VIEW_TIP_MAX,
+                "Click or Meta+Space opens it");
+        } else if (number != 0) {
             tag_tip(d, i, number, tip);
         } else if (tb_view_on_mode(v, v->ptr_x, v->ptr_y)) {
             mode_tip(d, tip);
@@ -408,6 +413,80 @@ void tb_desk_workspace(struct tb_desk *d, unsigned number) {
     }
     (void)tb_ws_select(&d->ws, d->focus, number);
     show_started(d);
+}
+
+int tb_desk_launch(struct tb_desk *d, char *const *argv, char *err,
+    size_t errlen) {
+    if (d->count == 0) {
+        snprintf(err, errlen, "No display available");
+        return -1;
+    }
+    size_t target = shown(d, d->focus);
+    bool found = !d->open[target];
+    unsigned target_ws = 0;
+    size_t target_disp = d->focus;
+
+    if (!found) {
+        if (d->count > 1 && d->ws.mode == TB_WS_TUPLE) {
+            unsigned ws_count = tb_ws_count(&d->ws);
+            for (unsigned ws = 1; ws <= ws_count && !found; ws++) {
+                size_t tag = (size_t)(ws - 1) * d->count + d->focus;
+                if (tag < TB_WS_TERMINALS && !d->open[tag]) {
+                    target = tag;
+                    target_ws = ws;
+                    target_disp = d->focus;
+                    found = true;
+                }
+            }
+            for (unsigned ws = 1; ws <= ws_count && !found; ws++) {
+                for (size_t disp = 0; disp < d->count; disp++) {
+                    size_t tag = (size_t)(ws - 1) * d->count + disp;
+                    if (tag < TB_WS_TERMINALS && !d->open[tag]) {
+                        target = tag;
+                        target_ws = ws;
+                        target_disp = disp;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        } else {
+            for (size_t tag = 0; tag < TB_WS_TERMINALS; tag++) {
+                if (!d->open[tag]) {
+                    target = tag;
+                    target_ws = (unsigned)(tag + 1);
+                    found = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!found) {
+        snprintf(err, errlen, "All %d workspaces are in use", TB_WS_TERMINALS);
+        return -1;
+    }
+    if (target_ws != 0) {
+        (void)tb_ws_select(&d->ws, d->focus, target_ws);
+        d->focus = target_disp;
+    }
+
+    struct tb_console_config size = {
+        .argv = argv,
+        .socket_path = d->socket_path,
+    };
+    if (!fit(d, target, false, &size)) {
+        snprintf(err, errlen, "Display is too small");
+        return -1;
+    }
+    if (tb_console_open(&d->term[target], &size, err, errlen) < 0) {
+        return -1;
+    }
+    d->open[target] = true;
+    if (d->opened != NULL) {
+        d->opened(d->ctx, target);
+    }
+    return show(d, ~0u, err, errlen);
 }
 
 void tb_desk_back(struct tb_desk *d) {

@@ -90,13 +90,16 @@ static void check_hover(struct tb_view *v) {
     size_t pitch = 480 * sizeof(plain[0]);
     /* The second number's left edge, which the arrow at the right of the
      * same number does not cover. */
-    int left = v->pad + 3 * v->font.cell_w, y = v->status_h / 2;
+    int left = v->pad + (TB_VIEW_WS_COL + 3) * v->font.cell_w;
+    int y = v->status_h / 2;
     int x = left + 2 * v->font.cell_w;
+    CHECK(tb_view_on_go(v, v->pad, y));
     CHECK(tb_view_on_workspace(v, left, y) == 2);
     CHECK(tb_view_on_workspace(v, left - 1, y) == 1);
     CHECK(tb_view_on_workspace(v, left, v->status_h) == 0);
     CHECK(tb_view_on_workspace(v,
-        v->pad + 3 * (int)v->workspaces * v->font.cell_w, y) == 0);
+        v->pad + (TB_VIEW_WS_COL + 3 * (int)v->workspaces) * v->font.cell_w,
+        y) == 0);
     v->stale_all[0] = true;
     tb_view_pointer(v, -1, -1);
     tb_view_draw(v, 0, plain, pitch);
@@ -110,7 +113,8 @@ static void check_hover(struct tb_view *v) {
 
     /* The mode's name too: its first letter's cell, the pointer further
      * along it. */
-    left = v->pad + (3 * (int)v->workspaces + 2) * v->font.cell_w;
+    left = v->pad + (TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2) *
+        v->font.cell_w;
     CHECK(tb_view_on_mode(v, left, y));
     tb_view_pointer(v, left + 2 * v->font.cell_w, y);
     tb_view_draw(v, 0, over, pitch);
@@ -150,7 +154,8 @@ static void check_close(struct tb_view *v) {
 
     /* Room for the X and not the name. */
     int width = v->width;
-    int narrow = 3 * (int)v->workspaces + 2 + (int)strlen(v->mode) + 3;
+    int narrow = TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2 +
+        (int)strlen(v->mode) + 3;
     v->width = 2 * v->pad + narrow * v->font.cell_w;
     CHECK(tb_view_on_close(v, v->pad + (narrow - 1) * v->font.cell_w, y));
     v->width -= v->font.cell_w; /* nor for the X */
@@ -181,8 +186,14 @@ static void check_tags(struct tb_desk *d) {
     tb_desk_tips(d);
     tb_view_draw(v, 0, plain, pitch);
 
+    /* Hovering Go shows its help box. */
+    tb_view_pointer(v, v->pad + cw, y);
+    tb_desk_tips(d);
+    CHECK(strncmp(v->tip[0], "Go menu:", 8) == 0);
+    CHECK(strstr(v->tip[1], "Meta+Space") != NULL);
+
     /* The second number here is tag 5, which no terminal has yet. */
-    tb_view_pointer(v, v->pad + 4 * cw, y);
+    tb_view_pointer(v, v->pad + (TB_VIEW_WS_COL + 4) * cw, y);
     tb_desk_tips(d);
     CHECK(strcmp(v->tip[0], "Tag 5: no terminal") == 0);
     CHECK(strcmp(v->tip[1], "Not shown on a display") == 0);
@@ -191,16 +202,17 @@ static void check_tags(struct tb_desk *d) {
     memcpy(over, plain, size);
     tb_view_draw(v, 0, over, pitch);
     size_t under = (size_t)(v->status_h * 2) * (size_t)v->width +
-        (size_t)(v->pad + 4 * cw);
+        (size_t)(v->pad + (TB_VIEW_WS_COL + 4) * cw);
     CHECK(over[under] != plain[under]);
 
     /* The first is the tag it shows now. */
-    tb_view_pointer(v, v->pad + cw, y);
+    tb_view_pointer(v, v->pad + (TB_VIEW_WS_COL + 1) * cw, y);
     tb_desk_tips(d);
     CHECK(strncmp(v->tip[0], "Tag 2: ", 7) == 0);
     CHECK(strncmp(v->tip[1], "Shown on: center", 16) == 0);
 
-    tb_view_pointer(v, v->pad + (3 * (int)v->workspaces + 2) * cw, y);
+    tb_view_pointer(v, v->pad + (TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2) *
+        cw, y);
     tb_desk_tips(d);
     CHECK(strncmp(v->tip[0], "Tuple:", 4) == 0);
     CHECK(strcmp(v->tip[1], "Click or Meta+Shift+M changes to Mirror") == 0);
@@ -281,7 +293,8 @@ static void check_clock(struct tb_desk *d) {
     /* Narrow display: clock stays when title no longer fits, and drops
      * before X when even narrower. */
     int saved_w = v->width;
-    int left = 3 * (int)v->workspaces + 2 + (int)strlen(v->mode);
+    int left = TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2 +
+        (int)strlen(v->mode);
     int mid_cols = 2 * (left + 2) + clen;
     v->width = 2 * v->pad + mid_cols * cw;
     int mid_x = v->pad + ((mid_cols - clen) / 2) * cw;
@@ -465,7 +478,7 @@ int main(void) {
     CHECK(d.view[0].workspaces == 9);
     /* One display has no mode to choose: none shown, nothing to click. */
     CHECK(d.view[0].mode == NULL && !tb_view_on_mode(&d.view[0],
-        d.view[0].pad + 29 * d.view[0].font.cell_w, 0));
+        d.view[0].pad + (TB_VIEW_WS_COL + 29) * d.view[0].font.cell_w, 0));
     CHECK(shows(&d) == 2 && d.focus == 0 && d.view[0].focused);
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 123 && d.focus == 1); /* still on the same display */
@@ -492,6 +505,31 @@ int main(void) {
     CHECK(shows(&d) == 12 && d.focus == 1 && opened == had);
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 123);
+
+    /* Launching a command from Go opens in an unused tag, or focused if empty. */
+    char *const launch_argv[] = {"/bin/cat", NULL};
+    /* Close tags 3..8 so only 0..2 are open before testing launch. */
+    for (size_t n = 3; n < TB_WS_TERMINALS; n++) {
+        if (d.open[n]) {
+            reap(&d, n);
+        }
+    }
+    CHECK(tb_desk_launch(&d, launch_argv, err, sizeof(err)) == 0);
+    CHECK(d.open[3] && d.open[4] && d.open[5]);
+    /* Fill remaining tags, then confirm all-9-in-use returns an error. */
+    tb_desk_workspace(&d, 3);
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        CHECK(d.open[n]);
+    }
+    err[0] = '\0';
+    CHECK(tb_desk_launch(&d, launch_argv, err, sizeof(err)) < 0);
+    CHECK(strstr(err, "All 9 workspaces") != NULL);
+    /* Closing the focused terminal lets tb_desk_launch reuse it directly. */
+    size_t focused_tag = tb_ws_terminal(&d.ws, d.focus) - 1;
+    reap(&d, focused_tag);
+    CHECK(!d.open[focused_tag]);
+    CHECK(tb_desk_launch(&d, launch_argv, err, sizeof(err)) == 0);
+    CHECK(d.open[focused_tag]);
 
     size_t left = 0;
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {

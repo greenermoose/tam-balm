@@ -326,7 +326,7 @@ static void check_workspace_click(void) {
     const struct tb_view *v = &app.desk.view[LARGE];
     for (unsigned number = 2; number >= 1; number--) {
         /* The middle of the number, on the status line. */
-        go(LARGE, 3 * (int)number - 2, 0);
+        go(LARGE, TB_VIEW_WS_COL + 3 * (int)number - 2, 0);
         tb_gesture_motion(&app, 0, -v->font.cell_h);
         CHECK(tb_view_on_workspace(v, (int)g->pointer.x,
             (int)g->pointer.y) == number);
@@ -343,8 +343,8 @@ static void check_mode_click(void) {
     CHECK(mkdtemp(dir) != NULL);
     setenv("XDG_STATE_HOME", dir, 1);
     const struct tb_view *v = &app.desk.view[LARGE];
-    /* The mode follows the workspaces: three columns each, then two. */
-    int col = 3 * (int)v->workspaces + 2;
+    /* The mode follows Go and the workspaces: three columns each, then two. */
+    int col = TB_VIEW_WS_COL + 3 * (int)v->workspaces + 2;
     go(LARGE, col, 0);
     tb_gesture_motion(&app, 0, -v->font.cell_h);
     click(BTN_LEFT, true);
@@ -374,6 +374,48 @@ static void check_close_click(void) {
     click(BTN_LEFT, false);
     CHECK(v->console == NULL && app.desk.view[SMALL].console == keep);
     CHECK(app.desk.focus == LARGE && g->marking == NULL);
+}
+
+/* Clicking Go opens the menu, hovering selects rows, clicking outside closes
+ * without marking text, and clicking Quit to shell asks to quit. */
+static void check_go_click(void) {
+    CHECK(tb_go_load(&app.go, NULL, "") == 0);
+    CHECK(app.go.count == 1 && app.go.entries[0].kind == TB_GO_QUIT);
+
+    const struct tb_view *v = &app.desk.view[LARGE];
+    go(LARGE, 1, 0);
+    tb_gesture_motion(&app, 0, -v->font.cell_h);
+    CHECK(tb_view_on_go(v, (int)g->pointer.x, (int)g->pointer.y));
+
+    /* Click Go -> opens on LARGE. */
+    click(BTN_LEFT, true);
+    click(BTN_LEFT, false);
+    CHECK(app.go.open && app.go.display == LARGE);
+    tb_app_draw(&app);
+    CHECK(v->menu_open && v->menu_count == 1);
+
+    /* Click outside -> dismisses cleanly without marking. */
+    go(LARGE, 20, 5);
+    click(BTN_LEFT, true);
+    click(BTN_LEFT, false);
+    CHECK(!app.go.open && g->marking == NULL);
+
+    /* Reopen and click row 0 ("Quit to shell") -> asks to quit. */
+    go(LARGE, 1, 0);
+    tb_gesture_motion(&app, 0, -v->font.cell_h);
+    click(BTN_LEFT, true);
+    click(BTN_LEFT, false);
+    CHECK(app.go.open);
+    tb_app_draw(&app);
+
+    go(LARGE, 1, 0);
+    /* Move pointer onto row 0 of the dropdown (just below status_h). */
+    tb_gesture_motion(&app, 0, -v->pad);
+    CHECK(tb_view_on_menu(v, (int)g->pointer.x, (int)g->pointer.y) == 0);
+    click(BTN_LEFT, true);
+    click(BTN_LEFT, false);
+    CHECK(!app.go.open && app.desk.asking);
+    tb_desk_ask(&app.desk, false);
 }
 
 int main(void) {
@@ -413,6 +455,7 @@ int main(void) {
     check_blank();
     check_workspace_click();
     check_mode_click();
+    check_go_click();
     check_close_click(); /* last: it closes a terminal */
 
     tb_keyboard_stop_repeat(&app);

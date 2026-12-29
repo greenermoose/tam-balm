@@ -66,8 +66,71 @@ static bool held(struct tb_app *a, struct tb_console *c) {
     return true;
 }
 
+static void sync_go_views(struct tb_app *a) {
+    if (a->go.open && (a->go.display >= a->desk.count || a->desk.asking ||
+            a->desk.notice[0] != '\0')) {
+        tb_go_close(&a->go);
+    }
+    const char *labels[TB_GO_MAX];
+    for (size_t i = 0; i < a->go.count && i < TB_GO_MAX; i++) {
+        labels[i] = a->go.entries[i].label;
+    }
+    for (size_t i = 0; i < a->desk.count; i++) {
+        if (a->go.open && i == a->go.display) {
+            tb_view_menu(&a->desk.view[i], labels, a->go.count,
+                a->go.selected);
+        } else {
+            tb_view_menu(&a->desk.view[i], NULL, 0, 0);
+        }
+    }
+}
+
+void tb_app_go_toggle(struct tb_app *a) {
+    if (a->go.open && a->go.display == a->desk.focus) {
+        tb_go_close(&a->go);
+    } else if (a->desk.count > 0 && a->go.count > 0) {
+        tb_desk_notice(&a->desk, "");
+        tb_go_open(&a->go, a->desk.focus);
+    }
+    tb_app_request_draw(a);
+}
+
+void tb_app_go_close(struct tb_app *a) {
+    if (a->go.open) {
+        tb_go_close(&a->go);
+        tb_app_request_draw(a);
+    }
+}
+
+void tb_app_go_activate(struct tb_app *a, size_t index) {
+    if (index >= a->go.count) {
+        tb_app_go_close(a);
+        return;
+    }
+    const struct tb_go_entry *e = &a->go.entries[index];
+    tb_go_close(&a->go);
+    char err[TB_VIEW_NOTICE_MAX];
+    switch (e->kind) {
+    case TB_GO_DESKTOP:
+        if (tb_handoff_start_desktop(&a->handoff, err, sizeof(err)) < 0) {
+            tb_desk_notice(&a->desk, err);
+        }
+        break;
+    case TB_GO_COMMAND:
+        if (tb_desk_launch(&a->desk, e->argv, err, sizeof(err)) < 0) {
+            tb_desk_notice(&a->desk, err);
+        }
+        break;
+    case TB_GO_QUIT:
+        tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_QUIT});
+        return;
+    }
+    tb_app_request_draw(a);
+}
+
 void tb_app_draw(struct tb_app *a) {
     tb_gesture_place_pointer(a);
+    sync_go_views(a);
     tb_desk_tips(&a->desk);
     for (size_t i = 0; i < a->desk.count && i < a->seat.card.count; i++) {
         struct tb_view *v = &a->desk.view[i];
@@ -293,6 +356,7 @@ void tb_app_screenshot(struct tb_app *a) {
 void tb_app_init(struct tb_app *a, char *const *argv) {
     memset(a, 0, sizeof(*a));
     tb_seat_init(&a->seat);
+    tb_go_init(&a->go);
     tb_handoff_init(&a->handoff);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         a->slots[n] = (struct tb_slot){.app = a, .index = n};
@@ -319,6 +383,7 @@ void tb_app_free(struct tb_app *a) {
         }
     }
     tb_desk_free(&a->desk);
+    tb_go_free(&a->go);
     tb_macros_free(&a->macros);
     free(a->gesture.copied);
     a->gesture.copied = NULL;

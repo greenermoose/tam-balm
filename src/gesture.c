@@ -134,7 +134,8 @@ static void motion(struct tb_app *a) {
         }
     } else {
         size_t at = tb_desk_index(&a->desk, g->pointer.id);
-        if (g->marking != NULL || a->desk.asking || at == a->desk.count ||
+        if (g->marking != NULL || a->desk.asking || a->go.open ||
+            at == a->desk.count ||
             !hears_mouse(a, a->desk.view[at].console) ||
             !over_cell(a, at, &col, &row)) {
             return;
@@ -160,6 +161,13 @@ static void point(struct tb_app *a, bool jump, double x, double y) {
     index = jump ? tb_pointer_jump(&g->pointer, row, count, x, y)
         : tb_pointer_move(&g->pointer, row, count, a->desk.focus, x, y);
     tb_seat_use(a, tb_desk_sharing(&a->desk, (size_t)index));
+    if (a->go.open && (size_t)index == a->go.display) {
+        int row_hit = tb_view_on_menu(&a->desk.view[index],
+            (int)g->pointer.x, (int)g->pointer.y);
+        if (row_hit >= 0) {
+            tb_go_select(&a->go, (size_t)row_hit);
+        }
+    }
     tb_app_request_draw(a);
     follow(a, was);
     drag(a);
@@ -232,6 +240,7 @@ void tb_gesture_leave(struct tb_app *a) {
     g->marking = NULL;
     g->pointer.shown = false;
     g->scroll_rest = 0.0;
+    tb_go_close(&a->go);
 }
 
 /* The left button went down on the display at index. */
@@ -324,10 +333,33 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
     if (which == TB_MOUSE_NO_BUTTON) {
         return;
     }
+    if (a->go.open && g->reporting == NULL) {
+        if (button == BTN_LEFT && (size_t)index < a->desk.count) {
+            const struct tb_view *v = &a->desk.view[index];
+            int x = (int)g->pointer.x, y = (int)g->pointer.y;
+            if ((size_t)index == a->go.display) {
+                int row_hit = tb_view_on_menu(v, x, y);
+                if (row_hit >= 0) {
+                    tb_app_go_activate(a, (size_t)row_hit);
+                    return;
+                }
+            }
+            if (tb_view_on_go(v, x, y)) {
+                tb_app_go_toggle(a);
+                return;
+            }
+        }
+        tb_app_go_close(a);
+        return;
+    }
     if (button == BTN_LEFT && g->reporting == NULL &&
         (size_t)index < a->desk.count) {
         const struct tb_view *v = &a->desk.view[index];
         int x = (int)g->pointer.x, y = (int)g->pointer.y;
+        if (tb_view_on_go(v, x, y)) {
+            tb_app_go_toggle(a);
+            return;
+        }
         unsigned number = tb_view_on_workspace(v, x, y);
         if (number != 0) {
             tb_keyboard_run(a, (struct tb_action){
@@ -414,7 +446,7 @@ int tb_scroll_gather(double *rest, double dy, double step) {
  * is, or goes to its program when that asks for the mouse. */
 void tb_gesture_wheel(void *ctx, int v120) {
     struct tb_app *a = ctx;
-    if (tb_seat_only_wakes(a, a->desk.focus)) {
+    if (tb_seat_only_wakes(a, a->desk.focus) || a->go.open) {
         return;
     }
     struct tb_console *c = tb_desk_focused(&a->desk);
@@ -437,7 +469,7 @@ void tb_gesture_scroll(void *ctx, double dy) {
         g->scroll_rest = 0.0;
         return;
     }
-    if (tb_seat_only_wakes(a, a->desk.focus)) {
+    if (tb_seat_only_wakes(a, a->desk.focus) || a->go.open) {
         g->scroll_rest = 0.0;
         return;
     }

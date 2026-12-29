@@ -21,6 +21,8 @@ struct mock_ctx {
     int takes;
     int ended;
     int end_status;
+    int notices;
+    char last_notice[256];
 };
 
 static void mock_give(void *ctx) {
@@ -37,6 +39,12 @@ static void mock_ended(void *ctx, int status) {
     struct mock_ctx *m = ctx;
     m->ended++;
     m->end_status = status;
+}
+
+static void mock_notice(void *ctx, const char *text) {
+    struct mock_ctx *m = ctx;
+    m->notices++;
+    snprintf(m->last_notice, sizeof(m->last_notice), "%s", text);
 }
 
 static void write_file(const char *path, const char *text, mode_t mode) {
@@ -163,6 +171,7 @@ int main(void) {
         .give = mock_give,
         .take = mock_take,
         .ended = mock_ended,
+        .notice = mock_notice,
         .command = script,
     };
     struct tb_handoff h;
@@ -271,6 +280,27 @@ int main(void) {
     CHECK(strstr(reply, "signal 15") != NULL);
     CHECK(m.gives == 5 && m.takes == 5);
     close(fd);
+
+    /* 7b. Direct launch (Go menu) without a socket client: success and error notice. */
+    char derr[128] = "";
+    write_file(mode_path, "ok\n", 0644);
+    CHECK(tb_handoff_start_desktop(&h, derr, sizeof(derr)) == 0);
+    CHECK(tb_handoff_running(&h));
+    CHECK(tb_handoff_start_desktop(&h, derr, sizeof(derr)) < 0);
+    CHECK(strstr(derr, "already running") != NULL);
+    for (int i = 0; i < 200 && tb_handoff_running(&h); i++) {
+        (void)tam_loop_iterate(loop, 15);
+    }
+    CHECK(!tb_handoff_running(&h) && m.gives == 6 && m.takes == 6);
+    CHECK(m.notices == 0);
+
+    write_file(mode_path, "report\n", 0644);
+    CHECK(tb_handoff_start_desktop(&h, derr, sizeof(derr)) == 0);
+    for (int i = 0; i < 200 && tb_handoff_running(&h); i++) {
+        (void)tam_loop_iterate(loop, 15);
+    }
+    CHECK(!tb_handoff_running(&h) && m.gives == 7 && m.takes == 7);
+    CHECK(m.notices == 1 && strcmp(m.last_notice, "cannot start graphics") == 0);
 
     /* 8. Stop forwards SIGTERM, waits for child, and calls ended without take. */
     unlink(started_path);

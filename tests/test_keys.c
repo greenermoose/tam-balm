@@ -61,6 +61,11 @@ int main(void) {
         TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_Q, TAM_VTE_MOD_META |
         TAM_VTE_MOD_SHIFT).kind == TB_ACTION_QUIT);
+    CHECK(tb_keys_action(TAM_VTE_KEY_SPACE, TAM_VTE_MOD_META).kind ==
+        TB_ACTION_GO_MENU);
+    CHECK(tb_keys_action(TAM_VTE_KEY_SPACE, 0).kind == TB_ACTION_NONE);
+    CHECK(tb_keys_action(TAM_VTE_KEY_SPACE, TAM_VTE_MOD_META |
+        TAM_VTE_MOD_SHIFT).kind == TB_ACTION_NONE);
     CHECK(tb_keys_action(TAM_VTE_KEY_V, TAM_VTE_MOD_CTRL |
         TAM_VTE_MOD_SHIFT).kind == TB_ACTION_PASTE);
     CHECK(tb_keys_action(TAM_VTE_KEY_V, TAM_VTE_MOD_CTRL).kind ==

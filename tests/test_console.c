@@ -322,9 +322,29 @@ int main(void) {
     CHECK(!tb_view_stale(&v, 0) && guard_intact(fresh));
     tb_console_close(&c);
 
-    /* The mode's name in the status line, after three workspaces. */
+    /* The Go button at the far left, and the mode after three workspaces. */
     tb_view_status(&v, 3, 1, "Tuple", 1, 3, 0);
-    int cw = v.font.cell_w, first = v.pad + 11 * cw;
+    int cw = v.font.cell_w;
+    CHECK(tb_view_on_go(&v, v.pad, 0));
+    CHECK(tb_view_on_go(&v, v.pad + TB_VIEW_GO_COLS * cw - 1, v.status_h - 1));
+    CHECK(!tb_view_on_go(&v, v.pad + TB_VIEW_GO_COLS * cw, 0));
+    CHECK(!tb_view_on_go(&v, v.pad, v.status_h));
+    /* Dropdown menu hit-testing and clean redraw when closed. */
+    const char *items[] = {"Desktop", "Quit to shell"};
+    tb_view_menu(&v, items, 2, 0);
+    CHECK(tb_view_on_menu(&v, v.pad, v.status_h) == 0);
+    CHECK(tb_view_on_menu(&v, v.pad + 2 * cw, v.status_h + v.font.cell_h) == 1);
+    CHECK(tb_view_on_menu(&v, v.pad, v.status_h - 1) == -1);
+    CHECK(tb_view_on_menu(&v, v.pad, v.status_h + 2 * v.font.cell_h) == -1);
+    tb_view_draw(&v, 0, fresh, PITCH);
+    CHECK(!tb_view_stale(&v, 0) && guard_intact(fresh));
+    tb_view_menu(&v, NULL, 0, 0);
+    CHECK(tb_view_stale(&v, 0));
+    CHECK(tb_view_on_menu(&v, v.pad, v.status_h) == -1);
+    tb_view_draw(&v, 0, fresh, PITCH);
+    CHECK(!tb_view_stale(&v, 0) && guard_intact(fresh));
+
+    int first = v.pad + (TB_VIEW_WS_COL + 11) * cw;
     CHECK(tb_view_on_mode(&v, first, 0));
     CHECK(tb_view_on_mode(&v, first + 5 * cw - 1, v.status_h - 1));
     CHECK(!tb_view_on_mode(&v, first - 1, 0));
@@ -332,6 +352,7 @@ int main(void) {
     CHECK(!tb_view_on_mode(&v, first, v.status_h));
     tb_view_ask(&v, "Quit?"); /* the question covers it */
     CHECK(!tb_view_on_mode(&v, first, 0));
+    CHECK(!tb_view_on_go(&v, v.pad, 0));
     tb_view_ask(&v, "");
 
     /* Centered clock in the status line. */
