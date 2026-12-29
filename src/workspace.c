@@ -4,7 +4,8 @@
 
 #include <string.h>
 
-static const char *const mode_names[] = { "set", "mirror", "separate" };
+static const char *const mode_names[] = { "set", "mirror", "wend" };
+static const char *const mode_labels[] = { "Set", "Mirror", "Wend" };
 #define MODES (sizeof(mode_names) / sizeof(mode_names[0]))
 
 static const struct tb_ws_view first = { 1, 1 };
@@ -106,7 +107,7 @@ int tb_ws_set_outputs(struct tb_workspaces *w, const uint32_t *ids,
                 next[i] = w->outputs[j];
             }
         }
-        if (w->mode == TB_WS_SEPARATE) {
+        if (w->mode == TB_WS_WEND) {
             if (old_count > 1 && count < 2) {
                 next[i].own = next[i].shown;
             }
@@ -136,10 +137,10 @@ void tb_ws_set_mode(struct tb_workspaces *w, enum tb_ws_mode mode) {
     }
     for (size_t i = 0; i < w->count; i++) {
         struct tb_ws_output *o = &w->outputs[i];
-        if (w->mode == TB_WS_SEPARATE) {
+        if (w->mode == TB_WS_WEND) {
             o->own = o->shown;
         }
-        if (mode == TB_WS_SEPARATE) {
+        if (mode == TB_WS_WEND) {
             o->shown = o->own;
         }
     }
@@ -186,6 +187,10 @@ unsigned tb_ws_terminal(const struct tb_workspaces *w, size_t output) {
 
 const char *tb_ws_mode_name(enum tb_ws_mode mode) {
     return (unsigned)mode < MODES ? mode_names[mode] : mode_names[0];
+}
+
+const char *tb_ws_mode_label(enum tb_ws_mode mode) {
+    return (unsigned)mode < MODES ? mode_labels[mode] : mode_labels[0];
 }
 
 bool tb_ws_mode_parse(const char *name, enum tb_ws_mode *mode) {

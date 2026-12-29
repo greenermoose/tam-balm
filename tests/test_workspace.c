@@ -63,11 +63,11 @@ static void mirror_mode(void) {
     CHECK(tb_ws_back(&w, 2) && shows(&w) == 111);
 }
 
-static void separate_mode(void) {
+static void wend_mode(void) {
     struct tb_workspaces w;
     tb_ws_init(&w);
     outputs(&w, 3);
-    tb_ws_set_mode(&w, TB_WS_SEPARATE);
+    tb_ws_set_mode(&w, TB_WS_WEND);
     CHECK(shows(&w) == 111);
     CHECK(tb_ws_select(&w, 1, 5) && shows(&w) == 151);
     CHECK(tb_ws_select(&w, 2, 5) && shows(&w) == 155);
@@ -75,7 +75,7 @@ static void separate_mode(void) {
 
     /* The choices survive a visit to the other modes. */
     CHECK(tb_ws_cycle(&w) && w.mode == TB_WS_SET && shows(&w) == 123);
-    CHECK(tb_ws_cycle(&w) && tb_ws_cycle(&w) && w.mode == TB_WS_SEPARATE);
+    CHECK(tb_ws_cycle(&w) && tb_ws_cycle(&w) && w.mode == TB_WS_WEND);
     CHECK(shows(&w) == 115);
 
     /* A display keeps its choice when the displays change order. */
@@ -95,8 +95,8 @@ static void coming_and_going(void) {
     outputs(&w, 2);
     CHECK(tb_ws_terminal(&w, 0) == 3 && tb_ws_terminal(&w, 1) == 4);
 
-    /* Separate mode: back from one display, each has its own again. */
-    tb_ws_set_mode(&w, TB_WS_SEPARATE);
+    /* Wend mode: back from one display, each has its own again. */
+    tb_ws_set_mode(&w, TB_WS_WEND);
     CHECK(tb_ws_select(&w, 0, 6) && tb_ws_select(&w, 1, 8));
     CHECK(tb_ws_set_outputs(&w, right, 1) == 0);
     CHECK(tb_ws_terminal(&w, 0) == 8);
@@ -124,7 +124,7 @@ static void refusals(void) {
 
 static void names(void) {
     enum tb_ws_mode mode = TB_WS_SET;
-    for (int i = TB_WS_SET; i <= TB_WS_SEPARATE; i++) {
+    for (int i = TB_WS_SET; i <= TB_WS_WEND; i++) {
         CHECK(tb_ws_mode_parse(tb_ws_mode_name((enum tb_ws_mode)i), &mode));
         CHECK(mode == (enum tb_ws_mode)i);
     }
@@ -139,7 +139,7 @@ int main(void) {
     one_display();
     set_mode();
     mirror_mode();
-    separate_mode();
+    wend_mode();
     coming_and_going();
     refusals();
     names();

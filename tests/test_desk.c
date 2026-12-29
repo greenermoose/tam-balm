@@ -163,6 +163,56 @@ static void check_close(struct tb_view *v) {
     tb_view_attach(v, c);
 }
 
+/* The tags each display's line stands for, and the help box. */
+static void check_tags(struct tb_desk *d) {
+    for (unsigned i = 0; i < 3; i++) {
+        struct tb_view *v = &d->view[i];
+        CHECK(v->first_tag == i + 1 && v->tag_step == 3);
+        CHECK(v->open_tags == 7u);
+    }
+
+    static uint32_t plain[640 * 400], over[640 * 400];
+    struct tb_view *v = &d->view[1];
+    size_t pitch = (size_t)v->width * sizeof(plain[0]);
+    size_t size = (size_t)v->height * pitch;
+    int cw = v->font.cell_w, y = v->status_h / 2;
+    v->stale_all[0] = true;
+    tb_view_pointer(v, -1, -1);
+    tb_desk_tips(d);
+    tb_view_draw(v, 0, plain, pitch);
+
+    /* The second number here is tag 5, which no terminal has yet. */
+    tb_view_pointer(v, v->pad + 4 * cw, y);
+    tb_desk_tips(d);
+    CHECK(strcmp(v->tip[0], "Tag 5: no terminal") == 0);
+    CHECK(strcmp(v->tip[1], "Not shown on a display") == 0);
+    CHECK(strcmp(v->tip[2], "Click or Meta+2 shows tags 4, 5, 6") == 0);
+    CHECK(d->view[0].tip[0][0] == '\0');
+    memcpy(over, plain, size);
+    tb_view_draw(v, 0, over, pitch);
+    size_t under = (size_t)(v->status_h * 2) * (size_t)v->width +
+        (size_t)(v->pad + 4 * cw);
+    CHECK(over[under] != plain[under]);
+
+    /* The first is the tag it shows now. */
+    tb_view_pointer(v, v->pad + cw, y);
+    tb_desk_tips(d);
+    CHECK(strncmp(v->tip[0], "Tag 2: ", 7) == 0);
+    CHECK(strncmp(v->tip[1], "Shown on: center", 16) == 0);
+
+    tb_view_pointer(v, v->pad + (3 * (int)v->workspaces + 2) * cw, y);
+    tb_desk_tips(d);
+    CHECK(strncmp(v->tip[0], "Set:", 4) == 0);
+    CHECK(strcmp(v->tip[1], "Click or Meta+Shift+M changes to Mirror") == 0);
+
+    /* Gone with the pointer, leaving the picture as it was. */
+    tb_view_pointer(v, -1, -1);
+    tb_desk_tips(d);
+    CHECK(v->tip[0][0] == '\0');
+    tb_view_draw(v, 0, over, pitch);
+    CHECK(memcmp(plain, over, size) == 0);
+}
+
 int main(void) {
     char err[256] = "";
     if (tam_vte_font_find(NULL) == NULL) {
@@ -179,6 +229,7 @@ int main(void) {
     CHECK(opened == 3 && shows(&d) == 123);
     CHECK(tb_desk_focused(&d) == &d.term[1]);
     CHECK(d.view[1].focused && !d.view[0].focused && !d.view[2].focused);
+    check_tags(&d);
     /* Each takes its own display's size. */
     CHECK(d.term[0].term.cols < d.term[2].term.cols &&
         d.term[2].term.cols < d.term[1].term.cols);
@@ -279,7 +330,7 @@ int main(void) {
         struct tb_view *v = &d.view[i];
         int cols, fitted;
         CHECK(v->status_h == v->font.cell_h && v->workspaces == 3 &&
-            v->workspace == 1 && strcmp(v->mode, "set") == 0);
+            v->workspace == 1 && strcmp(v->mode, "Set") == 0);
         CHECK(tb_view_fit(v, false, &cols, &fitted) == 0);
         CHECK(fitted == (v->height - v->status_h - 2 * v->pad) /
             v->font.cell_h);
@@ -288,12 +339,12 @@ int main(void) {
 
     CHECK(tb_desk_sharing(&d, 1) == 2u && tb_desk_sharing(&d, 9) == 0);
 
-    /* The mode key: set, mirror, separate and round again. */
+    /* The mode key: set, mirror, wend and round again. */
     int before = opened;
     CHECK(tb_desk_cycle(&d));
     CHECK(shows(&d) == 222 && opened == before); /* where it was left */
     CHECK(d.view[2].workspaces == 9 && d.view[2].workspace == 2 &&
-        strcmp(d.view[2].mode, "mirror") == 0 && d.view[2].stale_all[0]);
+        strcmp(d.view[2].mode, "Mirror") == 0 && d.view[2].stale_all[0]);
     for (size_t i = 0; i < 3; i++) {
         CHECK(d.term[1].term.cols <=
             (d.view[i].width - 2 * d.view[i].pad) / d.view[i].font.cell_w);
@@ -303,13 +354,13 @@ int main(void) {
     CHECK(shows(&d) == 888 && opened == before + 1);
     reap(&d, 7);
     CHECK(shows(&d) == 0 && d.view[0].workspace == 8);
-    CHECK(tb_desk_cycle(&d)); /* separate: each chooses its own */
-    CHECK(strcmp(d.view[0].mode, "separate") == 0);
+    CHECK(tb_desk_cycle(&d)); /* wend: each chooses its own */
+    CHECK(strcmp(d.view[0].mode, "Wend") == 0);
     tb_desk_workspace(&d, 2);
     CHECK(d.view[d.focus].workspace == 2 &&
         d.view[(d.focus + 1) % 3].workspace == 1);
     CHECK(tb_desk_cycle(&d));
-    CHECK(strcmp(d.view[0].mode, "set") == 0 && shows(&d) == 123);
+    CHECK(strcmp(d.view[0].mode, "Set") == 0 && shows(&d) == 123);
 
     /* Unplugging closes no terminal. Two displays show two each. */
     CHECK(tb_desk_focused(&d) == &d.term[0]);

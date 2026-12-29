@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Remembering the Set, Mirror or Separate mode between runs. */
+/* Remembering the Set, Mirror or Wend mode between runs. */
 #ifndef TAM_BALM_MODE_H
 #define TAM_BALM_MODE_H
 

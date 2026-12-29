@@ -74,6 +74,8 @@ size_t tb_desk_close(struct tb_desk *d, size_t index);
 void tb_desk_ask(struct tb_desk *d, bool asking);
 /* Show a notice on every display's status line; empty clears it. */
 void tb_desk_notice(struct tb_desk *d, const char *text);
+/* Put the help box on each display for what its pointer is on. */
+void tb_desk_tips(struct tb_desk *d);
 /* Choose terminal sizes again, after a program asked for a footer. */
 void tb_desk_refit(struct tb_desk *d);
 

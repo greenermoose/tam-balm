@@ -3,10 +3,16 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-29, with W29
+Updated: 2026-12-29, with W30
 
 
 STATE
+
+  W30 on dev, 0.4.7: each status line shows that display's tags, as the
+  desktop's dock does; a box explains a tag or the mode under the pointer;
+  Separate is now Wend. make test, make sanitize and make test-vm pass.
+  Installed in ~/.local/bin for Fred's trial, with 0.4.6 kept as
+  tam-balm-0.4.6.
 
   W29 on dev, 0.4.6: "tam-balm v0.4.6" and an X at the right of the
   status line; a click on the X closes that terminal, as Meta+Q does.
@@ -55,6 +61,9 @@ STATE
 
 NEXT
 
+  0. Rename tam-pane's Omarchy mode to Wend (it reports W), and make the
+     dock and tam-desktop-mode in tam-twig show W, "Wend Mode" and check
+     for W. Another session held those files on 2026-12-29.
   1. Wire Grow's /etc/profile.d/tamlinux.sh in tam-bud to source
      at-login.sh with TAM_BALM_DEFAULT_LOGIN, and verify fresh installs
      and upgrades across Alpine, Arch, Gentoo and Void VMs.
@@ -63,8 +72,9 @@ NEXT
 
 WAITING FOR FRED
 
-  Quit tam-balm, start it again, and try Meta+Alt+C and Meta+Alt+2.
-  Then look at the top right of the status line and click the X.
+  Quit tam-balm, start it again, and look at the three status lines: which
+  display has the keyboard should be plain. Point at a tag and at Set.
+  Try Meta+Alt+C and Meta+Alt+2, and the X at the top right.
 
 
 WATCH OUT
@@ -79,7 +89,8 @@ WATCH OUT
     run make LUA=lua5.5 test. tam-moon is optional: without its bit and ffi
     modules, make runs without times, stall checks or the block on sudo.
   - With --display, tam-balm turns off the other displays.
-  - Starting in Separate mode, every display shows terminal 1.
+  - Starting in Wend mode, every display shows terminal 1. A mode saved as
+    "separate" by an older version starts as Set.
   - A monitor that drops and returns between two reads looks unchanged and
     is not set up again. Watch for one staying dark on real hardware.
   - Two faults fixed in 0.1.5 have no test of their own: udevd's messages

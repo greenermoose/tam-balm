@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 void tb_desk_init(struct tb_desk *d, char *const *argv,
     void (*opened)(void *ctx, size_t index), void *ctx) {
@@ -56,6 +57,134 @@ void tb_desk_refit(struct tb_desk *d) {
     }
 }
 
+/* What the help box calls the display at index. */
+static void place(const struct tb_desk *d, size_t index, char *out,
+    size_t cap) {
+    static const char *const three[] = { "left", "center", "right" };
+    if (d->count == 3) {
+        snprintf(out, cap, "%s", three[index]);
+    } else if (d->count == 2) {
+        snprintf(out, cap, "%s", index == 0 ? "left" : "right");
+    } else {
+        snprintf(out, cap, "display %zu", index + 1);
+    }
+}
+
+/* What runs in a terminal: the title it set, or its foreground program. No
+ * control characters, and cut between characters. */
+static void terminal_title(const struct tb_console *c, char *out,
+    size_t cap) {
+    char name[64] = "";
+    if (c->term.title[0] != '\0') {
+        snprintf(name, sizeof(name), "%s", c->term.title);
+    } else {
+        pid_t group = tcgetpgrp(c->pty.master);
+        char path[64];
+        snprintf(path, sizeof(path), "/proc/%ld/comm", (long)group);
+        FILE *f = group > 0 ? fopen(path, "re") : NULL;
+        if (f != NULL) {
+            if (fgets(name, sizeof(name), f) == NULL) {
+                name[0] = '\0';
+            }
+            fclose(f);
+        }
+    }
+    size_t n = 0;
+    for (const char *s = name; *s != '\0' && n + 1 < cap; s++) {
+        if ((unsigned char)*s >= 0x20 && *s != 0x7f) {
+            out[n++] = *s;
+        }
+    }
+    /* Drop a character the cuts left unfinished. */
+    size_t lead = n;
+    while (lead > 0 && ((unsigned char)out[lead - 1] & 0xc0) == 0x80) {
+        lead--;
+    }
+    if (lead > 0 && (unsigned char)out[lead - 1] >= 0xc0) {
+        unsigned char first = (unsigned char)out[lead - 1];
+        size_t need = first >= 0xf0 ? 4 : first >= 0xe0 ? 3 : 2;
+        if (n - (lead - 1) < need) {
+            n = lead - 1;
+        }
+    }
+    out[n] = '\0';
+    if (n == 0) {
+        snprintf(out, cap, "terminal open");
+    }
+}
+
+static void tag_tip(const struct tb_desk *d, size_t view, unsigned number,
+    char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]) {
+    const struct tb_view *v = &d->view[view];
+    unsigned tag = v->first_tag + (number - 1) * v->tag_step;
+    char title[64] = "no terminal";
+    if (d->open[tag - 1]) {
+        terminal_title(&d->term[tag - 1], title, sizeof(title));
+    }
+    snprintf(tip[0], TB_VIEW_TIP_MAX, "Tag %u: %s", tag, title);
+
+    size_t n = 0;
+    for (size_t i = 0; i < d->count; i++) {
+        if (shown(d, i) != tag - 1) {
+            continue;
+        }
+        char name[16] = "this display";
+        if (d->count > 1) {
+            place(d, i, name, sizeof(name));
+        }
+        int added = snprintf(tip[1] + n, TB_VIEW_TIP_MAX - n, "%s%s%s",
+            n == 0 ? "Shown on: " : ", ", name,
+            d->count > 1 && i == d->focus ? " (keyboard)" : "");
+        if (added < 0 || (size_t)added >= TB_VIEW_TIP_MAX - n) {
+            break;
+        }
+        n += (size_t)added;
+    }
+    if (n == 0) {
+        snprintf(tip[1], TB_VIEW_TIP_MAX, "Not shown on a display");
+    }
+
+    if (v->tag_step > 1) {
+        unsigned first = (number - 1) * v->tag_step + 1;
+        n = (size_t)snprintf(tip[2], TB_VIEW_TIP_MAX,
+            "Click or Meta+%u shows tags %u", number, first);
+        for (unsigned i = 1; i < v->tag_step && n < TB_VIEW_TIP_MAX; i++) {
+            n += (size_t)snprintf(tip[2] + n, TB_VIEW_TIP_MAX - n, ", %u",
+                first + i);
+        }
+    } else {
+        snprintf(tip[2], TB_VIEW_TIP_MAX, "Click or Meta+%u shows it",
+            number);
+    }
+}
+
+static void mode_tip(const struct tb_desk *d,
+    char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]) {
+    static const char *const does[] = {
+        "Set: each display shows its own tag of one set",
+        "Mirror: every display shows the same tag",
+        "Wend: each display chooses its own tag",
+    };
+    enum tb_ws_mode next = (enum tb_ws_mode)((d->ws.mode + 1) % 3);
+    snprintf(tip[0], TB_VIEW_TIP_MAX, "%s", does[d->ws.mode]);
+    snprintf(tip[1], TB_VIEW_TIP_MAX, "Click or Meta+Shift+M changes to %s",
+        tb_ws_mode_label(next));
+}
+
+void tb_desk_tips(struct tb_desk *d) {
+    for (size_t i = 0; i < d->count; i++) {
+        struct tb_view *v = &d->view[i];
+        char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX] = {{0}};
+        unsigned number = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
+        if (number != 0) {
+            tag_tip(d, i, number, tip);
+        } else if (tb_view_on_mode(v, v->ptr_x, v->ptr_y)) {
+            mode_tip(d, tip);
+        }
+        tb_view_tip(v, tip);
+    }
+}
+
 /* Set each status line, and tell each empty display's reader what to do. */
 static void notes(struct tb_desk *d) {
     char ask[TB_VIEW_ASK_MAX] = "";
@@ -68,6 +197,11 @@ static void notes(struct tb_desk *d) {
             "any other key stays.", open,
             open == 1 ? "terminal" : "terminals");
     }
+    unsigned open_tags = 0;
+    for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
+        open_tags |= (unsigned)d->open[n] << n;
+    }
+    bool sets = d->count > 1 && d->ws.mode == TB_WS_SET;
     for (size_t i = 0; i < d->count; i++) {
         char note[TB_VIEW_NOTE_LINES][TB_VIEW_NOTE_MAX] = {{0}};
         if (d->view[i].console == NULL) {
@@ -88,7 +222,9 @@ static void notes(struct tb_desk *d) {
         /* One display has no mode to choose, so none is shown. */
         tb_view_status(&d->view[i], tb_ws_count(&d->ws),
             tb_ws_selected(&d->ws, i),
-            d->count > 1 ? tb_ws_mode_name(d->ws.mode) : NULL);
+            d->count > 1 ? tb_ws_mode_label(d->ws.mode) : NULL,
+            sets ? (unsigned)i + 1 : 1, sets ? (unsigned)d->count : 1,
+            open_tags);
     }
 }
 

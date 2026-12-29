@@ -135,12 +135,25 @@ void tb_view_focus(struct tb_view *v, bool focused) {
 }
 
 void tb_view_status(struct tb_view *v, unsigned workspaces,
-    unsigned workspace, const char *mode) {
+    unsigned workspace, const char *mode, unsigned first_tag,
+    unsigned tag_step, unsigned open_tags) {
     if (v->workspaces != workspaces || v->workspace != workspace ||
-        v->mode != mode) {
+        v->mode != mode || v->first_tag != first_tag ||
+        v->tag_step != tag_step || v->open_tags != open_tags) {
+        v->first_tag = first_tag;
+        v->tag_step = tag_step;
+        v->open_tags = open_tags;
         v->workspaces = workspaces;
         v->workspace = workspace;
         v->mode = mode;
+        mark_all(v);
+    }
+}
+
+void tb_view_tip(struct tb_view *v,
+    char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]) {
+    if (memcmp(v->tip, tip, sizeof(v->tip)) != 0) {
+        memcpy(v->tip, tip, sizeof(v->tip));
         mark_all(v);
     }
 }
@@ -376,9 +389,11 @@ static void draw_right(struct tb_view *v, struct tam_vte_term *t, int cols) {
     }
 }
 
-/* The workspaces, the one shown standing out and the one under the pointer
- * lighter, the mode, lighter too under the pointer, and how far back a scrolled screen is, with
- * the version and the X at the right; or the question. */
+/* The tags, three columns each: [n] the one this display shows, on the
+ * accent color when it has the keyboard, and n with a dot for another that
+ * has a terminal. Then the mode and how far back a scrolled screen is, with
+ * the version and the X at the right; or the question. What is under the
+ * pointer is lighter. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     struct tam_vte_term t;
@@ -396,9 +411,14 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
         /* Moving the pointer on or off the line draws it again. */
         unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
         for (unsigned i = 1; i <= v->workspaces; i++) {
-            const char *look = i == v->workspace ? "\033[7m"
+            unsigned tag = v->first_tag + (i - 1) * v->tag_step;
+            bool shown = i == v->workspace;
+            const char *look = shown && v->focused ? "\033[1;30;46m"
                 : i == over ? "\033[97;48;5;243m" : "";
-            say(&t, "%s %u \033[27;39;100m", look, i);
+            const char *end = shown ? "]"
+                : (v->open_tags >> (tag - 1)) & 1u ? "\xc2\xb7" : " ";
+            say(&t, "%s%s%u%s\033[22;39;100m", look, shown ? "[" : " ", tag,
+                end);
         }
         if (v->mode != NULL) {
             say(&t, "  %s%s\033[39;100m",
@@ -418,6 +438,59 @@ static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
     tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad, 0,
         false, NULL, NULL);
     copy_out(v, map, pitch, 0, v->status_h);
+    tam_vte_term_free(&t);
+}
+
+static int text_cols(const char *s) {
+    int n = 0;
+    for (; *s != '\0'; s++) {
+        n += ((unsigned char)*s & 0xc0) != 0x80;
+    }
+    return n;
+}
+
+/* The help box, under what the pointer is on. It is drawn last, over the
+ * terminal's rows. */
+static void draw_tip(struct tb_view *v, uint8_t *map, size_t pitch) {
+    if (v->tip[0][0] == '\0') {
+        return;
+    }
+    int cols = (v->width - 2 * v->pad) / v->font.cell_w;
+    int wide = 0, lines = 0;
+    while (lines < TB_VIEW_TIP_LINES && v->tip[lines][0] != '\0') {
+        int n = text_cols(v->tip[lines++]) + 2;
+        wide = n > wide ? n : wide;
+    }
+    wide = wide > cols ? cols : wide;
+    unsigned over = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
+    int col = over != 0 ? 3 * ((int)over - 1) : 3 * (int)v->workspaces + 2;
+    col = col + wide > cols ? cols - wide : col;
+    struct tam_vte_term t;
+    if (tam_vte_term_init(&t, cols, TB_VIEW_TIP_LINES) < 0) {
+        return;
+    }
+    say(&t, "\033[?25l\033[?7l");
+    for (int i = 0; i < lines; i++) {
+        say(&t, "\033[%d;%dH\033[97;48;5;238m%*s\033[%d;%dH %s", i + 1,
+            col + 1, wide, "", i + 1, col + 1, v->tip[i]);
+    }
+    size_t x = (size_t)(v->pad + col * v->font.cell_w);
+    size_t span = (size_t)(wide * v->font.cell_w) * sizeof(*v->strip);
+    int cell_h = v->font.cell_h;
+    for (int i = 0; i < lines; i++) {
+        int at = v->status_h + i * cell_h;
+        if (at + cell_h > v->height) {
+            break;
+        }
+        tam_vte_render_row(&t, &v->font, &t.pal, v->strip, v->width, v->pad,
+            i, false, NULL, NULL);
+        for (int y = 0; y < cell_h; y++) {
+            uint8_t *line = map + (size_t)(at + y) * pitch;
+            memcpy(line + x * sizeof(*v->strip),
+                v->strip + (size_t)y * (size_t)v->width + x, span);
+            draw_pointer_line(v, (uint32_t *)(void *)line, at + y);
+        }
+    }
     tam_vte_term_free(&t);
 }
 
@@ -639,6 +712,7 @@ void tb_view_draw(struct tb_view *v, int index, void *map, size_t pitch) {
     } else {
         draw_console(v, index, map, pitch);
     }
+    draw_tip(v, map, pitch);
     v->ptr_drawn_x[index] = v->ptr_shown_x = v->ptr_x;
     v->ptr_drawn_y[index] = v->ptr_shown_y = v->ptr_y;
     v->stale_all[index] = false;

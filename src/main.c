@@ -151,7 +151,7 @@ static void usage(FILE *out) {
         "Keys: Meta+1 to 9 show a workspace; Meta+Tab goes back.\n"
         "      Meta+comma and Meta+period move the keyboard between\n"
         "      displays.\n"
-        "      Meta+Shift+M changes mode: set, mirror, separate.\n"
+        "      Meta+Shift+M changes mode: set, mirror, wend.\n"
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"

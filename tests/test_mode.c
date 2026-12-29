@@ -29,8 +29,8 @@ int main(void) {
     CHECK(tb_mode_load(NULL) == TB_WS_SET);
     CHECK(tb_mode_save(path, TB_WS_MIRROR) == 0);
     CHECK(tb_mode_load(path) == TB_WS_MIRROR);
-    CHECK(tb_mode_save(path, TB_WS_SEPARATE) == 0);
-    CHECK(tb_mode_load(path) == TB_WS_SEPARATE);
+    CHECK(tb_mode_save(path, TB_WS_WEND) == 0);
+    CHECK(tb_mode_load(path) == TB_WS_WEND);
     struct stat st;
     CHECK(stat(path, &st) == 0 && (st.st_mode & 0777) == 0600);
 

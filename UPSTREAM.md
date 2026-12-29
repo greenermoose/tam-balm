@@ -25,7 +25,7 @@ Nothing from outside Tamlinux yet. Two pieces came from a sibling project:
 - **Here:** `src/workspace.c`
 - **Changes:** Rewritten with no compositor types. One terminal per
   display, so no showing several workspaces at once, and the third mode
-  is called Separate.
+  is called Wend.
 - **Taken:** 2026-12-24
 
 ## How to record a piece

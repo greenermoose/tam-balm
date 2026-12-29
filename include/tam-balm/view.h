@@ -17,6 +17,8 @@ struct tb_console;
 #define TB_VIEW_NOTE_MAX 64
 #define TB_VIEW_ASK_MAX 96
 #define TB_VIEW_NOTICE_MAX 256
+#define TB_VIEW_TIP_LINES 3
+#define TB_VIEW_TIP_MAX 96
 
 struct tb_view_config {
     const char *font_path; /* NULL: the first usable monospace font */
@@ -30,6 +32,10 @@ struct tb_view {
     int width, height, pad;
     int status_h;          /* the status line, at the top */
     unsigned workspaces, workspace; /* what it says */
+    unsigned first_tag, tag_step;   /* the tags its numbers stand for */
+    unsigned open_tags;             /* bit n: tag n + 1 has a terminal */
+    /* The help box under the status line; an empty first line: none. */
+    char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX];
     const char *mode;      /* NULL: none shown */
     int footer_h;          /* 0 without a footer */
     uint32_t *strip;       /* one row, or the footer, being drawn */
@@ -56,9 +62,16 @@ void tb_view_close(struct tb_view *v);
 void tb_view_attach(struct tb_view *v, struct tb_console *console);
 void tb_view_focus(struct tb_view *v, bool focused);
 /* What the status line says: how many workspaces there are, the one shown
- * and the mode's name, which must stay valid; NULL shows no mode. */
+ * and the mode's name, which must stay valid; NULL shows no mode. Workspace
+ * n is written as tag first_tag + (n - 1) * tag_step, and marked when that
+ * tag's bit is set in open_tags. */
 void tb_view_status(struct tb_view *v, unsigned workspaces,
-    unsigned workspace, const char *mode);
+    unsigned workspace, const char *mode, unsigned first_tag,
+    unsigned tag_step, unsigned open_tags);
+/* The help box for what the pointer is on; an empty first line takes it
+ * away. */
+void tb_view_tip(struct tb_view *v,
+    char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]);
 /* A question to put where the status line is; empty takes it away. */
 void tb_view_ask(struct tb_view *v, const char *question);
 /* A short notice on the status line; empty takes it away. */

@@ -1,0 +1,44 @@
+W30 TAGS, HOVER HELP AND WEND
+
+Date: 2026-12-29
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Commits: (this commit)
+
+GUIDANCE
+
+  Fred: "Change tam-balm's workspace display to be the same as the
+  graphical shell. Each display can show a tag. When in set mode, the
+  left, center, and right displays should show in their docks,
+  respectively: 1 4 7 Set   2 5 8 Set   3 6 9 Set"
+
+  Fred: "The current tag being displayed should be indicated and the
+  display with focus (receiving keyboard and mouse input) should be
+  indicated, too."
+
+  Fred: "Mouse over the tag numbers or the mode (Set, Mirror, Wend)
+  should show helpful info. Change separate mode to wend mode. Capitalize
+  the mode word next to the tag list."
+
+  Fred: "The graphical dock should call its third mode "Wend" and should
+  show S, M or W. Solid block against plain brackets enough for focus for
+  now."
+
+DONE
+
+  - src/view.c writes tags: [n] shown, on cyan with the keyboard, n with a
+    dot for a hidden open terminal. It draws the help box last.
+  - src/desk.c composes the help from the displays and terminals.
+  - Separate is Wend in code, the saved word, help, tests and documents.
+  - Tests for the tags and the help box. make test, make sanitize and
+    make test-vm pass; the status lines were checked in a rendered image.
+
+FAILED
+
+  - The make timer stopped make test-vm as stalled after five seconds; it
+    passes with MAKE_TIMER=.
+
+HANDOFF
+
+  - The dock and compositor rename to Wend (WHATNOW item 0).
+  - Fred's trial on three displays.

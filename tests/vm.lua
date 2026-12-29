@@ -1415,11 +1415,11 @@ local function check_three()
     shells(pid, 1) -- every display shows the first terminal
     ok("Meta+Shift+M changes to Mirror, which the next start keeps")
     key("meta_l-shift-m")
-    saved("separate")
+    saved("wend")
     key("meta_l-shift-m")
     saved("set")
     shells(pid, 3)
-    ok("then Separate, then Set again with its three terminals")
+    ok("then Wend, then Set again with its three terminals")
 
     -- From the top left corner, along the status line until a click lands
     -- on the mode's name.
@@ -1441,7 +1441,7 @@ local function check_three()
     assert(clicked, "no click on the status line changed the mode")
     ok("a click on the mode in the status line changes it")
     key("meta_l-shift-m")
-    saved("separate")
+    saved("wend")
     key("meta_l-shift-m")
     saved("set")
 

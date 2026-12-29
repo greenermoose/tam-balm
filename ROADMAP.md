@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.6` (branch `dev`)
+- **Current version:** `0.4.7` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -11,7 +11,8 @@ displays and gives each program a full-screen terminal.
   early (0.2.8). PH03, start at login, is done (0.4.0). Text macros (PH05)
   are built (0.4.4) and wait for Fred's trial. Login hang recovery is in
   0.4.5 for the Tamlinux 0.9.3 default. 0.4.6 adds the version and a
-  close X to the status line, and waits for Fred's trial.
+  close X to the status line. 0.4.7 shows each display's tags there, with
+  hover help, renames Separate to Wend, and waits for Fred's trial.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,
@@ -54,7 +55,7 @@ And on 2026-12-25:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.0.1** | One display, one shell, keyboard, VT switching | Done (2026-12-24) |
-| **0.1.0** | Every display: focus, workspaces, Set, Mirror and separate modes, unplugging, blanking | Done (2026-12-24) |
+| **0.1.0** | Every display: focus, workspaces, Set, Mirror and Wend modes, unplugging, blanking | Done (2026-12-24) |
 | **0.1.4** | The mouse: pointer, focus, copy and paste, scrolling, status line, reports to programs | Done (2026-12-24) |
 | **0.1.7** | Review: four faults fixed, less code, `main.c` split, mouse rules under unit test | Done (2026-12-25) |
 | **0.1.8** | Right click pastes; the middle button is not used | Done (2026-12-25) |

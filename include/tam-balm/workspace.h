@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Which terminal each display shows, in the Set, Mirror and Separate modes.
+/* Which terminal each display shows, in the Set, Mirror and Wend modes.
  * There are nine terminals, numbered 1 to 9. No display code here. */
 #ifndef TAM_BALM_WORKSPACE_H
 #define TAM_BALM_WORKSPACE_H
@@ -14,7 +14,7 @@
 enum tb_ws_mode {
     TB_WS_SET = 0, /* a workspace covers one terminal per display */
     TB_WS_MIRROR,  /* every display shows the same terminal */
-    TB_WS_SEPARATE /* each display chooses its own */
+    TB_WS_WEND /* each display chooses its own */
 };
 
 /* What is selected now, and what was before, to go back to. */
@@ -25,7 +25,7 @@ struct tb_ws_view {
 struct tb_ws_output {
     uint32_t id;
     struct tb_ws_view shown; /* terminals this display shows */
-    struct tb_ws_view own;   /* its choice in Separate mode, kept aside */
+    struct tb_ws_view own;   /* its choice in Wend mode, kept aside */
 };
 
 struct tb_workspaces {
@@ -63,8 +63,10 @@ bool tb_ws_back(struct tb_workspaces *w, size_t output);
 unsigned tb_ws_selected(const struct tb_workspaces *w, size_t output);
 unsigned tb_ws_terminal(const struct tb_workspaces *w, size_t output);
 
-/* "set", "mirror" or "separate", for saving. */
+/* "set", "mirror" or "wend", for saving. */
 const char *tb_ws_mode_name(enum tb_ws_mode mode);
+/* "Set", "Mirror" or "Wend", for showing. */
+const char *tb_ws_mode_label(enum tb_ws_mode mode);
 /* Reads a name, with or without a newline. Returns false if unknown. */
 bool tb_ws_mode_parse(const char *name, enum tb_ws_mode *mode);
 

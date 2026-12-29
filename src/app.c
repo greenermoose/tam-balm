@@ -66,6 +66,7 @@ static bool held(struct tb_app *a, struct tb_console *c) {
 
 void tb_app_draw(struct tb_app *a) {
     tb_gesture_place_pointer(a);
+    tb_desk_tips(&a->desk);
     for (size_t i = 0; i < a->desk.count && i < a->seat.card.count; i++) {
         struct tb_view *v = &a->desk.view[i];
         struct tb_output *o = &a->seat.card.outputs[i];

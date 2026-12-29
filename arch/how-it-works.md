@@ -82,9 +82,11 @@ show it through plugging. The keyboard follows its display, or goes left
 if that display is gone. It takes the columns and rows
 that fit every display showing it.
 
-The top row of each display is the status line: the workspaces, the one
-shown, and the mode. A view draws it as one row of terminal text, only
-when the whole display is redrawn, which any change to it causes.
+The top row of each display is the status line: the tags the display can
+show, the one it shows, and the mode. A view draws it as one row of
+terminal text, only when the whole display is redrawn, which any change to
+it causes. Before drawing, the desk gives each view the help box for what
+its pointer is on; the view draws it last, over the terminal's rows.
 
 Scrolling back is libtam's scrollback. `src/console.c` takes PgUp, PgDn and
 the wheel while the program has neither the whole screen nor the mouse,
@@ -97,7 +99,7 @@ switch still works, which also drops the question.
 ## Workspaces (`src/workspace.c`)
 
 Which of nine terminals each display shows, in the Set, Mirror and
-Separate modes, with tam-pane's rules. It is plain data with no display
+Wend modes, with tam-pane's rules. It is plain data with no display
 code, and displays are known by an id so a choice follows its display.
 Meta+Shift+M goes to the next mode. `src/mode.c` saves it in
 `~/.local/state/tam-balm/mode` and reads it at start; Set is the default.
