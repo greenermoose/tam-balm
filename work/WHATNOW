@@ -61,9 +61,6 @@ STATE
 
 NEXT
 
-  0. Rename tam-pane's Omarchy mode to Wend (it reports W), and make the
-     dock and tam-desktop-mode in tam-twig show W, "Wend Mode" and check
-     for W. Another session held those files on 2026-12-29.
   1. Wire Grow's /etc/profile.d/tamlinux.sh in tam-bud to source
      at-login.sh with TAM_BALM_DEFAULT_LOGIN, and verify fresh installs
      and upgrades across Alpine, Arch, Gentoo and Void VMs.
