@@ -19,6 +19,7 @@
 #include "tam-balm/keyboard.h"
 #include "tam-balm/macros.h"
 #include "tam-balm/seat.h"
+#include "tam-balm/sleep.h"
 
 struct tb_app;
 
@@ -47,6 +48,7 @@ struct tb_app {
     struct tb_go_menu go;
     struct tb_handoff handoff;
     struct tb_cover cover;
+    struct tb_sleep sleep;
     struct tb_shot_job shot;
     int clock_timer;
     int exit_status;

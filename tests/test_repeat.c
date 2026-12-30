@@ -25,7 +25,7 @@ int main(void) {
     char dir[] = "/tmp/tam-balm-repeat-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     setenv("XDG_CONFIG_HOME", dir, 1);
-    char *shared = tb_repeat_path();
+    char *shared = tb_shared_path("keyboard.ini");
     CHECK(shared != NULL && strncmp(shared, dir, strlen(dir)) == 0 &&
         strcmp(shared + strlen(dir), "/tamlinux/keyboard.ini") == 0);
     free(shared);

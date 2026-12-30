@@ -3,15 +3,20 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2026-12-30, with W40
+Updated: 2026-12-30, with W41
 
 
 STATE
 
+  W41 on dev, 0.6.0: covers before sleep, suspends when idle, and has Lock,
+  Suspend, Hibernate, Restart and Shut Down in the Go menu. Idle times are in
+  ~/.config/tamlinux/idle.ini. Needs tam-twig 0.4.108. For Fred to try.
+  Next, in another session: the switch to the desktop and back (Meta+Grave),
+  tamlinux-private plans/86.
+
   W40 on dev, 0.5.0: Meta+Ctrl+L covers every display with tam-hide --tui
   until the login password is typed. Needs tam-hide 0.5.0. Next: cover
   before sleep, idle suspend, and the desktop one key away (Meta+Grave).
-  Not installed.
 
   W39 on dev, 0.4.16: Desktop in the Go menu no longer crashes.
 

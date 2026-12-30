@@ -17,6 +17,14 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.6.0 covers the displays before the computer sleeps, also when
+  the lid or the power key asks for it, and lights them on waking. It can
+  suspend when idle, unless Stay Awake is on. The Go menu has Lock, Suspend,
+  Hibernate where it can, Restart and Shut Down; the last two ask first.
+  "tam-balm --lock" covers the displays from a terminal. Idle times moved to
+  ~/.config/tamlinux/idle.ini, which the desktop reads too; tam-balm.ini is
+  no longer read.
+
   Version 0.5.0 covers every display with Meta+Ctrl+L until you type your
   login password. tam-hide 0.5.0 asks for it, and gets every key except
   Ctrl+Alt+F1 to F12, which still reach a login prompt. If tam-hide cannot
@@ -213,11 +221,15 @@ SETTINGS
   its default. Comments go on their own lines. tam-balm reads the file at
   start; the desktop reads it at start and when tam-pane reloads.
 
-  ~/.config/tam-balm/tam-balm.ini, read at start. config/tam-balm.ini is
-  an example:
+  Idle times are in ~/.config/tamlinux/idle.ini, shared the same way.
+  config/idle.ini is an example:
 
-    [display]
-    blank_after = 300    # idle seconds; 0 never blanks
+    [idle]
+    # Seconds without use before a display blanks. 0 never blanks.
+    blank_after = 300
+    # Seconds without use of any display before the computer suspends,
+    # unless Stay Awake is on. 0 never suspends by itself.
+    suspend_after = 0
 
   A display is in use when it has the keyboard and you type, when you move
   to it, or when a tam-balm key changes what it shows. In Mirror mode,
@@ -250,6 +262,7 @@ WHERE THINGS ARE
     keyboard       what a key does
     gesture        what the mouse does
     cover          covering the displays with tam-hide until the password
+    sleep          covering before sleep, idle suspend, power commands
     handoff        private socket and running tam-desktop on the VT
     shot           PrtSc screenshots and PNG writer
     main           options, start and end

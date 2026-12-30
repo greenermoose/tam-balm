@@ -306,6 +306,15 @@ static void handle_line(struct tb_handoff_client *c) {
     c->fd = -1;
     c->len = 0;
 
+    if (strcmp(c->buf, "lock") == 0 && h->ops.lock != NULL) {
+        if (h->child > 0) {
+            write_reply(fd, "error the desktop has the displays\n");
+            close(fd);
+        } else {
+            h->ops.lock(h->ctx, fd);
+        }
+        return;
+    }
     if (strcmp(c->buf, "desktop") != 0) {
         write_reply(fd, "error unknown request\n");
         close(fd);
@@ -406,6 +415,40 @@ static void on_accept(int fd, unsigned mask, void *data) {
             drop_client(slot);
         }
     }
+}
+
+int tb_handoff_ask(const char *path, const char *request, char *err,
+    size_t errlen) {
+    if (path == NULL || path[0] == '\0') {
+        snprintf(err, errlen, "not in a terminal of tam-balm");
+        return -1;
+    }
+    int fd = tam_sock_connect(path, 1000);
+    if (fd < 0) {
+        snprintf(err, errlen, "cannot reach tam-balm: %s", strerror(errno));
+        return -1;
+    }
+    write_reply(fd, request);
+    write_reply(fd, "\n");
+    char reply[512];
+    size_t len = 0;
+    while (len + 1 < sizeof(reply)) {
+        ssize_t n = read(fd, reply + len, sizeof(reply) - 1 - len);
+        if (n > 0) {
+            len += (size_t)n;
+        } else if (n == 0 || errno != EINTR) {
+            break;
+        }
+    }
+    close(fd);
+    reply[len] = '\0';
+    reply[strcspn(reply, "\n")] = '\0';
+    if (strcmp(reply, "ok") == 0) {
+        return 0;
+    }
+    snprintf(err, errlen, "%s", strncmp(reply, "error ", 6) == 0 ? reply + 6
+        : "tam-balm ended without an answer");
+    return -1;
 }
 
 void tb_handoff_init(struct tb_handoff *h) {

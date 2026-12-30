@@ -21,6 +21,17 @@ void tb_idle_new(struct tb_card *c, uint64_t now) {
     }
 }
 
+uint64_t tb_idle_left(const struct tb_card *c, uint64_t now, uint64_t after) {
+    uint64_t last = 0;
+    for (size_t i = 0; i < c->count; i++) {
+        last = c->outputs[i].used_at > last ? c->outputs[i].used_at : last;
+    }
+    if (after == 0 || last == 0) {
+        return UINT64_MAX;
+    }
+    return now >= last + after ? 0 : last + after - now;
+}
+
 uint64_t tb_idle_check(struct tb_card *c, uint64_t now, uint64_t after,
     bool *blanked) {
     uint64_t next = 0;

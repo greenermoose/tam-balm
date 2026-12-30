@@ -43,6 +43,30 @@ int main(void) {
     CHECK(m.entries[0].kind == TB_GO_QUIT);
     CHECK(strcmp(m.entries[0].label, "Quit to shell") == 0);
 
+    /* The desktop's power commands, less what this computer cannot do. */
+    char power[] = "/tmp/tam-balm-power-XXXXXX";
+    CHECK(mkdtemp(power) != NULL);
+    make_exec(power, "tam-hide");
+    make_exec(power, "tam-system-suspend");
+    make_exec(power, "tam-system-reboot");
+    CHECK(tb_go_load(&m, NULL, power) == 0 && m.count == 5);
+    CHECK(m.entries[0].kind == TB_GO_LOCK);
+    CHECK(m.entries[1].kind == TB_GO_RUN && m.entries[2].kind == TB_GO_RUN &&
+        strcmp(m.entries[2].argv[1], "hibernate") == 0);
+    m.entries[1].when = "true";
+    m.entries[2].when = "false";
+    tb_go_settle(&m);
+    CHECK(m.count == 4 && strcmp(m.entries[1].label, "Suspend") == 0 &&
+        m.entries[2].kind == TB_GO_RESTART && m.entries[3].kind == TB_GO_QUIT);
+    static const char *const made[] = {"tam-hide", "tam-system-suspend",
+        "tam-system-reboot"};
+    for (size_t i = 0; i < 3; i++) {
+        char path[256];
+        snprintf(path, sizeof(path), "%s/%s", power, made[i]);
+        CHECK(unlink(path) == 0);
+    }
+    CHECK(rmdir(power) == 0);
+
     /* 2. Controlled PATH with some Tamlinux tools: defaults filtered in order. */
     make_exec(dir, "tam-desktop");
     make_exec(dir, "tam-file");

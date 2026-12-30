@@ -19,6 +19,8 @@ struct tb_handoff_ops {
     void (*take)(void *ctx);
     void (*ended)(void *ctx, int status);
     const char *(*refuse)(void *ctx); /* optional: why not now, or NULL */
+    void (*lock)(void *ctx, int fd); /* optional: reply on fd once covered,
+                                      * and close it */
     void (*notice)(void *ctx, const char *text); /* optional: internal errors */
     const char *command; /* NULL runs "tam-desktop" from PATH */
 };
@@ -58,6 +60,11 @@ int tb_handoff_open(struct tb_handoff *h, tam_loop_t *loop, const char *path,
     char *err, size_t errlen);
 /* Stop watching, close every descriptor and unlink the socket. */
 void tb_handoff_close(struct tb_handoff *h);
+
+/* From another process: send the request to the tam-balm listening on path,
+ * and wait for its reply. Returns 0 for "ok", or -1 with the reason in err. */
+int tb_handoff_ask(const char *path, const char *request, char *err,
+    size_t errlen);
 
 /* True while tam-desktop is running. */
 bool tb_handoff_running(const struct tb_handoff *h);

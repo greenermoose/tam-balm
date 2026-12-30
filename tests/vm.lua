@@ -6,15 +6,16 @@
 --
 --   lua tests/vm.lua build/tam-balm one     one display, with pictures
 --   lua tests/vm.lua build/tam-balm three   three displays
---   lua tests/vm.lua build/tam-balm cover   the cover and sleep, one display
+--   lua tests/vm.lua build/tam-balm cover   the cover, one display
+--   lua tests/vm.lua build/tam-balm sleep   sleeping, one display
 --
 -- Each works in a folder of its own, so all may run at once. Screenshots
 -- are left there, such as build/vm-one/.
 
 local BIN = arg[1] or "build/tam-balm"
 local MACHINE = arg[2]
-assert(MACHINE == "one" or MACHINE == "three" or MACHINE == "cover",
-    "usage: lua tests/vm.lua PROGRAM one|three|cover")
+assert(MACHINE == "one" or MACHINE == "three" or MACHINE == "cover" or
+    MACHINE == "sleep", "usage: lua tests/vm.lua PROGRAM one|three|cover|sleep")
 local DIR = "build/vm-" .. MACHINE
 local GROW_PROFILE = os.getenv("TAM_BALM_TEST_GROW_PROFILE")
 local WIDTH, HEIGHT = 1280, 720
@@ -96,6 +97,12 @@ local function skeleton(root)
         "default.target")
     sh("ln -s /usr/lib/systemd/system/dbus-broker.service " .. units ..
         "dbus.service")
+    -- Everything but the sleep itself, which /usr over 9p does not survive.
+    -- Notes who covered the display.
+    sh("mkdir -p " .. units .. "systemd-suspend.service.d")
+    write(units .. "systemd-suspend.service.d/test.conf",
+        "[Service]\nExecStart=\nExecStart=/bin/sh -c 'pgrep -x tam-hide " ..
+        ">> /tmp/slept || echo open >> /tmp/slept'\n")
     -- A root shell on the serial port, for this script.
     write(units .. "control.service", "[Service]\nExecStart=/usr/bin/bash " ..
         "-c 'stty -echo; echo READY; exec bash --norc --noediting'\n" ..
@@ -146,6 +153,21 @@ local function build_image(kernel)
     write(DIR .. "/share/check-pass",
         "#!/bin/bash\n[ \"$(tr -d '\\0')\" = right ]\n")
     sh("chmod 755 " .. DIR .. "/share/check-pass")
+    -- The desktop's sleep commands, as tam-twig has them now.
+    for _, name in ipairs({ "tam-system-lock", "tam-system-sleep-lock",
+        "tam-system-suspend", "tam-suspend-unless-stay-awake" }) do
+        sh("cp ../tam-twig/src/commands/" .. name .. "/" .. name .. " " ..
+            DIR .. "/share/")
+    end
+    sh("make -s -C ../tam-twig/src/commands/tam-sleep-watch && cp " ..
+        "../tam-twig/src/commands/tam-sleep-watch/build/tam-sleep-watch " ..
+        DIR .. "/share/")
+    for _, name in ipairs({ "tam-system-reboot", "tam-system-shutdown" }) do
+        write(DIR .. "/share/" .. name, "#!/bin/sh\necho " .. name ..
+            " >> /tmp/power\n")
+    end
+    write(DIR .. "/share/tam-hibernation-available", "#!/bin/sh\nexit 1\n")
+    sh("chmod 755 " .. DIR .. "/share/tam-*")
     write(DIR .. "/share/tam-desktop", table.concat({
         "#!/bin/sh",
         "cat /proc/self/status > /tmp/desktop-status",
@@ -303,7 +325,7 @@ end
 
 local function monitor(command)
     machine.mon_in:write(command, "\n")
-    read_until(machine.mon_out, "%(qemu%) $")
+    return read_until(machine.mon_out, "%(qemu%) $")
 end
 
 -- Run a command as root in the machine: its output and exit status.
@@ -541,10 +563,15 @@ local function wait_for_lit(count, what)
         " = " .. count)
 end
 
-local function blank_after(seconds)
-    run("mkdir -p /home/tam/.config/tam-balm && printf '[display]\\n" ..
-        "blank_after = " .. seconds .. "\\n' > " ..
-        "/home/tam/.config/tam-balm/tam-balm.ini")
+local function blank_after(seconds, suspend)
+    run("mkdir -p /home/tam/.config/tamlinux && printf '[idle]\\n" ..
+        "blank_after = " .. seconds .. "\\nsuspend_after = " ..
+        (suspend or 0) .. "\\n' > /home/tam/.config/tamlinux/idle.ini")
+end
+
+-- The status line's clock wakes tam-balm each minute: keep clear of that.
+local function away_from_the_minute()
+    run("s=$(date +%-S); [ $s -lt 52 ] || sleep $((61 - s))")
 end
 
 local function holds(pid, what)
@@ -686,7 +713,7 @@ local function check_handoff()
     run("rm -f /tmp/go /tmp/said")
     type_text("sh /share/later.sh\n")
     local waiting = settled("waiting")
-    local shells_before = run("pgrep -P " .. pid)
+    local shells_before = run("pgrep -x -P " .. pid .. " tam-clam")
 
     -- While tam-desktop runs, the text console is back and shells keep writing.
     start_wait_handoff(pid)
@@ -701,7 +728,7 @@ local function check_handoff()
     local back = settled("back")
     assert(ours(back) and back ~= waiting,
         "what was written meanwhile is not shown")
-    assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
+    assert(run("pgrep -x -P " .. pid .. " tam-clam") == shells_before, "the shells changed")
     ok("a handoff gives the console back and returns to the same shell")
 
     -- From the Go menu, the key that chooses it is still being delivered.
@@ -714,7 +741,7 @@ local function check_handoff()
     run("touch /tmp/desktop-done")
     wait_for("tam-balm to take over again", holds(pid, "/dev/input/event"))
     assert(run("pgrep -x tam-balm") == pid, "the Go menu's desktop ended it")
-    assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
+    assert(run("pgrep -x -P " .. pid .. " tam-clam") == shells_before, "the shells changed")
     ok("the Go menu starts the desktop from the keyboard")
 
     -- Stand-in tam-desktop takes the session by running a second tam-balm.
@@ -785,6 +812,7 @@ local function check_handoff()
     run("sleep 1")
     local usage = "sed 's/.*) //' /proc/" .. pid ..
         "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. pid .. "/status"
+    away_from_the_minute()
     local before = run(usage)
     run("sleep 5")
     assert(before == run(usage), "not idle after handoffs")
@@ -871,6 +899,84 @@ end
 local function unlock()
     type_text("right\n")
     wait_for("tam-hide to end", "! pgrep -x tam-hide")
+end
+
+-- Every way to sleep covers the display first, and waking lights it.
+local function check_sleep()
+    read_until(machine.ser_out, "READY\r?\n")
+    wait_for("the login shell", "pgrep -u tam -x bash")
+    wait_for("the display driver", "test -e /dev/dri/card0")
+    local function sleeps() -- who covered it each time: a pid, or "open"
+        return run("cat /tmp/slept 2>/dev/null || true")
+    end
+    local function woke_covered(what)
+        wait_for(what .. ": the computer to sleep", "test -s /tmp/slept")
+        assert(sleeps():match("^%d+$"), what .. ": slept uncovered: " ..
+            sleeps())
+        key("shift") -- when idle, it had blanked
+        wait_for_lit(1, what .. ": the display to come back")
+        run("rm /tmp/slept")
+        unlock()
+    end
+    start_balm("tam-balm")
+    wait_for("tam-sleep-watch to hold sleep back",
+        "systemd-inhibit --list | grep -q tam-sleep")
+    run("systemctl suspend")
+    woke_covered("the lid or power key")
+    ok("a sleep nobody asked us for waits until the display is covered")
+
+    type_text("tam-system-lock; echo $? > /tmp/locked\n")
+    wait_for("tam-system-lock", "[ \"$(cat /tmp/locked)\" = 0 ]")
+    unlock()
+    ok("tam-system-lock in a terminal covers it")
+
+    key("meta_l-spc")
+    key("end")
+    for _ = 1, 4 do -- Quit, Shut Down, Restart, Suspend, Lock
+        key("up")
+    end
+    key("ret")
+    cover_pid()
+    unlock()
+    key("meta_l-spc")
+    key("end")
+    for _ = 1, 3 do
+        key("up")
+    end
+    key("ret")
+    woke_covered("Suspend in the Go menu")
+    key("meta_l-spc")
+    key("end")
+    key("up")
+    key("ret")
+    key("n") -- not now
+    key("meta_l-spc")
+    key("end")
+    key("up")
+    key("up")
+    key("ret")
+    key("ret")
+    wait_for("Restart", "test -s /tmp/power")
+    assert(run("cat /tmp/power") == "tam-system-reboot", "not just Restart")
+    ok("Lock, Suspend, Restart and Shut Down work from the Go menu")
+
+    run("pkill -TERM -x tam-balm")
+    expect_text_console("the sleep watch ends with it")
+    assert(run("pgrep -x tam-sleep-watch || true") == "", "it stays")
+    run("mkdir -p /home/tam/.local/state/tamlinux && " ..
+        "touch /home/tam/.local/state/tamlinux/stay-awake")
+    blank_after(2, 4)
+    start_balm("tam-balm")
+    wait_for_lit(0, "the display to blank")
+    run("sleep 5")
+    assert(sleeps() == "", "slept although Stay Awake is on")
+    run("rm /home/tam/.local/state/tamlinux/stay-awake")
+    monitor("mouse_move 30 30")
+    wait_for_lit(1, "the mouse to wake it")
+    woke_covered("idle")
+    ok("it suspends when idle, but not with Stay Awake on")
+    run("rm /home/tam/.config/tamlinux/idle.ini; pkill -TERM -x tam-balm")
+    expect_text_console("and returns to the login shell")
 end
 
 -- The cover: only the password takes it away, and nothing locks us out.
@@ -1002,6 +1108,7 @@ local function check_all()
     run("sleep 1") -- the shell's prompt has settled
     local usage = "sed 's/.*) //' /proc/" .. pid ..
         "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. pid .. "/status"
+    away_from_the_minute()
     local before = run(usage)
     run("sleep 5")
     local after = run(usage)
@@ -1246,6 +1353,7 @@ local function check_all()
     local blank_pid = run("pgrep -x tam-balm")
     local used = "sed 's/.*) //' /proc/" .. blank_pid ..
         "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. blank_pid .. "/status"
+    away_from_the_minute()
     local first = run(used)
     run("sleep 5")
     assert(first == run(used), "not idle while blank")
@@ -1269,7 +1377,7 @@ local function check_all()
     ok("a blank display lets go of the VT and comes back lit")
     run("pkill -TERM -x tam-balm")
     expect_text_console("and returns to the login shell")
-    run("rm /home/tam/.config/tam-balm/tam-balm.ini")
+    run("rm /home/tam/.config/tamlinux/idle.ini")
 
     check_pkexec()
     check_handoff()
@@ -1325,7 +1433,7 @@ end
 
 local function shells(pid, count)
     wait_for(count .. " terminals",
-        "test $(pgrep -c -P " .. pid .. ") = " .. count)
+        "test $(pgrep -c -x -P " .. pid .. " tam-clam) = " .. count)
 end
 
 local function check_three()
@@ -1406,6 +1514,7 @@ local function check_three()
     run("sleep 1")
     local usage = "sed 's/.*) //' /proc/" .. pid ..
         "/stat | cut -d' ' -f12,13; grep ctxt /proc/" .. pid .. "/status"
+    away_from_the_minute()
     local before = run(usage)
     run("sleep 5")
     local after = run(usage)
@@ -1430,11 +1539,11 @@ local function check_three()
     end
     key("meta_l-dot")
     key("meta_l-2")
-    local at, children = where(), run("pgrep -P " .. pid)
+    local at, children = where(), run("pgrep -x -P " .. pid .. " tam-clam")
     assert(ask_handoff(pid, "ok") == "ok")
     wait_for_lit(3, "three lit displays after a handoff")
     assert(where() == at, "a handoff moved the keyboard or the workspace")
-    assert(run("pgrep -P " .. pid) == children, "the shells changed")
+    assert(run("pgrep -x -P " .. pid .. " tam-clam") == children, "the shells changed")
     ok("a handoff keeps the workspaces, the focus and the shells")
     key("meta_l-tab")
     key("meta_l-comma")
@@ -1636,6 +1745,8 @@ kernel = capture("uname -r")
 build_image(kernel)
 if MACHINE == "cover" then
     boot(ONE, check_cover)
+elseif MACHINE == "sleep" then
+    boot(ONE, check_sleep)
 elseif MACHINE == "one" then
     make_mouse_program()
     make_password_program()

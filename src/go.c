@@ -67,7 +67,7 @@ static bool push_entry(struct tb_go_menu *m, enum tb_go_kind kind,
     memset(e, 0, sizeof(*e));
     e->kind = kind;
     snprintf(e->label, sizeof(e->label), "%s", label);
-    if (kind == TB_GO_COMMAND) {
+    if (kind == TB_GO_COMMAND || kind == TB_GO_RUN) {
         if (argc == 0 || argc > TB_GO_ARGV_MAX) {
             return false;
         }
@@ -150,6 +150,7 @@ struct default_item {
     const char *label;
     const char *check;
     const char *argv[4];
+    const char *when;
 };
 
 static const struct default_item defaults[] = {
@@ -162,9 +163,23 @@ static const struct default_item defaults[] = {
     { TB_GO_COMMAND, "Power",       "tam-meter",   { "tam-meter", "top", NULL } },
 };
 
-static void add_defaults(struct tb_go_menu *m, const char *path_env) {
-    for (size_t i = 0; i < sizeof(defaults) / sizeof(defaults[0]); i++) {
-        const struct default_item *it = &defaults[i];
+/* As in the desktop's System menu. */
+static const struct default_item system_items[] = {
+    { TB_GO_LOCK, "Lock", "tam-hide", { NULL }, NULL },
+    { TB_GO_RUN, "Suspend", "tam-system-suspend",
+        { "tam-system-suspend", "suspend-then-hibernate", NULL },
+        "! tam-toggle-enabled suspend-off" },
+    { TB_GO_RUN, "Hibernate", "tam-system-suspend",
+        { "tam-system-suspend", "hibernate", NULL },
+        "tam-hibernation-available" },
+    { TB_GO_RESTART, "Restart", "tam-system-reboot", { NULL }, NULL },
+    { TB_GO_SHUT_DOWN, "Shut Down", "tam-system-shutdown", { NULL }, NULL },
+};
+
+static void add_items(struct tb_go_menu *m, const char *path_env,
+    const struct default_item *items, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        const struct default_item *it = &items[i];
         if (!command_available(it->check, path_env)) {
             continue;
         }
@@ -172,8 +187,42 @@ static void add_defaults(struct tb_go_menu *m, const char *path_env) {
         while (it->argv[argc] != NULL) {
             argc++;
         }
-        (void)push_entry(m, it->kind, it->label, it->argv, argc);
+        if (push_entry(m, it->kind, it->label, it->argv, argc)) {
+            m->entries[m->count - 1].when = it->when;
+        }
     }
+}
+
+static void add_defaults(struct tb_go_menu *m, const char *path_env) {
+    add_items(m, path_env, defaults, sizeof(defaults) / sizeof(defaults[0]));
+}
+
+static void add_system(struct tb_go_menu *m, const char *path_env) {
+    add_items(m, path_env, system_items,
+        sizeof(system_items) / sizeof(system_items[0]));
+}
+
+void tb_go_settle(struct tb_go_menu *m) {
+    size_t kept = 0;
+    for (size_t i = 0; i < m->count; i++) {
+        struct tb_go_entry *e = &m->entries[i];
+        char command[256];
+        if (e->when != NULL) {
+            snprintf(command, sizeof(command), "{ %s; } >/dev/null 2>&1",
+                e->when);
+            bool can = system(command) == 0;
+            e->when = NULL;
+            if (!can) {
+                free_entry(e);
+                continue;
+            }
+        }
+        if (kept != i) {
+            m->entries[kept] = *e;
+        }
+        kept++;
+    }
+    m->count = kept;
 }
 
 struct custom_item {
@@ -263,6 +312,7 @@ int tb_go_load(struct tb_go_menu *m, const char *config_path,
     struct ini_state *st = calloc(1, sizeof(*st));
     if (st == NULL) {
         add_defaults(m, path_env);
+        add_system(m, path_env);
         (void)push_entry(m, TB_GO_QUIT, "Quit to shell", NULL, 0);
         return -1;
     }
@@ -324,6 +374,9 @@ int tb_go_load(struct tb_go_menu *m, const char *config_path,
         }
     }
 
+    if (st->use_defaults) {
+        add_system(m, path_env);
+    }
     if (!has_quit(m)) {
         if (m->count >= TB_GO_MAX) {
             free_entry(&m->entries[TB_GO_MAX - 1]);

@@ -187,7 +187,7 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
         break;
     case TB_ACTION_QUIT:
         tb_go_close(&a->go);
-        tb_desk_ask(&a->desk, true);
+        tb_desk_ask(&a->desk, TB_ASK_QUIT);
         break;
     case TB_ACTION_GO_MENU:
         tb_app_go_toggle(a);
@@ -305,11 +305,17 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
     if (answer != TB_ANSWER_NONE) {
         /* The answer is for us, not for the program. */
         k->ours[code / 8] |= bit;
-        if (answer == TB_ANSWER_YES) {
+        static char *const restart[] = {"tam-system-reboot", NULL};
+        static char *const shut_down[] = {"tam-system-shutdown", NULL};
+        enum tb_ask what = a->desk.asking;
+        tb_desk_ask(&a->desk, TB_ASK_NOTHING);
+        tb_app_request_draw(a);
+        if (answer == TB_ANSWER_YES && what == TB_ASK_QUIT) {
             tb_app_end(a, 0);
-        } else {
-            tb_desk_ask(&a->desk, false);
-            tb_app_request_draw(a);
+        } else if (answer == TB_ANSWER_YES) {
+            bool again = what == TB_ASK_RESTART;
+            tb_sleep_run(a, again ? "Restart" : "Shut Down",
+                again ? restart : shut_down);
         }
         return;
     }

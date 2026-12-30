@@ -94,6 +94,7 @@ void tb_app_go_toggle(struct tb_app *a) {
         tb_go_close(&a->go);
     } else if (a->desk.count > 0 && a->go.count > 0) {
         tb_desk_notice(&a->desk, "");
+        tb_go_settle(&a->go);
         tb_go_open(&a->go, a->desk.focus);
     }
     tb_app_request_draw(a);
@@ -136,6 +137,18 @@ void tb_app_go_activate(struct tb_app *a, size_t index) {
             tb_desk_notice(&a->desk, err);
         }
         break;
+    case TB_GO_LOCK:
+        tb_cover_start(a);
+        return;
+    case TB_GO_RUN:
+        tb_sleep_run(a, e->label, e->argv);
+        break;
+    case TB_GO_RESTART:
+        tb_desk_ask(&a->desk, TB_ASK_RESTART);
+        break;
+    case TB_GO_SHUT_DOWN:
+        tb_desk_ask(&a->desk, TB_ASK_SHUT_DOWN);
+        break;
     case TB_GO_QUIT:
         tb_keyboard_run(a, (struct tb_action){.kind = TB_ACTION_QUIT});
         return;
@@ -168,6 +181,7 @@ void tb_app_draw(struct tb_app *a) {
             v->stale_all[index] = true;
         }
     }
+    tb_cover_check(a);
 }
 
 static void draw(void *data) {
@@ -379,6 +393,7 @@ void tb_app_init(struct tb_app *a, char *const *argv) {
     tb_seat_init(&a->seat);
     tb_go_init(&a->go);
     tb_handoff_init(&a->handoff);
+    tb_sleep_init(&a->sleep);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         a->slots[n] = (struct tb_slot){.app = a, .index = n};
     }
@@ -403,6 +418,7 @@ void tb_app_free(struct tb_app *a) {
             tam_loop_remove_child(a->loop, a->desk.term[n].pty.pid);
         }
     }
+    tb_sleep_stop(a);
     tb_cover_free(a);
     tb_desk_free(&a->desk);
     tb_go_free(&a->go);

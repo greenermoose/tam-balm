@@ -53,7 +53,7 @@ LIBTAMS = $(addprefix $(LIBTAM_PREFIX)/lib/,libtam-kms.a libtam-session.a \
 	libtam-actions.a libtam-vte.a libtam-keymap.a libtam.a)
 LDLIBS = $(LIBTAMS) -linput -lm
 
-CORE_SRCS = src/cover.c src/session.c src/card.c src/input.c src/console.c src/keys.c \
+CORE_SRCS = src/cover.c src/sleep.c src/session.c src/card.c src/input.c src/console.c src/keys.c \
 	src/workspace.c src/view.c src/desk.c src/order.c src/mode.c \
 	src/idle.c src/config.c src/pointer.c src/mouse.c src/app.c src/seat.c \
 	src/keyboard.c src/gesture.c src/handoff.c src/shot.c \
@@ -111,7 +111,8 @@ _test-vm:
 	@$(RUN_STAGE) "Build tam-balm" $(MAKE) $(PAR) --no-print-directory $(B)/tam-balm
 	@$(RUN_STAGE) "Virtual machine checks" sh -c '\
 		timeout 450 $(LUA) tests/vm.lua $(B)/tam-balm one & one=$$!; \
-		timeout 450 $(LUA) tests/vm.lua $(B)/tam-balm cover & cover=$$!; \
+		(timeout 200 $(LUA) tests/vm.lua $(B)/tam-balm cover && \
+			timeout 200 $(LUA) tests/vm.lua $(B)/tam-balm sleep) & cover=$$!; \
 		timeout 450 $(LUA) tests/vm.lua $(B)/tam-balm three; three=$$?; \
 		wait $$cover && wait $$one && exit $$three'
 

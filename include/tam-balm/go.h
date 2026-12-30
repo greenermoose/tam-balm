@@ -14,12 +14,18 @@
 enum tb_go_kind {
     TB_GO_DESKTOP = 0, /* run tam-desktop via VT handoff */
     TB_GO_COMMAND,     /* run argv in an unused workspace */
+    TB_GO_LOCK,        /* cover the displays */
+    TB_GO_RUN,         /* run argv without a terminal */
+    TB_GO_RESTART,     /* ask to restart the computer */
+    TB_GO_SHUT_DOWN,   /* ask to shut it down */
     TB_GO_QUIT,        /* ask to quit tam-balm to the console shell */
 };
 
 struct tb_go_entry {
     enum tb_go_kind kind;
     char label[TB_GO_LABEL_MAX];
+    const char *when; /* a shell command that fails when this cannot be done,
+                       * or NULL */
     char *argv[TB_GO_ARGV_MAX + 1]; /* heap-owned strings, NULL-terminated */
 };
 
@@ -40,6 +46,10 @@ void tb_go_free(struct tb_go_menu *m);
  * unreadable content or parse errors (usable entries are still loaded). */
 int tb_go_load(struct tb_go_menu *m, const char *config_path,
     const char *path_env);
+
+/* Take out the entries that cannot be done here. Runs a command for each that
+ * needs one, so it is left until the menu is first opened. */
+void tb_go_settle(struct tb_go_menu *m);
 
 /* Open the menu on display (selecting row 0), or close it. */
 void tb_go_open(struct tb_go_menu *m, size_t display);

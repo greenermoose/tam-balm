@@ -19,5 +19,8 @@ void tb_idle_new(struct tb_card *c, uint64_t now);
  * Returns how long until the next one is due, or 0 when none will be. */
 uint64_t tb_idle_check(struct tb_card *c, uint64_t now, uint64_t after,
     bool *blanked);
+/* How long until no output has been used for after; 0 when that is so. No
+ * outputs, or an after of 0, is UINT64_MAX: never. */
+uint64_t tb_idle_left(const struct tb_card *c, uint64_t now, uint64_t after);
 
 #endif

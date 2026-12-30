@@ -28,6 +28,7 @@ struct options {
     double size;
     char *const *argv;
     bool login;
+    bool lock;
 };
 
 static void on_signal(int signo, void *data) {
@@ -46,9 +47,10 @@ static void handoff_give(void *ctx) {
     struct tb_app *a = ctx;
     tb_app_clock_stop(a);
     tb_gesture_leave(a);
-    tb_desk_ask(&a->desk, false);
+    tb_desk_ask(&a->desk, TB_ASK_NOTHING);
     tb_desk_notice(&a->desk, "");
     tb_keyboard_leave(a);
+    tb_sleep_stop(a); /* the desktop covers itself */
     tb_seat_close(a);
 }
 
@@ -56,8 +58,13 @@ static const char *handoff_refuse(void *ctx) {
     return tb_cover_asks(ctx) ? "error tam-balm is locked\n" : NULL;
 }
 
+static void handoff_lock(void *ctx, int fd) {
+    tb_cover_answer(ctx, fd);
+}
+
 static void handoff_take(void *ctx) {
     tb_seat_reopen(ctx);
+    tb_sleep_start(ctx);
 }
 
 static void handoff_ended(void *ctx, int status) {
@@ -102,6 +109,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
             .give = handoff_give,
             .take = handoff_take,
             .refuse = handoff_refuse,
+            .lock = handoff_lock,
             .ended = handoff_ended,
             .notice = handoff_notice,
         };
@@ -137,6 +145,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
     tb_keyboard_macros_changed(a);
     tb_app_clock_start(a);
     tb_seat_show(a);
+    tb_sleep_start(a);
     return 0;
 }
 
@@ -160,6 +169,8 @@ static void usage(FILE *out) {
         "  -l, --layout NAME   keyboard layout (default us)\n"
         "      --login         start tam-clam with automatic hang recovery\n"
         "  -e PROGRAM [ARG]... run this instead of tam-clam\n"
+        "      --lock          cover the displays of the tam-balm this runs in,\n"
+        "                      and return once they are\n"
         "  -V, --version       print the version\n"
         "  -h, --help          show this help\n"
         "\n"
@@ -187,8 +198,9 @@ static void usage(FILE *out) {
         "\n"
         "List display names, left to right, one per line, in\n"
         "~/.config/tam-balm/displays.\n"
-        "A display blanks after five idle minutes; set blank_after under\n"
-        "[display] in ~/.config/tam-balm/tam-balm.ini.\n"
+        "A display blanks after five idle minutes, and the computer does not\n"
+        "suspend by itself; set blank_after and suspend_after under [idle] in\n"
+        "~/.config/tamlinux/idle.ini, which the desktop reads too.\n"
         "Key repeat is [repeat] in ~/.config/tamlinux/keyboard.ini.\n", out);
 }
 
@@ -237,6 +249,8 @@ static void parse_options(int argc, char **argv, struct options *opt) {
                 fprintf(stderr, "tam-balm: the size must be from 4 to 72\n");
                 exit(2);
             }
+        } else if (strcmp(arg, "--lock") == 0) {
+            opt->lock = true;
         } else if (strcmp(arg, "--login") == 0) {
             opt->login = true;
         } else if (strcmp(arg, "-e") == 0) {
@@ -257,7 +271,21 @@ static bool on_text_console(void) {
         tty[8] != '\0' && tty[8 + strspn(tty + 8, "0123456789")] == '\0';
 }
 
+/* The desktop's sleep and power commands go by this where there is no systemd.
+ * They only need to know that; which of the two it is, as the desktop finds
+ * it. */
+static void name_init(void) {
+    if (access("/run/systemd/system", F_OK) == 0) {
+        unsetenv("TAM_SESSION_INIT");
+    } else {
+        bool openrc = access("/sbin/openrc", X_OK) == 0 ||
+            access("/usr/bin/openrc", X_OK) == 0;
+        setenv("TAM_SESSION_INIT", openrc ? "openrc" : "runit", 1);
+    }
+}
+
 static int run_console(int heartbeat, void *data) {
+    name_init();
     struct options opt = *(struct options *)data;
     char *shell[2] = {NULL, NULL};
     if (opt.argv == NULL && (shell[0] = find_command("tam-clam")) != NULL) {
@@ -278,17 +306,18 @@ static int run_console(int heartbeat, void *data) {
     app.seat.font = opt.font;
     app.seat.size = opt.size;
     struct tb_config config;
-    char *config_path = tb_path(TAM_XDG_CONFIG, "tam-balm.ini");
+    char *config_path = tb_shared_path("idle.ini");
     if (tb_config_load(&config, config_path) < 0) {
         fprintf(stderr, "tam-balm: %s is not all understood\n", config_path);
     }
     free(config_path);
-    char *repeat_path = tb_repeat_path();
+    char *repeat_path = tb_shared_path("keyboard.ini");
     if (tb_repeat_load(&app.keyboard.repeat, repeat_path) < 0) {
         fprintf(stderr, "tam-balm: %s is not all understood\n", repeat_path);
     }
     free(repeat_path);
     app.seat.blank_after = (uint64_t)config.blank_after * 1000;
+    app.seat.suspend_after = (uint64_t)config.suspend_after * 1000;
     char *mode_path = tb_path(TAM_XDG_STATE, "mode");
     tb_ws_set_mode(&app.desk.ws, tb_mode_load(mode_path));
     free(mode_path);
@@ -354,6 +383,15 @@ int main(int argc, char **argv) {
     if (opt.login && opt.argv != NULL) {
         fputs("tam-balm: --login starts tam-clam and cannot be used with -e\n", stderr);
         return 2;
+    }
+    if (opt.lock) {
+        char err[512];
+        if (tb_handoff_ask(getenv("TAM_BALM_SOCKET"), "lock", err,
+                sizeof(err)) < 0) {
+            fprintf(stderr, "tam-balm: %s\n", err);
+            return 1;
+        }
+        return 0;
     }
     if (!on_text_console()) {
         fputs("tam-balm: start this from a text console (Ctrl+Alt+F3, then "

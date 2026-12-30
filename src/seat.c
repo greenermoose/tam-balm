@@ -44,6 +44,14 @@ static void check_blanking(struct tb_app *a) {
     bool blanked = false;
     uint64_t next = tb_idle_check(&s->card, now_ms(), s->blank_after,
         &blanked);
+    uint64_t left = s->asked_to_sleep ? UINT64_MAX
+        : tb_idle_left(&s->card, now_ms(), s->suspend_after);
+    if (left == 0) {
+        s->asked_to_sleep = true;
+        tb_sleep_idle(a);
+    } else if (left != UINT64_MAX && (next == 0 || left < next)) {
+        next = left;
+    }
     if (next != 0) {
         s->blank_timer = tam_loop_timer(a->loop, next, on_blank_due, a);
     }
@@ -62,6 +70,7 @@ static bool on_blank_due(void *data) {
 void tb_seat_use(struct tb_app *a, unsigned mask) {
     struct tb_seat *s = &a->seat;
     bool woke = tb_idle_use(&s->card, mask, now_ms());
+    s->asked_to_sleep = false;
     if (woke) {
         /* Drawn first, so it does not come back with an old picture. */
         tb_app_draw(a);
@@ -215,7 +224,7 @@ static void on_active(void *ctx, bool active) {
     if (!active) {
         tb_gesture_leave(a);
         tb_card_pause(&s->card);
-        tb_desk_ask(&a->desk, false); /* not to be answered later */
+        tb_desk_ask(&a->desk, TB_ASK_NOTHING); /* not to be answered later */
         stop_blanking(a);
         tb_app_clock_stop(a);
         tam_loop_defer_cancel(a->loop, resume_input, a);
@@ -233,6 +242,7 @@ static void on_active(void *ctx, bool active) {
     (void)resync(a);
     /* Coming back to this VT is using every display. */
     (void)tb_idle_use(&s->card, ~0u, now_ms());
+    s->asked_to_sleep = false;
     tb_app_clock_start(a);
     tb_seat_show(a);
     /* After logind's own messages about the devices have been read. */

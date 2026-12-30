@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 #include "tam-balm/app.h"
 
@@ -18,6 +19,9 @@ bool tb_cover_shown(const struct tb_app *a) {
     if (!a->desk.covered || a->cover.starting) {
         return false;
     }
+    if (!a->seat.session.active) {
+        return true; /* and drawn before we light anything again */
+    }
     for (size_t i = 0; i < a->desk.count && i < a->seat.card.count; i++) {
         const struct tb_output *o = &a->seat.card.outputs[i];
         const struct tb_view *v = &a->desk.view[i];
@@ -30,7 +34,28 @@ bool tb_cover_shown(const struct tb_app *a) {
     return true;
 }
 
+static void answer(struct tb_app *a, const char *error) {
+    char line[TB_VIEW_NOTICE_MAX + 16];
+    if (error == NULL) {
+        snprintf(line, sizeof(line), "ok\n");
+    } else {
+        snprintf(line, sizeof(line), "error %s\n", error);
+    }
+    for (size_t i = 0; i < a->cover.asked_count; i++) {
+        (void)!write(a->cover.asked[i], line, strlen(line));
+        close(a->cover.asked[i]);
+    }
+    a->cover.asked_count = 0;
+}
+
+void tb_cover_check(struct tb_app *a) {
+    if (a->cover.asked_count > 0 && tb_cover_shown(a)) {
+        answer(a, NULL);
+    }
+}
+
 static void uncover(struct tb_app *a, const char *notice) {
+    answer(a, notice[0] != '\0' ? notice : "unlocked again");
     a->cover.starting = false;
     /* The key that ended it may still be down. */
     tb_keyboard_leave(a);
@@ -50,6 +75,7 @@ static void check_ready(struct tb_app *a) {
     if (a->cover.starting && a->desk.cover.term.alt_screen) {
         a->cover.starting = false;
         tb_desk_cover(&a->desk);
+        tb_app_request_draw(a);
     }
 }
 
@@ -129,14 +155,26 @@ void tb_cover_start(struct tb_app *a) {
     if (tb_cover_asks(a)) {
         return;
     }
-    a->cover = (struct tb_cover){0};
+    a->cover.ended = false;
     tb_gesture_leave(a);
     tb_keyboard_leave(a);
-    tb_desk_ask(&a->desk, false);
+    tb_desk_ask(&a->desk, TB_ASK_NOTHING);
     launch(a);
 }
 
+void tb_cover_answer(struct tb_app *a, int fd) {
+    if (a->cover.asked_count == TB_COVER_ASKED) {
+        (void)!write(fd, "error too many requests\n", 24);
+        close(fd);
+        return;
+    }
+    a->cover.asked[a->cover.asked_count++] = fd;
+    tb_cover_start(a);
+    tb_cover_check(a);
+}
+
 void tb_cover_free(struct tb_app *a) {
+    answer(a, "tam-balm ended");
     struct tb_console *c = &a->desk.cover;
     if (c->pty.master >= 0) {
         tam_loop_unwatch(a->loop, c->pty.master);

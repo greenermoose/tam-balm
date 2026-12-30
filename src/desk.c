@@ -235,9 +235,14 @@ static void notes(struct tb_desk *d) {
         for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
             open += d->open[n];
         }
-        snprintf(ask, sizeof(ask), "Quit and close %u %s? Enter quits, "
-            "any other key stays.", open,
-            open == 1 ? "terminal" : "terminals");
+        static const char *const words[][2] = {
+            [TB_ASK_QUIT] = {"Quit", "quits"},
+            [TB_ASK_RESTART] = {"Restart", "restarts"},
+            [TB_ASK_SHUT_DOWN] = {"Shut down", "shuts down"},
+        };
+        snprintf(ask, sizeof(ask), "%s and close %u %s? Enter %s, "
+            "any other key stays.", words[d->asking][0], open,
+            open == 1 ? "terminal" : "terminals", words[d->asking][1]);
     }
     unsigned open_tags = 0;
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
@@ -301,8 +306,8 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
     return result;
 }
 
-void tb_desk_ask(struct tb_desk *d, bool asking) {
-    d->asking = asking;
+void tb_desk_ask(struct tb_desk *d, enum tb_ask what) {
+    d->asking = what;
     notes(d);
 }
 

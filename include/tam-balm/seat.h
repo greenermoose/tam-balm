@@ -22,6 +22,7 @@ struct tb_seat {
     const char *font;     /* or NULL to find one */
     double size;          /* of the text, in points */
     uint64_t blank_after; /* idle ms before a display blanks; 0: never */
+    uint64_t suspend_after; /* the same, before the computer sleeps */
 
     struct tb_session session;
     struct tb_card card;
@@ -32,7 +33,8 @@ struct tb_seat {
     bool have_session, have_card, have_input;
     bool waiting_for_card;
     bool returning;       /* we have the session, and wait for the VT */
-    int blank_timer;      /* for the next display due to blank */
+    int blank_timer;      /* for the next display due to blank, or sleep */
+    bool asked_to_sleep;  /* not again until someone uses a display */
 };
 
 void tb_seat_init(struct tb_seat *s);

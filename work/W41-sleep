@@ -1,0 +1,41 @@
+W41 SLEEP FROM TEXT MODE (0.6.0)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  Fred wants tam-balm to blank, cover, suspend and hibernate as the desktop
+  does. The cover comes by itself before sleep only, and takes the login
+  password.
+
+DONE
+
+  - src/sleep.c runs tam-sleep-watch while tam-balm has the displays. It
+    holds back any sleep until tam-system-sleep-lock says they are covered,
+    which asks tam-balm over its socket ("lock").
+  - Idle suspend, after suspend_after in ~/.config/tamlinux/idle.ini, runs
+    tam-suspend-unless-stay-awake, as the desktop does.
+  - Lock, Suspend, Hibernate, Restart and Shut Down in the Go menu run the
+    desktop's own commands. Restart and Shut Down ask first.
+  - Waking lights every display. The kernel cancels a timer set on the wall
+    clock when it wakes, so nothing polls.
+  - tam-balm.ini is gone; the shared idle.ini replaces it.
+
+CHECKED
+
+  - make test, and make test-vm with a new "sleep" machine. There logind goes
+    through all of it, but the sleep itself is pretended, because /usr over
+    9p does not survive a real one.
+  - In fred-vm on Arch and Alpine, asleep for real until an alarm: covered
+    on waking, and the password opened it.
+
+FAILED
+
+  - Three ways to test real sleep in tests/vm.lua. The guest froze on waking.
+
+HANDOFF
+
+  - Hibernation itself is not tested; that needs Fred's hardware.

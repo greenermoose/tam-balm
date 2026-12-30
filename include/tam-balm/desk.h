@@ -21,6 +21,14 @@ struct tb_desk_display {
     struct tb_view_config cfg;
 };
 
+/* What closes every terminal, so it is asked first. */
+enum tb_ask {
+    TB_ASK_NOTHING = 0,
+    TB_ASK_QUIT,
+    TB_ASK_RESTART,
+    TB_ASK_SHUT_DOWN
+};
+
 struct tb_desk {
     struct tb_workspaces ws;
     struct tb_console term[TB_WS_TERMINALS];
@@ -35,7 +43,7 @@ struct tb_desk {
     uint32_t was_id[TB_WS_MAX_OUTPUTS];
     size_t was_term[TB_WS_MAX_OUTPUTS], was_count, was_focus;
     bool started;
-    bool asking;         /* whether to quit */
+    enum tb_ask asking;
     char notice[TB_VIEW_NOTICE_MAX]; /* shown on the status line until a key */
     enum tb_clock_format clock_format;
     struct tm clock_tm;
@@ -90,8 +98,8 @@ void tb_desk_focus(struct tb_desk *d, int step);
 void tb_desk_focus_on(struct tb_desk *d, size_t index);
 /* Close a terminal and leave its displays empty. Returns how many are left. */
 size_t tb_desk_close(struct tb_desk *d, size_t index);
-/* Ask on every display whether to quit, or stop asking. */
-void tb_desk_ask(struct tb_desk *d, bool asking);
+/* Ask on every display whether to do that, or stop asking. */
+void tb_desk_ask(struct tb_desk *d, enum tb_ask what);
 /* Show a notice on every display's status line; empty clears it. */
 void tb_desk_notice(struct tb_desk *d, const char *text);
 /* Set the clock's format, cycle to the next format, or update the time

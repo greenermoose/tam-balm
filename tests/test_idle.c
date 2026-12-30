@@ -33,6 +33,13 @@ static void check_idle(void) {
     /* Never. */
     CHECK(tb_idle_check(&c, 1u << 30, 0, &blanked) == 0 && !blanked);
     CHECK(!c.outputs[2].blank);
+    /* All of them together, for sleeping: the last one used counts. */
+    CHECK(tb_idle_left(&c, 10100, 500) == 500);
+    CHECK(tb_idle_left(&c, 10599, 500) == 1);
+    CHECK(tb_idle_left(&c, 10600, 500) == 0);
+    CHECK(tb_idle_left(&c, 10600, 0) == UINT64_MAX);
+    c.count = 0;
+    CHECK(tb_idle_left(&c, 10600, 500) == UINT64_MAX);
 }
 
 static int load(const char *path, const char *text, unsigned *after) {
@@ -52,9 +59,9 @@ static void check_config(void) {
     char dir[] = "/tmp/tam-balm-config-XXXXXX";
     CHECK(mkdtemp(dir) != NULL);
     setenv("XDG_CONFIG_HOME", dir, 1);
-    char *path = tb_path(TAM_XDG_CONFIG, "tam-balm.ini");
+    char *path = tb_shared_path("idle.ini");
     CHECK(path != NULL &&
-        strcmp(path + strlen(dir), "/tam-balm/tam-balm.ini") == 0);
+        strcmp(path + strlen(dir), "/tamlinux/idle.ini") == 0);
     free(path);
     char file[64];
     snprintf(file, sizeof(file), "%s/c.ini", dir);
@@ -62,19 +69,21 @@ static void check_config(void) {
     CHECK(tb_config_load(&cfg, file) == 0 && cfg.blank_after == 300);
     CHECK(tb_config_load(&cfg, NULL) == 0 && cfg.blank_after == 300);
     unsigned after;
-    CHECK(load(file, "# mine\n[display]\nblank_after = 60\n", &after) == 0 &&
+    CHECK(load(file, "# mine\n[idle]\nblank_after = 60\n", &after) == 0 &&
         after == 60);
-    CHECK(load(file, "[display]\nblank_after = 0\n", &after) == 0 &&
+    CHECK(load(file, "[idle]\nblank_after = 0\n", &after) == 0 &&
         after == 0);
     CHECK(load(file, "", &after) == 0 && after == 300);
     static const char *const bad[] = {"5m", "-1", "", "86401", "999999"};
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
         char text[64];
-        snprintf(text, sizeof(text), "[display]\nblank_after = %s\n", bad[i]);
+        snprintf(text, sizeof(text), "[idle]\nblank_after = %s\n", bad[i]);
         CHECK(load(file, text, &after) == -1 && after == 300);
     }
-    CHECK(load(file, "[display]\nblank_afte = 9\nblank_after = 9\n",
-        &after) == -1);
+    CHECK(load(file, "[idle]\nblank_afte = 9\nblank_after = 9\n",
+        &after) == -1 && after == 9);
+    CHECK(load(file, "[idle]\nsuspend_after = 1800\n", &after) == 0 &&
+        tb_config_load(&cfg, file) == 0 && cfg.suspend_after == 1800);
     CHECK(unlink(file) == 0);
     CHECK(mkfifo(file, 0600) == 0);
     CHECK(tb_config_load(&cfg, file) == -1 && cfg.blank_after == 300);
@@ -86,8 +95,9 @@ int main(void) {
     check_config();
     /* The example shipped with the program says what the default is. */
     struct tb_config cfg = {0};
-    CHECK(tb_config_load(&cfg, "config/tam-balm.ini") == 0 &&
-        cfg.blank_after == TB_BLANK_AFTER_DEFAULT);
-    CHECK(access("config/tam-balm.ini", R_OK) == 0);
+    CHECK(tb_config_load(&cfg, "config/idle.ini") == 0 &&
+        cfg.blank_after == TB_BLANK_AFTER_DEFAULT &&
+        cfg.suspend_after == TB_SUSPEND_AFTER_DEFAULT);
+    CHECK(access("config/idle.ini", R_OK) == 0);
     CHECK_DONE("test_idle");
 }
