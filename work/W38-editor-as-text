@@ -1,0 +1,26 @@
+W38 THE EDITOR AS TEXT FROM THE GO MENU (0.4.15)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  As W36: programs started from tam-balm are text (Tamlinux D368).
+
+DONE
+
+  - Editor runs tam-edit --tui, now that tam-edit has a window too.
+
+CHECKED
+
+  - make test. tests/test_go.c checks the option.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Needs tam-edit 1.7.0: an older one refuses --tui. Install both together.

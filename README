@@ -17,7 +17,7 @@ WHY
 
 WHAT IT DOES
 
-  Version 0.4.14 runs Files as text from the Go menu.
+  Version 0.4.15 runs the Editor as text from the Go menu.
 
   Version 0.4.13 adds the file viewer, tam-view, to the Go menu. It asks
   which file to open.

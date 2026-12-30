@@ -75,6 +75,15 @@ int main(void) {
     CHECK(unlink(viewer) == 0);
     CHECK(tb_go_load(&m, NULL, dir) == 0 && m.count == 4);
 
+    /* So is the editor. */
+    make_exec(dir, "tam-edit");
+    CHECK(tb_go_load(&m, NULL, dir) == 0);
+    CHECK(m.count == 5 && strcmp(m.entries[2].label, "Editor") == 0 &&
+        strcmp(m.entries[2].argv[1], "--tui") == 0);
+    snprintf(viewer, sizeof(viewer), "%s/tam-edit", dir);
+    CHECK(unlink(viewer) == 0);
+    CHECK(tb_go_load(&m, NULL, dir) == 0 && m.count == 4);
+
     /* 3. Navigation: open, wrap-around, select, close. */
     tb_go_open(&m, 1);
     CHECK(m.open && m.display == 1 && m.selected == 0);
