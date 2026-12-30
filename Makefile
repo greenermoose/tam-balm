@@ -11,7 +11,7 @@
 # Needs libtam's static archives under LIBTAM_PREFIX, and libinput
 # (see arch/dependencies.md).
 
-LUA ?= lua
+LUA ?= lua5.5
 TIMING ?= 1
 export TIMING
 
