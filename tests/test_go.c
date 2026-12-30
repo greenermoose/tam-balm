@@ -54,7 +54,8 @@ int main(void) {
     CHECK(m.entries[1].kind == TB_GO_COMMAND &&
         strcmp(m.entries[1].label, "Files") == 0 &&
         strcmp(m.entries[1].argv[0], "tam-file") == 0 &&
-        m.entries[1].argv[1] == NULL);
+        strcmp(m.entries[1].argv[1], "--tui") == 0 &&
+        m.entries[1].argv[2] == NULL);
     CHECK(m.entries[2].kind == TB_GO_COMMAND &&
         strcmp(m.entries[2].label, "Guide") == 0 &&
         strcmp(m.entries[2].argv[0], "tam") == 0 &&
