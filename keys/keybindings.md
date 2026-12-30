@@ -13,6 +13,7 @@ program in the terminal, encoded as `tam-last` encodes it.
 | `Meta+1` to `Meta+9` | Show a workspace, starting a shell in each empty terminal it covers | 0.0.3 |
 | `Meta+Tab` | Go back to the previous workspace | 0.0.3 |
 | `Meta+Shift+M` | Change mode: Tuple, Mirror, Wend, and round again. Nothing with one display | 0.0.6 |
+| `Meta+Ctrl+L` | Cover every display until your login password is typed. `Ctrl+Alt+F1` to `F12` still work | 0.5.0 |
 | `Meta+Space` | Open or close the Go menu on the far left of the status line (`Up`/`Down` or `j`/`k` move, `Enter` runs, `Escape` closes) | 0.4.12 |
 | `Meta+Left` / `Meta+Right`, `Meta+,` / `Meta+.` | Move the keyboard to the display on the left or right, wrapping around | 0.0.3 (arrows 0.4.11) |
 | `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |

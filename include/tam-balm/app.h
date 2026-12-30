@@ -11,6 +11,7 @@
 
 #include <tam.h>
 
+#include "tam-balm/cover.h"
 #include "tam-balm/desk.h"
 #include "tam-balm/gesture.h"
 #include "tam-balm/go.h"
@@ -45,6 +46,7 @@ struct tb_app {
     struct tb_gesture gesture;
     struct tb_go_menu go;
     struct tb_handoff handoff;
+    struct tb_cover cover;
     struct tb_shot_job shot;
     int clock_timer;
     int exit_status;

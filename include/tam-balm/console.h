@@ -52,6 +52,9 @@ int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
  * the rest is zero. */
 void tb_console_close(struct tb_console *c);
 
+/* Hang up the program but keep the screen, until opened or closed again. */
+void tb_console_hangup(struct tb_console *c);
+
 /* Give the terminal and its program a new size. */
 void tb_console_resize(struct tb_console *c, int cols, int rows, int width,
     int height);

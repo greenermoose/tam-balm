@@ -25,6 +25,9 @@ struct tb_desk {
     struct tb_workspaces ws;
     struct tb_console term[TB_WS_TERMINALS];
     bool open[TB_WS_TERMINALS];
+    struct tb_console cover; /* asks for the password; every display shows it
+                              * while covered */
+    bool covered;
     struct tb_view view[TB_WS_MAX_OUTPUTS]; /* left to right */
     size_t count, focus;
     uint32_t id[TB_WS_MAX_OUTPUTS], generation[TB_WS_MAX_OUTPUTS];
@@ -59,6 +62,14 @@ int tb_desk_set_displays(struct tb_desk *d,
 /* Choose the display with the keyboard and start the terminals shown.
  * Returns -1, with the reason in err, when one could not start. */
 int tb_desk_start(struct tb_desk *d, size_t focus, char *err, size_t errlen);
+/* Start argv in the cover's terminal, instead of what ran there, at a size
+ * that fits every display. Returns -1 with the reason in err. */
+int tb_desk_open_cover(struct tb_desk *d, char *const *argv, char *err,
+    size_t errlen);
+/* Show the cover on every display, and nothing else there; or close it and
+ * show the terminals again. */
+void tb_desk_cover(struct tb_desk *d);
+void tb_desk_uncover(struct tb_desk *d);
 /* Hang up every terminal and drop the displays. */
 void tb_desk_free(struct tb_desk *d);
 
@@ -100,7 +111,8 @@ unsigned tb_desk_sharing(const struct tb_desk *d, size_t index);
 /* Where the display called id is in the row; count when it is not there. */
 size_t tb_desk_index(const struct tb_desk *d, uint32_t id);
 
-/* The terminal with the keyboard, or NULL on an empty display. */
+/* The terminal with the keyboard, or NULL on an empty display. The cover has
+ * it from when it starts. */
 struct tb_console *tb_desk_focused(struct tb_desk *d);
 
 #endif

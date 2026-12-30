@@ -38,6 +38,7 @@ void tb_keyboard_leave(struct tb_app *a) {
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         tam_vte_compose_reset(&a->desk.term[n].compose);
     }
+    tam_vte_compose_reset(&a->desk.cover.compose);
     memset(k->ours, 0, sizeof(k->ours));
 }
 
@@ -191,6 +192,9 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
     case TB_ACTION_GO_MENU:
         tb_app_go_toggle(a);
         break;
+    case TB_ACTION_LOCK:
+        tb_cover_start(a);
+        break;
     case TB_ACTION_PASTE:
         tb_keyboard_paste(a);
         return;
@@ -258,7 +262,9 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
         }
     }
     struct tb_action action = tb_keys_action(code, tam_vte_kbd_mods(kbd));
+    bool covered = tb_cover_asks(a);
     if (action.kind != TB_ACTION_NONE &&
+        (!covered || action.kind == TB_ACTION_SWITCH_VT) &&
         (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT) &&
         (!a->go.open || action.kind == TB_ACTION_SWITCH_VT ||
             action.kind == TB_ACTION_GO_MENU)) {
@@ -307,7 +313,13 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
         }
         return;
     }
-    if (run_macro(a, code)) {
+    if (covered && (tam_vte_kbd_mods(kbd) & TAM_VTE_MOD_META) != 0 &&
+        !tam_vte_key_is_modifier(code)) {
+        /* A shortcut out of habit must not end up in the password. */
+        k->ours[code / 8] |= bit;
+        return;
+    }
+    if (!covered && run_macro(a, code)) {
         k->ours[code / 8] |= bit;
         return;
     }

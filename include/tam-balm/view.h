@@ -51,6 +51,7 @@ struct tb_view {
     int strip_h;
     struct tb_console *console; /* NULL: an empty display */
     bool focused;
+    bool bare;             /* nothing on the status line */
     char ask[TB_VIEW_ASK_MAX]; /* a question; empty: none */
     char notice[TB_VIEW_NOTICE_MAX]; /* a one-key status notice; empty: none */
     char clock[TB_VIEW_CLOCK_MAX]; /* centered date and time; empty: none */
@@ -71,6 +72,8 @@ void tb_view_close(struct tb_view *v);
 /* Show console, or nothing when NULL. */
 void tb_view_attach(struct tb_view *v, struct tb_console *console);
 void tb_view_focus(struct tb_view *v, bool focused);
+/* Leave the status line empty, and nothing on it to click. */
+void tb_view_bare(struct tb_view *v, bool bare);
 /* What the status line says: how many workspaces there are, the one shown
  * and the mode's name, which must stay valid; NULL shows no mode. Workspace
  * n is written as tag first_tag + (n - 1) * tag_step, and marked when that

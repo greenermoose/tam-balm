@@ -6,14 +6,15 @@
 --
 --   lua tests/vm.lua build/tam-balm one     one display, with pictures
 --   lua tests/vm.lua build/tam-balm three   three displays
+--   lua tests/vm.lua build/tam-balm cover   the cover and sleep, one display
 --
--- Each works in a folder of its own, so both may run at once. Screenshots
--- are left there: build/vm-one/ and build/vm-three/.
+-- Each works in a folder of its own, so all may run at once. Screenshots
+-- are left there, such as build/vm-one/.
 
 local BIN = arg[1] or "build/tam-balm"
 local MACHINE = arg[2]
-assert(MACHINE == "one" or MACHINE == "three",
-    "usage: lua tests/vm.lua PROGRAM one|three")
+assert(MACHINE == "one" or MACHINE == "three" or MACHINE == "cover",
+    "usage: lua tests/vm.lua PROGRAM one|three|cover")
 local DIR = "build/vm-" .. MACHINE
 local GROW_PROFILE = os.getenv("TAM_BALM_TEST_GROW_PROFILE")
 local WIDTH, HEIGHT = 1280, 720
@@ -75,6 +76,8 @@ local function skeleton(root)
     write(etc .. "/pam.d/login", pam)
     write(etc .. "/pam.d/systemd-user", pam)
     write(etc .. "/pam.d/other", pam)
+    write(etc .. "/pam.d/tam-hide", "auth required pam_exec.so quiet " ..
+        "expose_authtok /share/check-pass\naccount required pam_permit.so\n")
     write(etc .. "/pam.d/polkit-1",
         "auth required pam_unix.so\naccount required pam_unix.so\n")
     local units = etc .. "/systemd/system/"
@@ -135,6 +138,14 @@ local function build_image(kernel)
         write(DIR .. "/share/grow-profile", "export PATH=/share:$PATH\n" .. profile)
     end
     sh("cc -O1 -static -o " .. DIR .. "/share/ask-balm tests/vm/ask.c")
+    -- tam-hide checks the password "right" here, since PAM lets all logins in.
+    local hide = capture("ls ../tam-hide/build/tam-hide 2>/dev/null || " ..
+        "command -v tam-hide || true")
+    assert(hide ~= "", "tam-hide not found: run make in ../tam-hide")
+    sh("cp '" .. hide .. "' " .. DIR .. "/share/tam-hide")
+    write(DIR .. "/share/check-pass",
+        "#!/bin/bash\n[ \"$(tr -d '\\0')\" = right ]\n")
+    sh("chmod 755 " .. DIR .. "/share/check-pass")
     write(DIR .. "/share/tam-desktop", table.concat({
         "#!/bin/sh",
         "cat /proc/self/status > /tmp/desktop-status",
@@ -852,6 +863,95 @@ local function save_macros(word)
 end
 
 -- A macro's text waits at tam-clam's prompt until Enter, and arrives once.
+local function cover_pid()
+    wait_for("tam-hide", "pgrep -x tam-hide")
+    return run("pgrep -o -x tam-hide")
+end
+
+local function unlock()
+    type_text("right\n")
+    wait_for("tam-hide to end", "! pgrep -x tam-hide")
+end
+
+-- The cover: only the password takes it away, and nothing locks us out.
+local function check_cover()
+    read_until(machine.ser_out, "READY\r?\n")
+    wait_for("the login shell", "pgrep -u tam -x bash")
+    wait_for("the display driver", "test -e /dev/dri/card0")
+    start_balm("tam-balm")
+    type_text("clear\n")
+    local open = settled("open")
+    local balm = run("pgrep -x tam-balm")
+
+    key("meta_l-ctrl-l")
+    local first = cover_pid()
+    local covered = settled("covered")
+    assert(ours(covered) and covered ~= open, "nothing covers the display")
+    run("rm -f /tmp/leak")
+    type_text("touch /tmp/leak\n")
+    wait_for_picture("a wrong password refused", "refused", function(picture)
+        local r, g, b = 0, 0, 0
+        for at = 1, #picture, 3 do -- look for the red of "Incorrect"
+            r, g, b = picture:byte(at, at + 2)
+            if r > 200 and g < 140 and b < 170 then
+                return true
+            end
+        end
+        return false
+    end)
+    assert(run("pgrep -x tam-hide") == first, "it gave up")
+    assert(run("ls /tmp/leak 2>/dev/null || true") == "", "a key got through")
+    key("meta_l-q")
+    key("meta_l-spc")
+    key("meta_l-2")
+    wait_for_picture("the empty cover again", "still", function(picture)
+        return picture == covered -- "Incorrect" goes away by itself
+    end)
+    ok("Meta+Ctrl+L covers the display and keeps every key")
+
+    run("kill -KILL " .. first)
+    wait_for("tam-hide to come back",
+        "p=$(pgrep -o -x tam-hide) && [ $p != " .. first .. " ]")
+    assert(settled("again") == covered, "not covered after tam-hide died")
+    ok("tam-hide killed: it comes back, and the display stays covered")
+
+    monitor("sendkey ctrl-alt-f2")
+    wait_for("VT 2 while covered", "test $(fgconsole) = 2")
+    monitor("sendkey ctrl-alt-f1")
+    wait_for("VT 1", "test $(fgconsole) = 1")
+    assert(settled("back-covered") == covered, "not covered after a VT")
+    ok("Ctrl+Alt+F2 leaves for a login prompt, and coming back is covered")
+
+    unlock()
+    assert(settled("uncovered") == open, "not the same picture after it")
+    run("rm -f /tmp/answer")
+    type_text("touch /tmp/answer\n")
+    wait_for("the shell to answer", "test -e /tmp/answer")
+    ok("the password brings the same picture and shell back")
+
+    -- When it cannot start, nothing may be covered.
+    run("mv /etc/pam.d /etc/pam.off")
+    type_text("clear\n")
+    settled("bare")
+    key("meta_l-ctrl-l")
+    wait_for("tam-hide to give up", "sleep 0.5; ! pgrep -x tam-hide")
+    run("mv /etc/pam.off /etc/pam.d; rm -f /tmp/answer")
+    settled("not-locked")
+    type_text("touch /tmp/answer\n")
+    wait_for("the shell without a cover", "test -e /tmp/answer")
+    ok("tam-hide that cannot check a password covers nothing")
+
+    -- The last shell ends behind the cover: the login shell must not show.
+    key("ret")
+    type_text("sleep 4; exit\n")
+    key("meta_l-ctrl-l")
+    cover_pid()
+    run("sleep 5")
+    assert(run("pgrep -x tam-balm") == balm, "ended while covered")
+    unlock()
+    expect_text_console("it ends only once uncovered")
+end
+
 local function check_macros()
     local function waits(what, name, file, expected)
         run("rm -f " .. file)
@@ -1379,6 +1479,24 @@ local function check_three()
     hear("after having no display")
     ok("unplugging every display keeps the programs running")
 
+    key("meta_l-ctrl-l")
+    cover_pid()
+    for n = 0, 2 do
+        plug(n, false)
+    end
+    run("sleep 1; rm -f /tmp/heard")
+    type_text("touch /tmp/heard\n")
+    for n = 0, 2 do
+        plug(n, true)
+    end
+    wait_for_lit(3, "three lit displays while covered")
+    run("sleep 3") -- the wrong password has been refused
+    assert(run("ls /tmp/heard 2>/dev/null || true") == "", "not covered")
+    unlock()
+    shells(pid, 6)
+    hear("after the cover")
+    ok("displays leave and return under the cover, and the password works")
+
     start_wait_handoff(pid)
     plug(0, false)
     assert(finish_wait_handoff(pid) == "ok")
@@ -1516,7 +1634,9 @@ end
 
 kernel = capture("uname -r")
 build_image(kernel)
-if MACHINE == "one" then
+if MACHINE == "cover" then
+    boot(ONE, check_cover)
+elseif MACHINE == "one" then
     make_mouse_program()
     make_password_program()
     boot(ONE, check_all)

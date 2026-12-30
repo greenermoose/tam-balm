@@ -18,6 +18,7 @@ struct tb_handoff_ops {
     void (*give)(void *ctx);
     void (*take)(void *ctx);
     void (*ended)(void *ctx, int status);
+    const char *(*refuse)(void *ctx); /* optional: why not now, or NULL */
     void (*notice)(void *ctx, const char *text); /* optional: internal errors */
     const char *command; /* NULL runs "tam-desktop" from PATH */
 };

@@ -506,6 +506,33 @@ int main(void) {
     CHECK(plug(&d, "123", err, sizeof(err)) == 0);
     CHECK(shows(&d) == 123);
 
+    /* The cover is on every display, also one plugged in meanwhile, and has
+     * the keyboard; closing it brings the terminals back. */
+    char *const cover_argv[] = {"/bin/cat", NULL};
+    CHECK(tb_desk_open_cover(&d, cover_argv, err, sizeof(err)) == 0);
+    CHECK(shows(&d) == 123 && tb_desk_focused(&d) == &d.cover);
+    CHECK(plug(&d, "2", err, sizeof(err)) == 0);
+    int alone = d.cover.term.cols;
+    tb_desk_cover(&d);
+    CHECK(plug(&d, "123", err, sizeof(err)) == 0);
+    CHECK(d.cover.term.cols < alone); /* it fits the smallest */
+    for (size_t i = 0; i < d.count; i++) {
+        CHECK(d.view[i].console == &d.cover && d.view[i].bare);
+        CHECK(!tb_view_on_go(&d.view[i], 5, 2));
+    }
+    CHECK(tb_desk_sharing(&d, 0) == 7);
+    uint64_t drawn = d.cover.serial;
+    pid_t covers[2] = {d.cover.pty.pid, 0};
+    CHECK(tb_desk_open_cover(&d, cover_argv, err, sizeof(err)) == 0);
+    covers[1] = d.cover.pty.pid;
+    CHECK(d.cover.all_serial > drawn); /* so it is drawn */
+    tb_desk_uncover(&d);
+    CHECK(shows(&d) == 123 && !d.view[0].bare && d.cover.pty.master < 0);
+    CHECK(tb_desk_focused(&d) == d.view[d.focus].console);
+    for (size_t i = 0; i < 2; i++) {
+        CHECK(waitpid(covers[i], NULL, 0) == covers[i]);
+    }
+
     /* Launching a command from Go opens in an unused tag, or focused if empty. */
     char *const launch_argv[] = {"/bin/cat", NULL};
     /* Close tags 3..8 so only 0..2 are open before testing launch. */

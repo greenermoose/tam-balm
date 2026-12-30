@@ -28,6 +28,10 @@ void tb_app_flush(struct tb_app *a, struct tb_console *c) {
     if (c == NULL || c->closed) {
         return;
     }
+    if (c == &a->desk.cover) {
+        tb_cover_flush(a);
+        return;
+    }
     int more = tb_console_flush(c);
     (void)tam_loop_watch(a->loop, c->pty.master,
         TAM_FD_READ | (more > 0 ? TAM_FD_WRITE : 0u), on_program,
@@ -51,8 +55,8 @@ static void stop_sync(struct tb_slot *s) {
 
 /* Is the terminal's program still putting its picture together? */
 static bool held(struct tb_app *a, struct tb_console *c) {
-    if (c == NULL) {
-        return false;
+    if (c == NULL || c == &a->desk.cover) {
+        return false; /* the cover is not made to wait */
     }
     struct tb_slot *s = &a->slots[c - a->desk.term];
     if (!c->term.sync_output) {
@@ -225,6 +229,12 @@ void tb_app_close_terminal(struct tb_app *a, size_t index, int status) {
     tb_gesture_forget(a, &a->desk.term[index]);
     tam_loop_unwatch(a->loop, a->desk.term[index].pty.master);
     if (tb_desk_close(&a->desk, index) == 0) {
+        if (tb_cover_asks(a)) {
+            /* Ending now would uncover the login shell. */
+            a->cover.ended = true;
+            a->cover.end_status = status;
+            return;
+        }
         tb_app_end(a, status);
         return;
     }
@@ -393,6 +403,7 @@ void tb_app_free(struct tb_app *a) {
             tam_loop_remove_child(a->loop, a->desk.term[n].pty.pid);
         }
     }
+    tb_cover_free(a);
     tb_desk_free(&a->desk);
     tb_go_free(&a->go);
     tb_macros_free(&a->macros);

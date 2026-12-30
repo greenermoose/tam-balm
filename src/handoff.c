@@ -311,6 +311,12 @@ static void handle_line(struct tb_handoff_client *c) {
         close(fd);
         return;
     }
+    const char *why = h->ops.refuse != NULL ? h->ops.refuse(h->ctx) : NULL;
+    if (why != NULL) {
+        write_reply(fd, why);
+        close(fd);
+        return;
+    }
     if (h->child > 0 || h->stopping) {
         write_reply(fd, "error desktop is already running\n");
         close(fd);

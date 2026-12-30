@@ -62,6 +62,11 @@ int tb_console_open(struct tb_console *c, const struct tb_console_config *cfg,
     return 0;
 }
 
+void tb_console_hangup(struct tb_console *c) {
+    tam_vte_pty_close(&c->pty);
+    c->pty.master = -1;
+}
+
 void tb_console_close(struct tb_console *c) {
     tam_vte_pty_close(&c->pty); /* does nothing at -1 */
     if (c->term.cells != NULL) {

@@ -315,7 +315,7 @@ void tb_gesture_button(void *ctx, uint32_t button, bool pressed,
     }
     g->pointer.shown = true;
     tb_app_request_draw(a);
-    if (tb_seat_only_wakes(a, (size_t)index)) {
+    if (tb_seat_only_wakes(a, (size_t)index) || tb_cover_asks(a)) {
         return;
     }
     if (button == BTN_LEFT) {
@@ -446,7 +446,8 @@ int tb_scroll_gather(double *rest, double dy, double step) {
  * is, or goes to its program when that asks for the mouse. */
 void tb_gesture_wheel(void *ctx, int v120) {
     struct tb_app *a = ctx;
-    if (tb_seat_only_wakes(a, a->desk.focus) || a->go.open) {
+    if (tb_seat_only_wakes(a, a->desk.focus) || tb_cover_asks(a) ||
+        a->go.open) {
         return;
     }
     struct tb_console *c = tb_desk_focused(&a->desk);
@@ -469,7 +470,8 @@ void tb_gesture_scroll(void *ctx, double dy) {
         g->scroll_rest = 0.0;
         return;
     }
-    if (tb_seat_only_wakes(a, a->desk.focus) || a->go.open) {
+    if (tb_seat_only_wakes(a, a->desk.focus) || tb_cover_asks(a) ||
+        a->go.open) {
         g->scroll_rest = 0.0;
         return;
     }

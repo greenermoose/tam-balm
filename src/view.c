@@ -127,6 +127,13 @@ void tb_view_attach(struct tb_view *v, struct tb_console *console) {
     }
 }
 
+void tb_view_bare(struct tb_view *v, bool bare) {
+    if (v->bare != bare) {
+        v->bare = bare;
+        mark_all(v);
+    }
+}
+
 void tb_view_focus(struct tb_view *v, bool focused) {
     if (v->focused != focused) {
         v->focused = focused;
@@ -292,7 +299,7 @@ bool tb_view_cell(const struct tb_view *v, int x, int y, int *col, int *row) {
  * a question is there instead. draw_status() lays the line out: three
  * columns a workspace, two spaces, the mode. */
 static int status_col(const struct tb_view *v, int x, int y) {
-    if (v->ask[0] != '\0' || v->notice[0] != '\0' || y < 0 ||
+    if (v->bare || v->ask[0] != '\0' || v->notice[0] != '\0' || y < 0 ||
         y >= v->status_h || x < v->pad) {
         return -1;
     }
@@ -483,6 +490,10 @@ static void draw_right(struct tb_view *v, struct tam_vte_term *t, int cols) {
  * the version and the X at the right; or the question. What is under the
  * pointer is lighter. */
 static void draw_status(struct tb_view *v, uint8_t *map, size_t pitch) {
+    if (v->bare && v->console != NULL) {
+        fill(v, v->console->term.pal.bg, map, pitch, 0, v->status_h);
+        return;
+    }
     int cols = (v->width - 2 * v->pad) / v->font.cell_w;
     struct tam_vte_term t;
     if (tam_vte_term_init(&t, cols, 1) < 0) {

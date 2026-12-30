@@ -52,6 +52,10 @@ static void handoff_give(void *ctx) {
     tb_seat_close(a);
 }
 
+static const char *handoff_refuse(void *ctx) {
+    return tb_cover_asks(ctx) ? "error tam-balm is locked\n" : NULL;
+}
+
 static void handoff_take(void *ctx) {
     tb_seat_reopen(ctx);
 }
@@ -97,6 +101,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
         static const struct tb_handoff_ops ops = {
             .give = handoff_give,
             .take = handoff_take,
+            .refuse = handoff_refuse,
             .ended = handoff_ended,
             .notice = handoff_notice,
         };
@@ -164,6 +169,7 @@ static void usage(FILE *out) {
         "      Meta+Shift+M changes mode: tuple, mirror, wend.\n"
         "      Meta+Space (or clicking Go at the far left of the status line)\n"
         "      opens the Go menu to run commands, start tam-desktop, or quit.\n"
+        "      Meta+Ctrl+L locks: your login password unlocks.\n"
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"
         "      PgUp, PgDn and the mouse wheel scroll back at a shell prompt.\n"

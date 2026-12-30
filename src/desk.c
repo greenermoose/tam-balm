@@ -15,6 +15,7 @@ void tb_desk_init(struct tb_desk *d, char *const *argv,
     for (size_t i = 0; i < TB_WS_TERMINALS; i++) {
         d->term[i].pty.master = -1;
     }
+    d->cover.pty.master = -1;
 }
 
 /* The terminal each display should show, numbered from 0. */
@@ -45,7 +46,31 @@ static bool fit(struct tb_desk *d, size_t index, bool footer,
     return size->cols > 0;
 }
 
+/* The size that fits every display. */
+static bool fit_cover(struct tb_desk *d, struct tb_console_config *size) {
+    for (size_t i = 0; i < d->count; i++) {
+        int cols, rows;
+        if (tb_view_fit(&d->view[i], false, &cols, &rows) < 0) {
+            continue;
+        }
+        if (size->cols == 0 || cols < size->cols) {
+            size->cols = cols;
+            size->width = d->view[i].width;
+        }
+        if (size->rows == 0 || rows < size->rows) {
+            size->rows = rows;
+            size->height = d->view[i].height - d->view[i].status_h;
+        }
+    }
+    return size->cols > 0;
+}
+
 void tb_desk_refit(struct tb_desk *d) {
+    struct tb_console_config cover = {0};
+    if (d->cover.pty.master >= 0 && fit_cover(d, &cover)) {
+        tb_console_resize(&d->cover, cover.cols, cover.rows, cover.width,
+            cover.height);
+    }
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         struct tb_console *c = &d->term[n];
         struct tb_console_config size = {0};
@@ -172,7 +197,7 @@ static void mode_tip(const struct tb_desk *d,
 }
 
 void tb_desk_tips(struct tb_desk *d) {
-    for (size_t i = 0; i < d->count; i++) {
+    for (size_t i = 0; i < d->count && !d->covered; i++) {
         struct tb_view *v = &d->view[i];
         char tip[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX] = {{0}};
         unsigned number = tb_view_on_workspace(v, v->ptr_x, v->ptr_y);
@@ -266,7 +291,9 @@ static int show(struct tb_desk *d, unsigned start, char *err, size_t errlen) {
                 result = -1;
             }
         }
-        tb_view_attach(&d->view[i], d->open[n] ? &d->term[n] : NULL);
+        tb_view_attach(&d->view[i], d->covered ? &d->cover
+            : d->open[n] ? &d->term[n] : NULL);
+        tb_view_bare(&d->view[i], d->covered);
         tb_view_focus(&d->view[i], i == d->focus);
     }
     tb_desk_refit(d);
@@ -303,6 +330,47 @@ void tb_desk_clock(struct tb_desk *d, const struct tm *tm) {
         d->have_clock = false;
     }
     update_clock(d);
+}
+
+int tb_desk_open_cover(struct tb_desk *d, char *const *argv, char *err,
+    size_t errlen) {
+    struct tb_console_config size = {.argv = argv};
+    if (!fit_cover(d, &size)) {
+        /* No display now: one that is plugged in gives it its size. */
+        size.cols = 80;
+        size.rows = 24;
+    }
+    uint64_t serial = d->cover.serial;
+    tb_console_close(&d->cover);
+    if (tb_console_open(&d->cover, &size, err, errlen) < 0) {
+        return -1;
+    }
+    /* So that a display showing the one before draws this one. */
+    d->cover.serial += serial;
+    d->cover.all_serial = d->cover.serial;
+    return 0;
+}
+
+static void show_as_is(struct tb_desk *d) {
+    char err[256];
+    if (d->started) {
+        (void)show(d, 0, err, sizeof(err));
+    }
+}
+
+void tb_desk_cover(struct tb_desk *d) {
+    d->covered = true;
+    for (size_t i = 0; i < d->count; i++) {
+        tb_view_tip(&d->view[i],
+            (char[TB_VIEW_TIP_LINES][TB_VIEW_TIP_MAX]){{0}});
+    }
+    show_as_is(d);
+}
+
+void tb_desk_uncover(struct tb_desk *d) {
+    d->covered = false;
+    show_as_is(d);
+    tb_console_close(&d->cover);
 }
 
 static void show_started(struct tb_desk *d) {
@@ -397,6 +465,7 @@ int tb_desk_set_displays(struct tb_desk *d,
 }
 
 void tb_desk_free(struct tb_desk *d) {
+    tb_console_close(&d->cover);
     for (size_t n = 0; n < TB_WS_TERMINALS; n++) {
         tb_console_close(&d->term[n]);
         d->open[n] = false;
@@ -563,5 +632,9 @@ size_t tb_desk_index(const struct tb_desk *d, uint32_t id) {
 }
 
 struct tb_console *tb_desk_focused(struct tb_desk *d) {
-    return d->focus < d->count ? d->view[d->focus].console : NULL;
+    if (d->cover.pty.master >= 0) {
+        return &d->cover;
+    }
+    return d->focus < d->count && !d->covered ? d->view[d->focus].console
+        : NULL;
 }

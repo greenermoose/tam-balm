@@ -17,6 +17,12 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.5.0 covers every display with Meta+Ctrl+L until you type your
+  login password. tam-hide 0.5.0 asks for it, and gets every key except
+  Ctrl+Alt+F1 to F12, which still reach a login prompt. If tam-hide cannot
+  start, nothing is covered and the status line says why; if it dies while
+  covering, it is started again. Programs go on running underneath.
+
   Version 0.4.16 fixes a crash: choosing Desktop in the Go menu ended
   tam-balm and every terminal in it.
 
@@ -243,6 +249,7 @@ WHERE THINGS ARE
     seat           taking the displays and devices; lighting, blanking
     keyboard       what a key does
     gesture        what the mouse does
+    cover          covering the displays with tam-hide until the password
     handoff        private socket and running tam-desktop on the VT
     shot           PrtSc screenshots and PNG writer
     main           options, start and end
