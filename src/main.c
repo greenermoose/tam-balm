@@ -33,10 +33,11 @@ struct options {
 
 static void on_signal(int signo, void *data) {
     struct tb_app *a = data;
+    if (tb_handoff_has_screen(&a->handoff) &&
+        (signo == SIGINT || signo == SIGQUIT)) {
+        return;
+    }
     if (tb_handoff_running(&a->handoff)) {
-        if (signo == SIGINT || signo == SIGQUIT) {
-            return;
-        }
         tb_handoff_stop(&a->handoff, 128 + signo);
         return;
     }
@@ -62,9 +63,16 @@ static void handoff_lock(void *ctx, int fd) {
     tb_cover_answer(ctx, fd);
 }
 
-static void handoff_take(void *ctx) {
-    tb_seat_reopen(ctx);
+static bool handoff_take(void *ctx) {
+    if (!tb_seat_reopen(ctx, false)) {
+        return false;
+    }
     tb_sleep_start(ctx);
+    return true;
+}
+
+static void handoff_cover(void *ctx) {
+    tb_cover_start(ctx);
 }
 
 static void handoff_ended(void *ctx, int status) {
@@ -108,6 +116,7 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
         static const struct tb_handoff_ops ops = {
             .give = handoff_give,
             .take = handoff_take,
+            .cover = handoff_cover,
             .refuse = handoff_refuse,
             .lock = handoff_lock,
             .ended = handoff_ended,
@@ -150,10 +159,12 @@ static int start(struct tb_app *a, const sigset_t *before, char *err,
 }
 
 static void stop(struct tb_app *a) {
-    tb_handoff_close(&a->handoff);
     tb_keyboard_stop_repeat(a);
     tb_app_free(a);
     tb_seat_close(a);
+    /* Close the desktop link only after releasing the seat so a desktop
+     * running behind us can take the session without racing. */
+    tb_handoff_close(&a->handoff);
 }
 
 static void usage(FILE *out) {
@@ -180,6 +191,7 @@ static void usage(FILE *out) {
         "      Meta+Shift+M changes mode: tuple, mirror, wend.\n"
         "      Meta+Space (or clicking Go at the far left of the status line)\n"
         "      opens the Go menu to run commands, start tam-desktop, or quit.\n"
+        "      Meta+Grave switches to the graphical desktop and back.\n"
         "      Meta+Ctrl+L locks: your login password unlocks.\n"
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"
         "      returns to the login shell, as closing the last one does.\n"

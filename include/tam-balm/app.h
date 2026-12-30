@@ -81,6 +81,8 @@ void tb_app_screenshot(struct tb_app *a);
 void tb_app_go_toggle(struct tb_app *a);
 void tb_app_go_close(struct tb_app *a);
 void tb_app_go_activate(struct tb_app *a, size_t index);
+/* Defer starting or switching to the desktop past the current input event. */
+void tb_app_request_desktop(struct tb_app *a);
 /* Start (or refresh) the minute-boundary clock timer, or stop it while away. */
 void tb_app_clock_start(struct tb_app *a);
 void tb_app_clock_stop(struct tb_app *a);

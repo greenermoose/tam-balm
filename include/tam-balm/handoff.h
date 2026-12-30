@@ -16,7 +16,8 @@
 
 struct tb_handoff_ops {
     void (*give)(void *ctx);
-    void (*take)(void *ctx);
+    bool (*take)(void *ctx);
+    void (*cover)(void *ctx); /* optional: cover if desktop died while covered */
     void (*ended)(void *ctx, int status);
     const char *(*refuse)(void *ctx); /* optional: why not now, or NULL */
     void (*lock)(void *ctx, int fd); /* optional: reply on fd once covered,
@@ -43,9 +44,18 @@ struct tb_handoff {
     struct tb_handoff_client clients[TB_HANDOFF_MAX_CLIENTS];
     int reply_fd;
     int report_fd;
+    int link_fd;
+    char link_buf[128];
+    size_t link_len;
     char report[512];
     size_t report_len;
     pid_t child;
+    bool desktop_has_screen;
+    bool desktop_ready;
+    bool desktop_covered;
+    int take_retry_timer;
+    int take_retry_left;
+    bool take_retry_cover;
     bool stopping;
     int stop_status;
 };
@@ -66,10 +76,12 @@ void tb_handoff_close(struct tb_handoff *h);
 int tb_handoff_ask(const char *path, const char *request, char *err,
     size_t errlen);
 
-/* True while tam-desktop is running. */
+/* True while tam-desktop is running (in front or behind us). */
 bool tb_handoff_running(const struct tb_handoff *h);
-/* Start tam-desktop directly (without a socket client), e.g. from the Go menu.
- * Returns 0 once started, or -1 with the reason in err. */
+/* True while the desktop holds the displays. */
+bool tb_handoff_has_screen(const struct tb_handoff *h);
+/* Start tam-desktop, or switch to it if it is running behind us.
+ * Returns 0 once started or switched, or -1 with the reason in err. */
 int tb_handoff_start_desktop(struct tb_handoff *h, char *err, size_t errlen);
 /* Forward SIGTERM to the running child and end with status once it exits. */
 void tb_handoff_stop(struct tb_handoff *h, int status);

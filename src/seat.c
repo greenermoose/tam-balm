@@ -420,18 +420,21 @@ static void return_to_screen(struct tb_app *a) {
     tb_seat_show(a);
 }
 
-void tb_seat_reopen(struct tb_app *a) {
+bool tb_seat_reopen(struct tb_app *a, bool fatal) {
     struct tb_seat *s = &a->seat;
     char err[512] = "out of memory";
     if (open_session(a, err, sizeof(err)) < 0) {
-        fprintf(stderr, "tam-balm: %s\n", err);
-        tb_app_end(a, 1);
-        return;
+        if (fatal) {
+            fprintf(stderr, "tam-balm: %s\n", err);
+            tb_app_end(a, 1);
+        }
+        return false;
     }
     s->returning = true;
     if (s->session.active) {
         return_to_screen(a);
     }
+    return true;
 }
 
 void tb_seat_close(struct tb_app *a) {

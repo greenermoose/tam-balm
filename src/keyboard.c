@@ -192,6 +192,9 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
     case TB_ACTION_GO_MENU:
         tb_app_go_toggle(a);
         break;
+    case TB_ACTION_DESKTOP:
+        tb_app_request_desktop(a);
+        return;
     case TB_ACTION_LOCK:
         tb_cover_start(a);
         break;

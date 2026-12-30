@@ -13,6 +13,8 @@
 /* A silent client is dropped after five seconds so it cannot hold a slot
  * forever. The timer runs only while a client is waiting to send a line. */
 #define CLIENT_TIMEOUT_MS 5000
+#define TAKE_RETRY_MS 50
+#define TAKE_RETRY_MAX 20
 
 static int set_nonblock(int fd) {
     int flags = fcntl(fd, F_GETFL, 0);
@@ -44,6 +46,184 @@ static void write_reply(int fd, const char *line) {
             continue;
         } else {
             break;
+        }
+    }
+}
+
+static bool send_link(int fd, const char *line) {
+    if (fd < 0 || line == NULL) {
+        return false;
+    }
+    size_t len = strlen(line);
+    size_t off = 0;
+    while (off < len) {
+        ssize_t n = send(fd, line + off, len - off, MSG_NOSIGNAL);
+        if (n > 0) {
+            off += (size_t)n;
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void cancel_take_retry(struct tb_handoff *h) {
+    if (h->take_retry_timer > 0 && h->loop != NULL) {
+        tam_loop_timer_cancel(h->loop, h->take_retry_timer);
+    }
+    h->take_retry_timer = 0;
+    h->take_retry_left = 0;
+    h->take_retry_cover = false;
+}
+
+static void close_link(struct tb_handoff *h) {
+    if (h->link_fd >= 0) {
+        if (h->loop != NULL) {
+            tam_loop_unwatch(h->loop, h->link_fd);
+        }
+        close(h->link_fd);
+        h->link_fd = -1;
+    }
+    h->link_len = 0;
+}
+
+static bool on_take_retry(void *data) {
+    struct tb_handoff *h = data;
+    h->take_retry_timer = 0;
+    if (h->stopping || h->desktop_has_screen) {
+        return false;
+    }
+    if (h->ops.take == NULL || h->ops.take(h->ctx)) {
+        bool cover = h->take_retry_cover;
+        h->take_retry_left = 0;
+        h->take_retry_cover = false;
+        if (cover && h->ops.cover != NULL) {
+            h->ops.cover(h->ctx);
+        }
+        return false;
+    }
+    if (--h->take_retry_left > 0) {
+        h->take_retry_timer = tam_loop_timer(h->loop, TAKE_RETRY_MS,
+            on_take_retry, h);
+    } else {
+        fprintf(stderr, "tam-balm: cannot take the login session back\n");
+        if (h->ops.ended != NULL) {
+            h->ops.ended(h->ctx, 1);
+        }
+    }
+    return false;
+}
+
+static void take_screen(struct tb_handoff *h, bool allow_retry, bool cover) {
+    cancel_take_retry(h);
+    if (h->ops.take == NULL || h->ops.take(h->ctx)) {
+        if (cover && h->ops.cover != NULL) {
+            h->ops.cover(h->ctx);
+        }
+        return;
+    }
+    if (allow_retry && h->loop != NULL) {
+        h->take_retry_left = TAKE_RETRY_MAX;
+        h->take_retry_cover = cover;
+        h->take_retry_timer = tam_loop_timer(h->loop, TAKE_RETRY_MS,
+            on_take_retry, h);
+    } else {
+        fprintf(stderr, "tam-balm: cannot take the login session back\n");
+        if (h->ops.ended != NULL) {
+            h->ops.ended(h->ctx, 1);
+        }
+    }
+}
+
+static void handle_link_closed(struct tb_handoff *h) {
+    close_link(h);
+    if (h->desktop_has_screen && !h->stopping) {
+        bool was_covered = h->desktop_covered;
+        h->desktop_has_screen = false;
+        h->desktop_covered = false;
+        take_screen(h, true, was_covered);
+        if (h->desktop_ready && h->reply_fd >= 0) {
+            write_reply(h->reply_fd, "error desktop ended\n");
+            close(h->reply_fd);
+            h->reply_fd = -1;
+        }
+    }
+}
+
+static void handle_link_line(struct tb_handoff *h, const char *line) {
+    if (strcmp(line, "yours") == 0) {
+        if (h->desktop_has_screen && !h->stopping) {
+            h->desktop_has_screen = false;
+            take_screen(h, false, false);
+            (void)send_link(h->link_fd, "mine\n");
+            if (h->reply_fd >= 0) {
+                write_reply(h->reply_fd, "ok\n");
+                close(h->reply_fd);
+                h->reply_fd = -1;
+            }
+        }
+    } else if (strcmp(line, "mine") == 0) {
+        h->desktop_ready = true;
+        if (h->reply_fd >= 0) {
+            write_reply(h->reply_fd, "ok\n");
+            close(h->reply_fd);
+            h->reply_fd = -1;
+        }
+    } else if (strcmp(line, "covered") == 0) {
+        h->desktop_covered = true;
+    } else if (strcmp(line, "uncovered") == 0) {
+        h->desktop_covered = false;
+    }
+}
+
+static void on_link_read(int fd, unsigned mask, void *data) {
+    struct tb_handoff *h = data;
+    (void)fd;
+    for (;;) {
+        if (h->link_len + 1 >= sizeof(h->link_buf)) {
+            h->link_len = 0;
+        }
+        ssize_t n = read(h->link_fd, h->link_buf + h->link_len,
+            sizeof(h->link_buf) - 1 - h->link_len);
+        if (n > 0) {
+            h->link_len += (size_t)n;
+            h->link_buf[h->link_len] = '\0';
+            size_t off = 0;
+            for (;;) {
+                char *nl = memchr(h->link_buf + off, '\n',
+                    h->link_len - off);
+                if (nl == NULL) {
+                    break;
+                }
+                *nl = '\0';
+                if (nl > h->link_buf + off && nl[-1] == '\r') {
+                    nl[-1] = '\0';
+                }
+                handle_link_line(h, h->link_buf + off);
+                off = (size_t)(nl - h->link_buf) + 1;
+                if (h->link_fd < 0) {
+                    return;
+                }
+            }
+            if (off > 0) {
+                h->link_len -= off;
+                memmove(h->link_buf, h->link_buf + off, h->link_len);
+            }
+        } else if (n == 0) {
+            handle_link_closed(h);
+            return;
+        } else if (errno == EINTR) {
+            continue;
+        } else if (errno == EAGAIN || errno == EWOULDBLOCK) {
+            if ((mask & TAM_FD_ERROR) != 0) {
+                handle_link_closed(h);
+            }
+            return;
+        } else {
+            handle_link_closed(h);
+            return;
         }
     }
 }
@@ -144,6 +324,7 @@ static void on_child_exit(pid_t pid, int status, void *data) {
         return;
     }
     h->child = 0;
+    close_link(h);
     drain_report(h);
     if (h->report_fd >= 0) {
         tam_loop_unwatch(h->loop, h->report_fd);
@@ -151,6 +332,10 @@ static void on_child_exit(pid_t pid, int status, void *data) {
         h->report_fd = -1;
     }
     if (h->stopping) {
+        cancel_take_retry(h);
+        h->desktop_has_screen = false;
+        h->desktop_ready = false;
+        h->desktop_covered = false;
         write_reply(h->reply_fd, "error interrupted\n");
         if (h->reply_fd >= 0) {
             close(h->reply_fd);
@@ -163,9 +348,14 @@ static void on_child_exit(pid_t pid, int status, void *data) {
         }
         return;
     }
-    if (h->ops.take != NULL) {
-        h->ops.take(h->ctx);
+    if (h->desktop_has_screen) {
+        bool was_covered = h->desktop_covered;
+        h->desktop_has_screen = false;
+        h->desktop_covered = false;
+        take_screen(h, true, was_covered);
     }
+    h->desktop_ready = false;
+    h->desktop_covered = false;
     char reply[600];
     if (WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         snprintf(reply, sizeof(reply), "ok\n");
@@ -183,6 +373,33 @@ static void on_child_exit(pid_t pid, int status, void *data) {
         }
         h->ops.notice(h->ctx, reply + 6);
     }
+}
+
+static int switch_to_desktop(struct tb_handoff *h, int client_fd, char *err,
+    size_t errlen) {
+    if (h->link_fd < 0) {
+        write_reply(client_fd, "error desktop link is closed\n");
+        if (client_fd >= 0) {
+            close(client_fd);
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "desktop link is closed");
+        }
+        return -1;
+    }
+    h->reply_fd = client_fd;
+    h->desktop_has_screen = true;
+    if (h->ops.give != NULL) {
+        h->ops.give(h->ctx);
+    }
+    if (!send_link(h->link_fd, "yours\n")) {
+        handle_link_closed(h);
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "desktop ended");
+        }
+        return -1;
+    }
+    return 0;
 }
 
 static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
@@ -210,9 +427,30 @@ static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
         }
         return -1;
     }
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, sv) < 0 ||
+        set_nonblock(sv[0]) < 0) {
+        close(p[0]);
+        close(p[1]);
+        if (sv[0] >= 0) {
+            close(sv[0]);
+            close(sv[1]);
+        }
+        write_reply(client_fd, "error cannot create desktop link\n");
+        if (client_fd >= 0) {
+            close(client_fd);
+        }
+        if (err != NULL && errlen > 0) {
+            snprintf(err, errlen, "cannot create desktop link");
+        }
+        return -1;
+    }
     h->reply_fd = client_fd;
     h->report_len = 0;
     h->report[0] = '\0';
+    h->desktop_has_screen = true;
+    h->desktop_ready = false;
+    h->desktop_covered = false;
     if (h->ops.give != NULL) {
         h->ops.give(h->ctx);
     }
@@ -220,9 +458,10 @@ static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
     if (pid < 0) {
         close(p[0]);
         close(p[1]);
-        if (h->ops.take != NULL) {
-            h->ops.take(h->ctx);
-        }
+        close(sv[0]);
+        close(sv[1]);
+        h->desktop_has_screen = false;
+        take_screen(h, false, false);
         write_reply(h->reply_fd, "error cannot start tam-desktop\n");
         if (h->reply_fd >= 0) {
             close(h->reply_fd);
@@ -235,12 +474,16 @@ static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
     }
     if (pid == 0) {
         close(p[0]);
+        close(sv[0]);
+        (void)fcntl(sv[1], F_SETFD, 0);
         signal(SIGPIPE, SIG_DFL);
         sigprocmask(SIG_SETMASK, &h->child_mask, NULL);
         unsetenv("TAM_BALM_SOCKET");
         char fdstr[16];
         snprintf(fdstr, sizeof(fdstr), "%d", p[1]);
         setenv("TAM_BALM_REPORT_FD", fdstr, 1);
+        snprintf(fdstr, sizeof(fdstr), "%d", sv[1]);
+        setenv("TAM_BALM_LINK_FD", fdstr, 1);
         const char *cmd = h->ops.command != NULL ? h->ops.command
                                                  : "tam-desktop";
         char *const argv[] = {(char *)cmd, NULL};
@@ -251,21 +494,25 @@ static int start_desktop(struct tb_handoff *h, int client_fd, char *err,
         _exit(errno == ENOENT ? 127 : 126);
     }
     close(p[1]);
+    close(sv[1]);
     h->child = pid;
     h->report_fd = p[0];
+    h->link_fd = sv[0];
+    h->link_len = 0;
     (void)tam_loop_watch(h->loop, h->report_fd, TAM_FD_READ, on_report, h);
+    (void)tam_loop_watch(h->loop, h->link_fd, TAM_FD_READ, on_link_read, h);
     if (tam_loop_add_child(h->loop, pid, on_child_exit, h) < 0) {
         kill(pid, SIGTERM);
         int st = 0;
         while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {
         }
         h->child = 0;
+        close_link(h);
         tam_loop_unwatch(h->loop, h->report_fd);
         close(h->report_fd);
         h->report_fd = -1;
-        if (h->ops.take != NULL) {
-            h->ops.take(h->ctx);
-        }
+        h->desktop_has_screen = false;
+        take_screen(h, false, false);
         write_reply(h->reply_fd, "error cannot watch tam-desktop\n");
         if (h->reply_fd >= 0) {
             close(h->reply_fd);
@@ -286,11 +533,20 @@ int tb_handoff_start_desktop(struct tb_handoff *h, char *err, size_t errlen) {
         }
         return -1;
     }
-    if (h->child > 0 || h->stopping) {
+    if (h->stopping) {
         if (err != NULL && errlen > 0) {
-            snprintf(err, errlen, "desktop is already running");
+            snprintf(err, errlen, "tam-balm is stopping");
         }
         return -1;
+    }
+    if (h->child > 0) {
+        if (h->desktop_has_screen) {
+            if (err != NULL && errlen > 0) {
+                snprintf(err, errlen, "desktop is already running");
+            }
+            return -1;
+        }
+        return switch_to_desktop(h, -1, err, errlen);
     }
     return start_desktop(h, -1, err, errlen);
 }
@@ -307,7 +563,7 @@ static void handle_line(struct tb_handoff_client *c) {
     c->len = 0;
 
     if (strcmp(c->buf, "lock") == 0 && h->ops.lock != NULL) {
-        if (h->child > 0) {
+        if (h->desktop_has_screen) {
             write_reply(fd, "error the desktop has the displays\n");
             close(fd);
         } else {
@@ -326,9 +582,18 @@ static void handle_line(struct tb_handoff_client *c) {
         close(fd);
         return;
     }
-    if (h->child > 0 || h->stopping) {
-        write_reply(fd, "error desktop is already running\n");
+    if (h->stopping) {
+        write_reply(fd, "error tam-balm is stopping\n");
         close(fd);
+        return;
+    }
+    if (h->child > 0) {
+        if (h->desktop_has_screen) {
+            write_reply(fd, "error desktop is already running\n");
+            close(fd);
+            return;
+        }
+        (void)switch_to_desktop(h, fd, NULL, 0);
         return;
     }
     (void)start_desktop(h, fd, NULL, 0);
@@ -456,6 +721,7 @@ void tb_handoff_init(struct tb_handoff *h) {
     h->listen_fd = -1;
     h->reply_fd = -1;
     h->report_fd = -1;
+    h->link_fd = -1;
     for (size_t i = 0; i < TB_HANDOFF_MAX_CLIENTS; i++) {
         h->clients[i].fd = -1;
     }
@@ -514,6 +780,8 @@ int tb_handoff_open(struct tb_handoff *h, tam_loop_t *loop, const char *path,
 }
 
 void tb_handoff_close(struct tb_handoff *h) {
+    cancel_take_retry(h);
+    close_link(h);
     for (size_t i = 0; i < TB_HANDOFF_MAX_CLIENTS; i++) {
         drop_client(&h->clients[i]);
     }
@@ -540,11 +808,18 @@ void tb_handoff_close(struct tb_handoff *h) {
         free(h->path);
         h->path = NULL;
     }
+    h->desktop_has_screen = false;
+    h->desktop_ready = false;
+    h->desktop_covered = false;
     h->stopping = false;
 }
 
 bool tb_handoff_running(const struct tb_handoff *h) {
     return h->child > 0;
+}
+
+bool tb_handoff_has_screen(const struct tb_handoff *h) {
+    return h->child > 0 && h->desktop_has_screen;
 }
 
 void tb_handoff_stop(struct tb_handoff *h, int status) {

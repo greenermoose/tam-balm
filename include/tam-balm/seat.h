@@ -47,8 +47,9 @@ void tb_seat_close(struct tb_app *a);
 
 /* After tb_seat_close(), with the terminals running: take the session again
  * and, as soon as our VT is in front, the rest, and show it. No display need
- * be plugged in. Ends the program when that fails. */
-void tb_seat_reopen(struct tb_app *a);
+ * be plugged in. With fatal, ends the program when opening the session fails;
+ * otherwise returns false so a crash-recovery caller can retry briefly. */
+bool tb_seat_reopen(struct tb_app *a, bool fatal);
 
 /* Draw every display and light it. Ends the program when that fails: the
  * shell on the text console is better than a dark screen. */

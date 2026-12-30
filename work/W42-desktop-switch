@@ -1,0 +1,44 @@
+W42 ONE-KEY SWITCH WITH THE DESKTOP (0.7.0)
+
+Date: 2026-12-30
+AI harness: Antigravity CLI
+AI model: Gemini Neon (Medium)
+Commits: this one
+
+GUIDANCE
+
+  Fred wants Meta+Grave to switch between tam-balm and the tam-pane desktop
+  without closing either, with crash recovery and cover preservation if the
+  desktop dies while locked.
+
+DONE
+
+  - src/handoff.c: pass one end of an AF_UNIX socketpair to tam-desktop in
+    TAM_BALM_LINK_FD. Track whether the desktop currently holds the displays
+    vs runs behind us; reply "ok" to tam-desktop once tam-pane sends "mine",
+    allow "lock" while desktop is behind, switch back to a running desktop on
+    "desktop" or Meta+Grave/Go->Desktop, and retake (with tb_cover_start() if
+    the desktop was covered) if the link closes.
+  - src/keys.c, src/keyboard.c, src/app.c: bind Meta+Grave to TB_ACTION_DESKTOP
+    (blocked while covered, deferred past libinput callbacks).
+  - src/main.c, src/seat.c: ignore SIGINT/SIGQUIT only while the desktop holds
+    the displays, close seat before link on exit, and allow brief bounded retry
+    on unexpected link EOF during crash recovery.
+  - tests/test_keys.c and tests/test_handoff.c: new unit tests for Meta+Grave,
+    link round-trips, lock while behind, and covered crash recovery.
+
+CHECKED
+
+  - make test and make test-vm (one, three, cover, sleep).
+  - fred-vm on Arch (logind) and Alpine (elogind): 20 Meta+Grave round trips,
+    locked Meta+Grave ignored, sleep-lock and real RTC suspend+wake while
+    desktop is behind, and kill -9 recovery in both directions.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Needs tam-pane 0.9.36, tam-stem 0.3.45, and tam-twig 0.4.109.
+  - Real-hardware trial remains for Fred.

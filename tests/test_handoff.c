@@ -19,6 +19,8 @@
 struct mock_ctx {
     int gives;
     int takes;
+    int covers;
+    int locks;
     int ended;
     int end_status;
     int notices;
@@ -30,9 +32,22 @@ static void mock_give(void *ctx) {
     m->gives++;
 }
 
-static void mock_take(void *ctx) {
+static bool mock_take(void *ctx) {
     struct mock_ctx *m = ctx;
     m->takes++;
+    return true;
+}
+
+static void mock_cover(void *ctx) {
+    struct mock_ctx *m = ctx;
+    m->covers++;
+}
+
+static void mock_lock(void *ctx, int fd) {
+    struct mock_ctx *m = ctx;
+    m->locks++;
+    (void)write(fd, "ok\n", 3);
+    close(fd);
 }
 
 static void mock_ended(void *ctx, int status) {
@@ -150,7 +165,21 @@ int main(void) {
             "    trap ': > \"%s\"; exit 0' TERM\n"
             "    : > '%s'\n"
             "    while true; do sleep 0.05; done ;;\n"
-            "esac\n", term_path, started_path);
+            "  link)\n"
+            "    printf 'mine\\n' >&\"$TAM_BALM_LINK_FD\"\n"
+            "    while [ ! -e '%s' ]; do sleep 0.02; done\n"
+            "    printf 'yours\\n' >&\"$TAM_BALM_LINK_FD\"\n"
+            "    read -r line <&\"$TAM_BALM_LINK_FD\"\n"
+            "    [ \"$line\" = mine ] || exit 9\n"
+            "    read -r line <&\"$TAM_BALM_LINK_FD\"\n"
+            "    [ \"$line\" = yours ] || exit 10\n"
+            "    printf 'mine\\n' >&\"$TAM_BALM_LINK_FD\"\n"
+            "    exit 0 ;;\n"
+            "  covered-die)\n"
+            "    printf 'mine\\n' >&\"$TAM_BALM_LINK_FD\"\n"
+            "    printf 'covered\\n' >&\"$TAM_BALM_LINK_FD\"\n"
+            "    exit 1 ;;\n"
+            "esac\n", term_path, started_path, go_path);
         fclose(sf);
         CHECK(chmod(script, 0755) == 0);
     }
@@ -170,6 +199,8 @@ int main(void) {
     struct tb_handoff_ops ops = {
         .give = mock_give,
         .take = mock_take,
+        .cover = mock_cover,
+        .lock = mock_lock,
         .ended = mock_ended,
         .notice = mock_notice,
         .command = script,
@@ -318,6 +349,58 @@ int main(void) {
     CHECK(m.takes == takes_before);
     CHECK(access(term_path, F_OK) == 0);
     close(fd);
+
+    /* 8b. Link protocol: mine returns prompt immediately, yours gives back,
+     * lock works while desktop is behind, desktop switches back without new child. */
+    unlink(go_path);
+    int g0 = m.gives, t0 = m.takes;
+    write_file(mode_path, "link\n", 0644);
+    fd = connect_send(sock, "desktop\n");
+    CHECK(fd >= 0);
+    CHECK(pump_reply(loop, fd, reply, sizeof(reply)) == 0);
+    CHECK(strcmp(reply, "ok") == 0);
+    CHECK(tb_handoff_running(&h) && tb_handoff_has_screen(&h));
+    close(fd);
+    /* Lock refused while desktop has the screen. */
+    fd = connect_send(sock, "lock\n");
+    CHECK(fd >= 0);
+    CHECK(pump_reply(loop, fd, reply, sizeof(reply)) == 0);
+    CHECK(strncmp(reply, "error ", 6) == 0);
+    close(fd);
+    /* Desktop hands screen back ("yours"). */
+    write_file(go_path, "go\n", 0644);
+    for (int i = 0; i < 200 && tb_handoff_has_screen(&h); i++) {
+        (void)tam_loop_iterate(loop, 15);
+    }
+    CHECK(tb_handoff_running(&h) && !tb_handoff_has_screen(&h));
+    CHECK(m.gives == g0 + 1 && m.takes == t0 + 1);
+    /* Lock succeeds while desktop runs behind us. */
+    fd = connect_send(sock, "lock\n");
+    CHECK(fd >= 0);
+    CHECK(pump_reply(loop, fd, reply, sizeof(reply)) == 0);
+    CHECK(strcmp(reply, "ok") == 0 && m.locks == 1);
+    close(fd);
+    /* Switch back to running desktop via socket. */
+    fd = connect_send(sock, "desktop\n");
+    CHECK(fd >= 0);
+    CHECK(pump_reply(loop, fd, reply, sizeof(reply)) == 0);
+    CHECK(strcmp(reply, "ok") == 0);
+    close(fd);
+    for (int i = 0; i < 200 && tb_handoff_running(&h); i++) {
+        (void)tam_loop_iterate(loop, 15);
+    }
+    CHECK(!tb_handoff_running(&h) && m.gives == g0 + 2 && m.takes == t0 + 2);
+
+    /* 8c. Desktop dies while covered: tam-balm takes screen and covers. */
+    write_file(mode_path, "covered-die\n", 0644);
+    fd = connect_send(sock, "desktop\n");
+    CHECK(fd >= 0);
+    CHECK(pump_reply(loop, fd, reply, sizeof(reply)) == 0);
+    close(fd);
+    for (int i = 0; i < 200 && tb_handoff_running(&h); i++) {
+        (void)tam_loop_iterate(loop, 15);
+    }
+    CHECK(!tb_handoff_running(&h) && m.covers == 1);
 
     /* 9. Close unlinks the socket. */
     tb_handoff_close(&h);
