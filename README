@@ -17,6 +17,9 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.16 fixes a crash: choosing Desktop in the Go menu ended
+  tam-balm and every terminal in it.
+
   Version 0.4.15 runs the Editor as text from the Go menu.
 
   Version 0.4.13 adds the file viewer, tam-view, to the Go menu. It asks

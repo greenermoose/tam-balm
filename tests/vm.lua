@@ -693,6 +693,19 @@ local function check_handoff()
     assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
     ok("a handoff gives the console back and returns to the same shell")
 
+    -- From the Go menu, the key that chooses it is still being delivered.
+    run("rm -f /tmp/desktop-check-err /tmp/desktop-running /tmp/desktop-done " ..
+        "&& echo wait > /tmp/desktop-mode")
+    key("meta_l-spc")
+    key("ret")
+    wait_for("the Go menu's tam-desktop", "test -e /tmp/desktop-running")
+    wait_for("tam-balm to let go", "! " .. holds(pid, "'/dev/dri\\|/dev/input'"))
+    run("touch /tmp/desktop-done")
+    wait_for("tam-balm to take over again", holds(pid, "/dev/input/event"))
+    assert(run("pgrep -x tam-balm") == pid, "the Go menu's desktop ended it")
+    assert(run("pgrep -P " .. pid) == shells_before, "the shells changed")
+    ok("the Go menu starts the desktop from the keyboard")
+
     -- Stand-in tam-desktop takes the session by running a second tam-balm.
     run("rm -f /tmp/desktop-check-err /tmp/reply && echo second > /tmp/desktop-mode")
     run("(su -s /bin/sh tam -c \"ask-balm '" .. balm_sock(pid) ..

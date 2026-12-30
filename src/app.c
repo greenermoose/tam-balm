@@ -102,6 +102,15 @@ void tb_app_go_close(struct tb_app *a) {
     }
 }
 
+static void start_desktop(void *data) {
+    struct tb_app *a = data;
+    char err[TB_VIEW_NOTICE_MAX];
+    if (tb_handoff_start_desktop(&a->handoff, err, sizeof(err)) < 0) {
+        tb_desk_notice(&a->desk, err);
+        tb_app_request_draw(a);
+    }
+}
+
 void tb_app_go_activate(struct tb_app *a, size_t index) {
     if (index >= a->go.count) {
         tb_app_go_close(a);
@@ -112,8 +121,10 @@ void tb_app_go_activate(struct tb_app *a, size_t index) {
     char err[TB_VIEW_NOTICE_MAX];
     switch (e->kind) {
     case TB_GO_DESKTOP:
-        if (tb_handoff_start_desktop(&a->handoff, err, sizeof(err)) < 0) {
-            tb_desk_notice(&a->desk, err);
+        /* Giving the seat away closes libinput, which is still handing us
+         * the key or click that chose this. Do it once that is over. */
+        if (tam_loop_defer(a->loop, start_desktop, a) < 0) {
+            tb_desk_notice(&a->desk, "Out of memory");
         }
         break;
     case TB_GO_COMMAND:

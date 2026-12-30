@@ -1,0 +1,34 @@
+W39 THE GO MENU'S DESKTOP ENDED TAM-BALM (0.4.16)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  Found while proving that tam-pane and tam-balm can trade the displays.
+
+DONE
+
+  - Choosing Desktop in the Go menu gave the seat away inside the key press
+    that chose it. That frees libinput, which was still handing out the
+    press, so tam-balm read freed memory and died with every terminal in it.
+    The desktop now starts once the input has been dealt with.
+  - tests/vm.lua chooses Desktop with the keyboard. The earlier checks only
+    asked over the socket, which was never affected.
+
+CHECKED
+
+  - make test, and make test-vm with one and three displays.
+  - The new check fails on 0.4.15. AddressSanitizer showed the read in
+    libinput_get_event, called from dispatch() in src/input.c.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Whatever closes the seat must not run inside an input event. Use
+    tam_loop_defer(), as start_desktop() in src/app.c does.

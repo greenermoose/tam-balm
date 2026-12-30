@@ -109,6 +109,9 @@ WAITING FOR FRED
 
 WATCH OUT
 
+  - Never close the seat from a key or mouse handler: it frees libinput while
+    libinput is calling us (W39). Defer it to the loop.
+
   - Run make test-vm with TAM_MAKE_WATCH=0: the stall check stops it after
     five quiet seconds.
   - Never run it from an agent session: it takes over a real display. Use
