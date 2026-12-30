@@ -3,7 +3,7 @@
 `tam-balm` is Tamlinux's own text console: after login it takes over the
 displays and gives each program a full-screen terminal.
 
-- **Current version:** `0.4.12` (branch `dev`)
+- **Current version:** `0.4.13` (branch `dev`)
 - **Progress:** PH01 (0.1.0, 0.2.0) and PH02 (0.3.0, to the desktop and
   back) are done. From PH04, touchpad tapping, disable-while-typing and
   two-finger scrolling landed early (0.2.7), and Alpine support (musl
@@ -18,6 +18,7 @@ displays and gives each program a full-screen terminal.
   format cycling, 0.4.11 adds Meta+Left and Meta+Right to move focus
   between displays, and 0.4.12 adds a far-left Go menu on the top bar
   (Meta+Space or click) to launch commands, start tam-desktop, or quit.
+  0.4.13 adds the file viewer to that menu.
 - **Versioning:** each minor version ends with one short trial by Fred. The
   versions before it are slices that need nothing from Fred.
 - **To do the next slice:** take the first Planned row whose needs are met,

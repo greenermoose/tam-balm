@@ -62,6 +62,18 @@ int main(void) {
         m.entries[2].argv[2] == NULL);
     CHECK(m.entries[3].kind == TB_GO_QUIT);
 
+    /* The viewer is always asked for text. */
+    make_exec(dir, "tam-view");
+    CHECK(tb_go_load(&m, NULL, dir) == 0);
+    CHECK(m.count == 5 && strcmp(m.entries[2].label, "Viewer") == 0 &&
+        strcmp(m.entries[2].argv[0], "tam-view") == 0 &&
+        strcmp(m.entries[2].argv[1], "--tui") == 0 &&
+        m.entries[2].argv[2] == NULL);
+    char viewer[256];
+    snprintf(viewer, sizeof(viewer), "%s/tam-view", dir);
+    CHECK(unlink(viewer) == 0);
+    CHECK(tb_go_load(&m, NULL, dir) == 0 && m.count == 4);
+
     /* 3. Navigation: open, wrap-around, select, close. */
     tb_go_open(&m, 1);
     CHECK(m.open && m.display == 1 && m.selected == 0);

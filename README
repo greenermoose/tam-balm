@@ -17,6 +17,9 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.4.13 adds the file viewer, tam-view, to the Go menu. It asks
+  which file to open.
+
   Version 0.4.12 adds a Go menu at the far left of the status line,
   opened by clicking Go or pressing Meta+Space. It runs built-in Tamlinux
   commands found in PATH (or custom entries from ~/.config/tam-balm/go.ini)

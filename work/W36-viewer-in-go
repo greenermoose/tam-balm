@@ -1,0 +1,28 @@
+W36 THE VIEWER IN THE GO MENU (0.4.13)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  Fred wants the programs launched "from a Go menu in tam-balm or tam-dock",
+  as text in tam-balm. He approved the plan (Tamlinux D368, slice NB85).
+
+DONE
+
+  - Viewer, between Files and Editor, runs tam-view --tui. Menus always
+    pass the option, so nothing started from one has to guess.
+
+CHECKED
+
+  - make test. tests/test_go.c checks the entry and its option.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Files gets --tui when tam-file knows it (NB86).
