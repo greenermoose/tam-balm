@@ -191,6 +191,7 @@ static void usage(FILE *out) {
         "      Meta+Shift+M changes mode: tuple, mirror, wend.\n"
         "      Meta+Space (or clicking Go at the far left of the status line)\n"
         "      opens the Go menu to run commands, start tam-desktop, or quit.\n"
+        "      Meta+G opens the offline Guide.\n"
         "      Meta+Grave switches to the graphical desktop and back.\n"
         "      Meta+Ctrl+L locks: your login password unlocks.\n"
         "      Meta+Q closes a terminal. Meta+Shift+Q asks, then quits and\n"

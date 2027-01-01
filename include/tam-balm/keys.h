@@ -20,6 +20,7 @@ enum tb_action_kind {
     TB_ACTION_CLOCK_FORMAT, /* cycle the status-line clock format */
     TB_ACTION_LOCK,      /* cover the displays */
     TB_ACTION_GO_MENU,   /* toggle the top-bar Go menu */
+    TB_ACTION_GUIDE,     /* open the offline Guide */
     TB_ACTION_DESKTOP    /* start or switch to the graphical desktop */
 };
 
