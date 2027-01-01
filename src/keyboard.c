@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "tam-balm/keyboard.h"
+#include <tam_tty.h>
 
 #include <errno.h>
 #include <stdio.h>
@@ -193,8 +194,10 @@ void tb_keyboard_run(struct tb_app *a, struct tb_action action) {
         tb_app_go_toggle(a);
         break;
     case TB_ACTION_GUIDE: {
+        struct tb_console *c = tb_desk_focused(&a->desk);
+        if (!a->go.open && c && tam_tty_guide_request(c->pty.master)) return;
         tb_go_close(&a->go);
-        char *const argv[] = {"tam", "show", "--tui", "tam-balm", NULL};
+        char *const argv[] = {"tam", "show", "--tui", "help/programs/tam-balm.html", NULL};
         char err[TB_VIEW_NOTICE_MAX];
         if (tb_desk_launch(&a->desk, argv, err, sizeof(err)) < 0) {
             tb_desk_notice(&a->desk, err);
@@ -279,7 +282,7 @@ void tb_keyboard_key(void *ctx, uint32_t code, bool pressed) {
         (!covered || action.kind == TB_ACTION_SWITCH_VT) &&
         (!a->desk.asking || action.kind == TB_ACTION_SWITCH_VT) &&
         (!a->go.open || action.kind == TB_ACTION_SWITCH_VT ||
-            action.kind == TB_ACTION_GO_MENU)) {
+            action.kind == TB_ACTION_GO_MENU || action.kind == TB_ACTION_GUIDE)) {
         k->ours[code / 8] |= bit;
         tb_keyboard_run(a, action);
         return;

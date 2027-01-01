@@ -17,8 +17,8 @@
 #include "tam-balm/login.h"
 #include "tam-balm/mode.h"
 
-#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 37
-#error "tam-balm needs libtam 0.37.0 or later"
+#if TAM_VERSION_MAJOR == 0 && TAM_VERSION_MINOR < 64
+#error "tam-balm needs libtam 0.64.0 or later"
 #endif
 
 struct options {

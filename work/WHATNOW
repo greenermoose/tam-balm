@@ -8,6 +8,8 @@ Updated: 2026-12-30, with W41
 
 STATE
 
+  0.7.2 on dev (W43): Meta+G reaches the program in the console, or opens tam-balm's page.
+
   W41 on dev, 0.6.0: covers before sleep, suspends when idle, and has Lock,
   Suspend, Hibernate, Restart and Shut Down in the Go menu. Idle times are in
   ~/.config/tamlinux/idle.ini. Needs tam-twig 0.4.108. For Fred to try.

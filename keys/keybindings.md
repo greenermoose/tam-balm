@@ -15,7 +15,7 @@ program in the terminal, encoded as `tam-last` encodes it.
 | `Meta+Shift+M` | Change mode: Tuple, Mirror, Wend, and round again. Nothing with one display | 0.0.6 |
 | `Meta+Ctrl+L` | Cover every display until your login password is typed. `Ctrl+Alt+F1` to `F12` still work | 0.5.0 |
 | `Meta+Space` | Open or close the Go menu on the far left of the status line (`Up`/`Down` or `j`/`k` move, `Enter` runs, `Escape` closes) | 0.4.12 |
-| `Meta+G` | Open the offline Guide (`tam show --tui tam-balm`) in a console | 0.7.1 |
+| `Meta+G` | Ask the focused program for guidance or show console help | 0.7.1 |
 | `Meta+Left` / `Meta+Right`, `Meta+,` / `Meta+.` | Move the keyboard to the display on the left or right, wrapping around | 0.0.3 (arrows 0.4.11) |
 | `PrtSc` | Save what the focused display shows as a PNG and show its path on the status line until the next key | 0.2.5 |
 
