@@ -17,6 +17,8 @@ WHY
 
 WHAT IT DOES
 
+  Version 0.7.3 adds the Hex viewer (tam-dump --tui) to the Go menu.
+
   Version 0.6.0 covers the displays before the computer sleeps, also when
   the lid or the power key asks for it, and lights them on waking. It can
   suspend when idle, unless Stay Awake is on. The Go menu has Lock, Suspend,

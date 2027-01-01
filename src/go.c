@@ -158,6 +158,7 @@ static const struct default_item defaults[] = {
     { TB_GO_COMMAND, "Files",       "tam-file",    { "tam-file", "--tui", NULL } },
     { TB_GO_COMMAND, "Viewer",      "tam-view",    { "tam-view", "--tui", NULL } },
     { TB_GO_COMMAND, "Editor",      "tam-edit",    { "tam-edit", "--tui", NULL } },
+    { TB_GO_COMMAND, "Hex viewer",  "tam-dump",    { "tam-dump", "--tui", NULL } },
     { TB_GO_COMMAND, "Spreadsheet", "tam-grid",    { "tam-grid", NULL } },
     { TB_GO_COMMAND, "Guide",       "tam",         { "tam", "show", NULL } },
     { TB_GO_COMMAND, "Power",       "tam-meter",   { "tam-meter", "top", NULL } },

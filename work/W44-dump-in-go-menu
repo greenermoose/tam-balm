@@ -1,0 +1,30 @@
+W44 DUMP IN GO MENU, NB89 (0.7.3)
+
+Date: 2027-01-01
+AI harness: agy 1.6.7
+AI model: gemini-hydrogen-high
+Commits: pending commit on dev (Fred pushes)
+
+GUIDANCE
+
+  Fred: "/plan opencode started on the next work slice for tam-dump but ran
+  out of tokens before it could finish. Read its session, take over its work
+  claims, and finish up for it."
+
+DONE
+
+  - Added "Hex viewer" (tam-dump --tui) to defaults[] in src/go.c.
+  - Updated config/go.ini, README, ROADMAP.md, and tests/test_go.c.
+  - Bumped VERSION to 0.7.3.
+
+CHECKED
+
+  - make test and make sanitize in tam-balm.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Installed tam-balm via fred-install for Fred's trial.
