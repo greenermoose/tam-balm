@@ -3,9 +3,12 @@ WHATNOW
 What tam-balm is doing now and what comes next. Read this first; revise it
 at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W44
+Updated: 2027-01-01, with W45
 
 STATE
+
+  0.7.4 on dev (W45, NB50): Go menu adds "Calculator" running
+  tam-math --tui. Needs tam-math 0.2.0.
 
   0.7.3 on dev (W44, NB89; committed locally, Fred pushes): Go menu adds
   "Hex viewer" running tam-dump --tui. Needs tam-dump 0.6.0.

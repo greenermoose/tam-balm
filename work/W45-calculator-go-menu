@@ -1,0 +1,25 @@
+W45 CALCULATOR IN GO MENU (0.7.4)
+
+Date: 2027-01-01
+AI harness: Antigravity CLI
+AI model: Gemini Hydrogen (High)
+
+GUIDANCE
+
+  Fred's approval of the implementation plan (2027-01-01): add Calculator
+  (tam-math --tui) to tam-balm's Go menu.
+
+DONE
+
+  - Added `{ TB_GO_COMMAND, "Calculator", "tam-math", { "tam-math", "--tui", NULL } }`
+    to `defaults[]` in `src/go.c`.
+  - Updated `tests/test_go.c`, `config/go.ini`, `README`, `ROADMAP.md`,
+    `VERSION` (0.7.4), and `work/WHATNOW`.
+
+CHECKED
+
+  - `make test` and `make sanitize`.
+
+HANDOFF
+
+  - Needs `tam-math` 0.2.0 or later. Committed on `dev`.
